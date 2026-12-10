@@ -20,14 +20,15 @@ DafeiyuPetAI_INSTALL_PATH = /Library/MobileSubstrate/DynamicLibraries
 include $(THEOS_MAKE_PATH)/tweak.mk
 
 # 设置页：协议开关（写入 com.chenlin8023.dafeiyupetai / protocol）
+# 注意：Xcode16 的 iPhoneOS SDK 已移除 PrivateFrameworks（无 Preferences.framework 二进制），
+# 故不 link -framework Preferences，改用 -undefined,dynamic_lookup 让 PSListController 运行期从
+# Preferences.app 解析；头文件来自 Theos 自带 vendor include。
 BUNDLE_NAME = DafeiyuPetAIPrefs
 DafeiyuPetAIPrefs_FILES = DafeiyuPetAIPrefs.mm
 DafeiyuPetAIPrefs_INSTALL_PATH = /Library/PreferenceBundles
 DafeiyuPetAIPrefs_FRAMEWORKS = UIKit
-DafeiyuPetAIPrefs_PRIVATE_FRAMEWORKS = Preferences
-DafeiyuPetAIPrefs_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-error
-# Preferences 是私有框架，链接器要显式给 -F 路径（否则 ld: framework 'Preferences' not found）
-DafeiyuPetAIPrefs_LDFLAGS = -F$(shell xcrun --sdk iphoneos --show-sdk-path)/System/Library/PrivateFrameworks
+DafeiyuPetAIPrefs_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-error -I$(THEOS)/vendor/include
+DafeiyuPetAIPrefs_LDFLAGS = -Wl,-undefined,dynamic_lookup
 
 include $(THEOS_MAKE_PATH)/bundle.mk
 
