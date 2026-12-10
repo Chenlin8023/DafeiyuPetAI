@@ -90,8 +90,15 @@ static NSString *dsm_responsesURL(id config) {
     return [s stringByAppendingPathComponent:@"responses"];
 }
 
-// 待发图片（若存在）→ NSData，读完即删。路径：/var/mobile/Library/Preferences/.dafeiyupetai.image
+// 待发图片：相册选图(内存) 优先，其次旧的放图文件
+static NSData *g_pendingImage = nil;
+
 static NSData *dsm_consumePendingImage(void) {
+    if (g_pendingImage) {
+        NSData *d = g_pendingImage;
+        g_pendingImage = nil;
+        return d;
+    }
     NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.image";
     NSData *data = [NSData dataWithContentsOfFile:path];
     if (!data.length) return nil;
@@ -250,6 +257,76 @@ static void dsm_sendRequest(NSString *protocol, id config, NSArray *messages, AI
     [task resume];
 }
 
+// ---------- 图片输入 UI：输入框旁「照片」按钮 + 相册选择 ----------
+
+@interface DSMPickerDelegate : NSObject <UIImagePickerControllerDelegate, UINavigationControllerDelegate>
+@end
+@implementation DSMPickerDelegate
+- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<NSString *,id> *)info {
+    UIImage *img = info[UIImagePickerControllerOriginalImage];
+    g_pendingImage = img ? UIImageJPEGRepresentation(img, 0.9) : nil;
+    dsm_status(g_pendingImage ? @"图片已附加，等待发送" : @"图片读取失败");
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+@end
+
+@interface DSMActionTarget : NSObject
+- (void)imageButtonTapped:(id)sender;
+@end
+@implementation DSMActionTarget
+- (void)imageButtonTapped:(id)sender {
+    Class hostCls = objc_getClass("DFYHost");
+    id host = hostCls ? ((id (*)(id, SEL))objc_msgSend)((id)hostCls, sel_registerName("shared")) : nil;
+    id window = host ? ((id (*)(id, SEL))objc_msgSend)(host, sel_registerName("window")) : nil;
+    UIViewController *root = window ? ((id (*)(id, SEL))objc_msgSend)(window, sel_registerName("rootViewController")) : nil;
+    if (!root) root = [UIApplication sharedApplication].keyWindow.rootViewController;
+
+    static DSMPickerDelegate *delegate = nil;
+    if (!delegate) delegate = [DSMPickerDelegate new];
+
+    UIImagePickerController *picker = [[UIImagePickerController alloc] init];
+    picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+    picker.delegate = delegate;
+    if (root) {
+        [root presentViewController:picker animated:YES completion:nil];
+        dsm_status(@"打开相册选择图片");
+    } else {
+        dsm_status(@"无法找到宿主视图控制器");
+    }
+}
+@end
+
+static void dsm_addImageButtonOnce(id panel, UIButton *sendBtn) {
+    static BOOL done = NO;
+    if (done || !sendBtn) return;
+    UIView *bar = [sendBtn superview];
+    if (!bar) return;
+    done = YES;
+
+    static DSMActionTarget *target = nil;
+    if (!target) target = [DSMActionTarget new];
+
+    UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [btn setTitle:@"📷" forState:UIControlStateNormal];
+    btn.titleLabel.font = [UIFont systemFontOfSize:22];
+    CGRect sf = sendBtn.frame;
+    CGFloat size = sf.size.height > 24 ? sf.size.height : 30;
+    btn.frame = CGRectMake(sf.origin.x - size - 8, sf.origin.y, size, size);
+    [btn addTarget:target action:@selector(imageButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:btn];
+    dsm_status(@"已添加「照片」按钮");
+}
+
+static IMP dsm_orig_sendButton = NULL;
+static id dsm_hooked_sendButton(id self, SEL _cmd) {
+    id btn = ((id (*)(id, SEL))dsm_orig_sendButton)(self, _cmd);
+    if (btn) dsm_addImageButtonOnce(self, (UIButton *)btn);
+    return btn;
+}
+
 // ---------- 手动 swizzle（免 substrate） ----------
 
 static IMP dsm_orig_request = NULL;
@@ -273,17 +350,36 @@ static void dsm_hooked_request(id self, SEL _cmd, id text, id history, id comple
 static void dsm_install(void);
 
 static void dsm_install(void) {
-    Class cls = objc_getClass("DFYAI");
-    Method m = cls ? class_getInstanceMethod(cls, sel_registerName("request:history:complete:")) : NULL;
-    if (!m) {
+    BOOL retryNeeded = NO;
+
+    // hook 1: DFYAI request:history:complete:（多协议 + 图片注入）
+    Class aiCls = objc_getClass("DFYAI");
+    Method m = aiCls ? class_getInstanceMethod(aiCls, sel_registerName("request:history:complete:")) : NULL;
+    if (m) {
+        if (!dsm_orig_request) {
+            dsm_orig_request = method_getImplementation(m);
+            method_setImplementation(m, (IMP)dsm_hooked_request);
+            dsm_status([NSString stringWithFormat:@"hooked: DFYAI, protocol=%@", dsm_protocol()]);
+        }
+    } else {
+        retryNeeded = YES;
+    }
+
+    // hook 2: DFYChatPanel sendButton（输入框旁加「照片」按钮）
+    Class panelCls = objc_getClass("DFYChatPanel");
+    Method sm = panelCls ? class_getInstanceMethod(panelCls, sel_registerName("sendButton")) : NULL;
+    if (sm) {
+        if (!dsm_orig_sendButton) {
+            dsm_orig_sendButton = method_getImplementation(sm);
+            method_setImplementation(sm, (IMP)dsm_hooked_sendButton);
+        }
+    } else {
+        retryNeeded = YES;
+    }
+
+    if (retryNeeded) {
         dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
                          dispatch_get_main_queue(), NULL, (dispatch_function_t)dsm_install);
-        return;
-    }
-    if (!dsm_orig_request) {
-        dsm_orig_request = method_getImplementation(m);
-        method_setImplementation(m, (IMP)dsm_hooked_request);
-        dsm_status([NSString stringWithFormat:@"hooked: DFYAI found, protocol=%@", dsm_protocol()]);
     }
 }
 
