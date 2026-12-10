@@ -35,8 +35,9 @@ Reconstructed/DPYOptionBubbleView.* 复用气泡外观的选项按钮容器（�
    不含图片——这是纯扩展。
 3. **气泡多选项**：回复里出现
    `{"message":"…","options":[{"label":"…","value":"…"}]}`（也兼容 ```json``` 代码块）时，
-   自动从正文剥离、历史只存干净文本，并在回复气泡下方渲染按钮；点击调用
-   `-[DFYChatPanel sendMessage:value]`。
+   自动从正文剥离、历史只存干净文本，并渲染按钮；点击发送选项的 `label`（中文原文），
+   不发送机器 `value`——用户消息与历史保持可读原文。按钮位置：有回复/已发气泡时贴其下方，
+   否则回到左侧固定位 `(20,120)`，并以输入框 `field` 为上限保证不遮挡输入区。
 4. **图片持久化**：图片与用户文本绑定，写入
    `/var/mobile/Library/Preferences/.dafeiyupetai.images/`（index.json + 单图文件，最多 4 张/8 MiB）。
    后续回合按历史里的用户文本回填（每次请求最多 2 张），不再“阅后即焚”。
@@ -49,8 +50,15 @@ Reconstructed/DPYOptionBubbleView.* 复用气泡外观的选项按钮容器（�
 3. 发一条普通消息：`engine: mirror …` → `mirror ok (N chars)`。
 4. 点 📷 选图再发：日志出现 `发送图片（xxx KB）并记入历史`；下一轮追问时看请求是否仍带图
    （模型回答能引用图中内容即为回填成功）。
-5. 让模型按格式回选项 JSON：气泡正文不显示 JSON，下方出现按钮；点击后自动发送 value。
+5. 让模型按格式回选项 JSON：气泡正文不显示 JSON，出现按钮；点击后发送 label 中文原文。
 6. 切 `engine=original` 可回退到原版 DFYAI 对比行为（responses/图片仍强制走复原引擎）。
+
+## 构建与分支（2026-12-11）
+
+- 本线独立分支：`fix/options-label-position-isolated`（基于 `53a283e`，**不含**另一窗口的
+  `8c3bb1e` FrameImport 诊断提交）。
+- 已实机验证：`build.24`（崩溃修复）→ `build.26`（选项 label/位置）；产物在 `packages/`。
+- `main` 由另一窗口推进；本线不合并、不引用其构建。
 
 ## 已知限制
 
@@ -58,3 +66,4 @@ Reconstructed/DPYOptionBubbleView.* 复用气泡外观的选项按钮容器（�
 - `responses` 协议下 `max_output_tokens` 仍是 420 语义；推理型模型请用设置页调大。
 - 复原引擎的请求体上限：纯文本沿用原版 256 KiB；带图请求放宽到 4 MiB（多模态 base64 体积大），
   超大图会被压缩，压不进会显式报错。
+- 选图仍用 `UIImagePickerController`，会扰乱键盘/firstResponder（键盘避让失效，待换 PHPicker）。
