@@ -273,11 +273,8 @@ static void dsm_sendRequest(NSString *protocol, id config, NSArray *messages, AI
 }
 @end
 
-@interface DSMActionTarget : NSObject
-- (void)imageButtonTapped:(id)sender;
-@end
-@implementation DSMActionTarget
-- (void)imageButtonTapped:(id)sender {
+// 打开相册选择器（复用「粘贴」按钮触发）
+static void dsm_presentImagePicker(void) {
     Class hostCls = objc_getClass("DFYHost");
     id host = hostCls ? ((id (*)(id, SEL))objc_msgSend)((id)hostCls, sel_registerName("shared")) : nil;
     id window = host ? ((id (*)(id, SEL))objc_msgSend)(host, sel_registerName("window")) : nil;
@@ -297,33 +294,23 @@ static void dsm_sendRequest(NSString *protocol, id config, NSArray *messages, AI
         dsm_status(@"无法找到宿主视图控制器");
     }
 }
-@end
 
-static void dsm_addImageButtonOnce(id panel, UIButton *sendBtn) {
-    static BOOL done = NO;
-    if (done || !sendBtn) return;
-    UIView *bar = [sendBtn superview];
-    if (!bar) return;
-    done = YES;
-
-    static DSMActionTarget *target = nil;
-    if (!target) target = [DSMActionTarget new];
-
-    UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
-    [btn setTitle:@"📷" forState:UIControlStateNormal];
-    btn.titleLabel.font = [UIFont systemFontOfSize:22];
-    CGRect sf = sendBtn.frame;
-    CGFloat size = sf.size.height > 24 ? sf.size.height : 30;
-    btn.frame = CGRectMake(sf.origin.x - size - 8, sf.origin.y, size, size);
-    [btn addTarget:target action:@selector(imageButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
-    [bar addSubview:btn];
-    dsm_status(@"已添加「照片」按钮");
+// hook 粘贴动作 dfy_paste → 改为打开相册
+static IMP dsm_orig_dfy_paste = NULL;
+static void dsm_hooked_dfy_paste(id self, SEL _cmd) {
+    dsm_presentImagePicker();
 }
 
-static IMP dsm_orig_sendButton = NULL;
-static id dsm_hooked_sendButton(id self, SEL _cmd) {
-    id btn = ((id (*)(id, SEL))dsm_orig_sendButton)(self, _cmd);
-    if (btn) dsm_addImageButtonOnce(self, (UIButton *)btn);
+// hook 粘贴按钮 getter dfyPaste → 把标题改成 📷（视觉上替换成相机）
+static IMP dsm_orig_dfyPaste = NULL;
+static id dsm_hooked_dfyPaste(id self, SEL _cmd) {
+    id btn = ((id (*)(id, SEL))dsm_orig_dfyPaste)(self, _cmd);
+    if ([btn isKindOfClass:[UIButton class]]) {
+        UIButton *b = (UIButton *)btn;
+        if (![b.currentTitle isEqualToString:@"📷"]) {
+            [b setTitle:@"📷" forState:UIControlStateNormal];
+        }
+    }
     return btn;
 }
 
@@ -365,13 +352,24 @@ static void dsm_install(void) {
         retryNeeded = YES;
     }
 
-    // hook 2: DFYChatPanel sendButton（输入框旁加「照片」按钮）
+    // hook 2: DFYChatPanel dfy_paste（粘贴动作 → 打开相册）
     Class panelCls = objc_getClass("DFYChatPanel");
-    Method sm = panelCls ? class_getInstanceMethod(panelCls, sel_registerName("sendButton")) : NULL;
-    if (sm) {
-        if (!dsm_orig_sendButton) {
-            dsm_orig_sendButton = method_getImplementation(sm);
-            method_setImplementation(sm, (IMP)dsm_hooked_sendButton);
+    Method pm = panelCls ? class_getInstanceMethod(panelCls, sel_registerName("dfy_paste")) : NULL;
+    if (pm) {
+        if (!dsm_orig_dfy_paste) {
+            dsm_orig_dfy_paste = method_getImplementation(pm);
+            method_setImplementation(pm, (IMP)dsm_hooked_dfy_paste);
+        }
+    } else {
+        retryNeeded = YES;
+    }
+
+    // hook 3: DFYChatPanel dfyPaste（粘贴按钮 getter → 改标题 📷）
+    Method gm = panelCls ? class_getInstanceMethod(panelCls, sel_registerName("dfyPaste")) : NULL;
+    if (gm) {
+        if (!dsm_orig_dfyPaste) {
+            dsm_orig_dfyPaste = method_getImplementation(gm);
+            method_setImplementation(gm, (IMP)dsm_hooked_dfyPaste);
         }
     } else {
         retryNeeded = YES;
