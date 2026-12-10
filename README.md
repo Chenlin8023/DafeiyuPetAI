@@ -1,37 +1,59 @@
 # DafeiyuPetAI — 大肥鱼桌宠 AI 增强（companion hook）
 
-给 `com.minis.dafeiyupet`（Minis 大肥鱼桌宠）加多供应商 AI 协议 / 图片输入 / 气泡多选项按钮。
+给 `com.minis.dafeiyupet`（Minis 大肥鱼桌宠 1.7.2）加多供应商协议 / 图片输入 / 气泡多选项按钮。
+0.2.0 起，请求与气泡层换成**逆向复原的两个类**，不再靠零散 hook 逻辑拼接。
 
-## 第一版：协议抽象
+## 结构
 
-协议由独立纯文本文件 `/var/mobile/Library/Preferences/.dafeiyupetai.protocol` 决定：
-- 文件不存在 / 内容非 `responses` → `chat`（chat-completions，原逻辑直通，不干预）。
-- 内容填 `responses` → OpenAI `/v1/responses` 协议，swizzle `request:history:complete:` 自实现。
+```
+DafeiyuPetAI.m                     偏好 / 图片仓库 / 选项解析 / 5 个 swizzle
+Reconstructed/DFYAI.{h,m}          复原 DFYAI（请求组装、响应解析、传输、模型列表）
+Reconstructed/DFYBubbleView.{h,m}  复原 DFYBubbleView（圆角 12 / 白底 0.94 / 尾巴几何）
+Reconstructed/DPYOptionBubbleView.* 复用气泡外观的选项按钮容器（新增类）
+```
 
-为什么用独立文件而非 plist 键：写进 `com.minis.dafeiyupet.plist` 的 `AIProtocol` 会被
-DafeiyuPet 自己「拉取模型」等写偏好操作冲掉（它不认识这个外来键），cfprefsd 也会写回旧缓存。
-独立文件 cfprefsd/DafeiyuPet 都不碰，不会被还原。
+复原对照表（方法 ↔ 原地址）写在两个头文件顶部；运行期类名是 `DFYAICompat` /
+`DFYBubbleViewCompat`，避免与主包同名类双注册（同名类会被 objc runtime 随机压制）。
 
-设置方法（Filza）：
-1. 新建文本文件 `/var/mobile/Library/Preferences/.dafeiyupetai.protocol`。
-2. 内容只写一行：`responses`（切回 chat 就删掉文件或改成别的）。
-3. respring。
+## 偏好（域 `com.chenlin8023.dafeiyupetai`，设置页可改）
 
-## 原理（还原锚点）
+| 键 | 值 | 默认 | 说明 |
+|---|---|---|---|
+| `protocol` | `chat` / `responses` | `chat` | responses 走 OpenAI `/v1/responses`（`input[]` / `input_image`）|
+| `engine` | `mirror` / `original` | `mirror` | mirror=全部走复原引擎；original=chat 纯文本走原版 DFYAI |
+| `maxTokens` | 16–8192 | `420` | 原版常量 420（0x1a4）；提高可放开“40 字” |
 
-- `-[DFYAI request:history:complete:]`：拼 `{role,content}` messages + `{model,messages,stream:false,max_tokens,temperature}`。
-- 响应解析分支：ollama→`message.content`，openai→`choices[0].message.content`；responses 是新分支 `output[]...output_text.text`。
-- completion 块签名：`void (^)(id content, NSError *error)`，主线程回调。
-- 配置：`+[DFYAIConfiguration dfy_current:]`、`+[DFYAICredentials dfy_keyForScope:error:]`。
+也兼容旧机制：`/var/mobile/Library/Preferences/.dafeiyupetai.protocol` 文本文件填 `responses`。
+
+## 四项能力
+
+1. **多协议**：`DFYAICompat` 复刻 `request:history:complete:` 的全部规则（最近 12 条历史、
+   role 白名单、输入/响应 8192 上限、请求体 256 KiB、响应 64 KiB、禁重定向、identity 变更丢弃），
+   并新增 responses 分支（`output[] → message → output_text`）。
+2. **图片输入**：聊天栏「粘贴」按钮改为相册入口（标题 📷）。选图后压缩到 ≤150 KB（1024/768/512
+   逐级降质），chat 协议发 `image_url` + data URI，responses 协议发 `input_image`。原版请求体
+   不含图片——这是纯扩展。
+3. **气泡多选项**：回复里出现
+   `{"message":"…","options":[{"label":"…","value":"…"}]}`（也兼容 ```json``` 代码块）时，
+   自动从正文剥离、历史只存干净文本，并在回复气泡下方渲染按钮；点击调用
+   `-[DFYChatPanel sendMessage:value]`。
+4. **图片持久化**：图片与用户文本绑定，写入
+   `/var/mobile/Library/Preferences/.dafeiyupetai.images/`（index.json + 单图文件，最多 4 张/8 MiB）。
+   后续回合按历史里的用户文本回填（每次请求最多 2 张），不再“阅后即焚”。
 
 ## 实机验证
 
-1. 装本包 + 原包，respring。
-2. 新建 `/var/mobile/Library/Preferences/.dafeiyupetai.protocol`，内容填 `responses`，respring。
-3. `cat /var/mobile/Library/Preferences/.dafeiyupetai.status` 看 `hooked ... protocol=responses`，发消息后看 `responses ok (HTTP 200 ...)` 或失败原因。
-4. 不支持的模型会据实把错误回给用户（气泡显示）。
+1. 装包 + 原包，respring。
+2. `cat /var/mobile/Library/Preferences/.dafeiyupetai.status`，应看到
+   `hooked: DFYAI + DFYChatPanel (engine=mirror, protocol=chat)`。
+3. 发一条普通消息：`engine: mirror …` → `mirror ok (N chars)`。
+4. 点 📷 选图再发：日志出现 `发送图片（xxx KB）并记入历史`；下一轮追问时看请求是否仍带图
+   （模型回答能引用图中内容即为回填成功）。
+5. 让模型按格式回选项 JSON：气泡正文不显示 JSON，下方出现按钮；点击后自动发送 value。
+6. 切 `engine=original` 可回退到原版 DFYAI 对比行为（responses/图片仍强制走复原引擎）。
 
-## 下一步
+## 已知限制
 
-- 图片输入：多模态 `content`（text + image_url data URI）。
-- 气泡多选项按钮：JSON 选项解析 + `dfy_button:image:action:` 渲染。
+- 图片回的“界面”仍是纯文本气泡；图片只进模型上下文，不在聊天记录里显示缩略图。
+- `responses` 协议下 `max_output_tokens` 仍是 420 语义；推理型模型请用设置页调大。
+- 复原引擎的请求体上限 256 KiB 沿用原版；超大图会被压缩，压不进会显式报错。

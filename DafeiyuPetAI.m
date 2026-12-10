@@ -1,30 +1,45 @@
 //
-//  DafeiyuPetAI.m — com.minis.dafeiyupet 多供应商协议增强（companion hook，纯 runtime 免 substrate）
-//
-//  第一版：协议抽象。偏好 AIProtocol = "chat"(默认，直通原逻辑) | "responses"(自实现)。
-//    chat-completions：原包已实现，直通不动。
-//    responses：swizzle request:history:complete:，按 OpenAI /v1/responses 协议
-//               自己拼 input 请求体、发送、解析 output[]、主线程回调 completion。
+//  DafeiyuPetAI.m — com.minis.dafeiyupet 多协议 / 图片 / 选项气泡增强
+//  （companion hook，纯 runtime 免 substrate；主体逻辑走复原出来的 DFYAICompat 引擎）
 //
 //  为什么纯 runtime 不用 Logos %hook：
 //    Logos %hook 会让 Theos 把 dylib 链到 /Library/Frameworks/CydiaSubstrate.framework，
 //    该绝对路径在 RootHide/ElleKit 环境不存在 → dyld dlopen 失败 → 整个 dylib 静默不加载。
-//    故改手动 swizzle（class_getInstanceMethod + method_setImplementation），零 substrate 依赖。
 //
-//  还原依据（analysis/minis-dafeiyupet-172/work/decompiled.c）：
-//    -[DFYAI request:history:complete:] @0x4850（3 参：text/history/completion）
-//    响应解析 FUN_00004f04：ollama→resp["message"]["content"]，openai→resp["choices"][0]["message"]["content"]
-//    completion 块签名：void (^)(id content, NSError *error)，主线程回调
-//    +[DFYAIConfiguration dfy_current:(id*)err] → 配置；+[DFYAICredentials dfy_keyForScope:error:] → key
+//  结构：
+//    Reconstructed/DFYAI.*            ← 复原的 DFYAI（请求组装 / 响应解析 / 传输 / 模型列表）
+//    Reconstructed/DFYBubbleView.*    ← 复原的 DFYBubbleView（桌宠回语气泡绘制）
+//    Reconstructed/DPYOptionBubbleView.* ← 复用气泡外观的选项按钮容器（新增）
+//    本文件                            ← 偏好 / 图片仓库 / 选项解析 / 5 个 swizzle
+//
+//  接上的能力：
+//    1. 多协议：chat-completions（原逻辑）/ responses（引擎新增分支）
+//    2. 图片输入：多模态 content（chat: image_url+data URI；responses: input_image）
+//    3. 选项气泡：回复里的 JSON options → 气泡按钮 → 点击 -[DFYChatPanel sendMessage:value]
+//    4. 图片持久化：图片与用户文本绑定落盘，后续回合按历史文本回填（最多 2 张/请求）
+//
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 
+#import "Reconstructed/DFYAI.h"
+#import "Reconstructed/DFYBubbleView.h"
+#import "Reconstructed/DPYOptionBubbleView.h"
+
 typedef void (^AICompletion)(id content, NSError *error);
 
-static NSString * const kStatusPath = @"/var/mobile/Library/Preferences/.dafeiyupetai.status";
+static NSString * const kStatusPath    = @"/var/mobile/Library/Preferences/.dafeiyupetai.status";
+static NSString * const kLegacyProto   = @"/var/mobile/Library/Preferences/.dafeiyupetai.protocol";
+static NSString * const kLegacyImage   = @"/var/mobile/Library/Preferences/.dafeiyupetai.image";
+static NSString * const kPrefsDomain   = @"com.chenlin8023.dafeiyupetai";
+static NSString * const kMediaDir      = @"/var/mobile/Library/Preferences/.dafeiyupetai.images";
+static NSString * const kMediaIndex    = @"/var/mobile/Library/Preferences/.dafeiyupetai.images/index.json";
+
+// ============================================================
+#pragma mark - 自证日志（64 KiB 追加式，超限只留尾部）
+// ============================================================
 
 static void dsm_status(NSString *s) {
     NSDateFormatter *df = [[NSDateFormatter alloc] init];
@@ -33,7 +48,6 @@ static void dsm_status(NSString *s) {
 
     NSString *old = [NSString stringWithContentsOfFile:kStatusPath encoding:NSUTF8StringEncoding error:NULL];
     NSString *all = old ? [old stringByAppendingString:line] : line;
-    // 上限 64KB，超了只留尾部（追加式日志，不覆盖）
     if (all.length > 64 * 1024) {
         all = [all substringFromIndex:(all.length - 64 * 1024)];
     }
@@ -41,78 +55,239 @@ static void dsm_status(NSString *s) {
     NSLog(@"[DafeiyuPetAI] %@", s);
 }
 
-static NSString *dsm_protocol(void) {
-    // 优先读自己的偏好域（设置页开关写这里），key=protocol；值 chat/responses，大小写不敏感
-    NSString *v = (__bridge_transfer id)CFPreferencesCopyAppValue(CFSTR("protocol"), CFSTR("com.chenlin8023.dafeiyupetai"));
-    if ([v isKindOfClass:[NSString class]]) {
-        if ([v caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
-        if ([v caseInsensitiveCompare:@"chat"] == NSOrderedSame) return @"chat";
+// ============================================================
+#pragma mark - 偏好（只读写自己的域，绝不碰主包 plist）
+// ============================================================
+
+static id _Nullable DPYPref(NSString *key) {
+    return (__bridge_transfer id)CFPreferencesCopyAppValue((__bridge CFStringRef)key,
+                                                           (__bridge CFStringRef)kPrefsDomain);
+}
+
+static NSString *DPYProtocolPref(void) {
+    id value = DPYPref(@"protocol");
+    if ([value isKindOfClass:[NSString class]]) {
+        if ([(NSString *)value caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
+        if ([(NSString *)value caseInsensitiveCompare:@"chat"] == NSOrderedSame) return @"chat";
     }
-    // 兼容旧机制：独立文件 .dafeiyupetai.protocol（内容填 responses 即启用）
-    NSString *content = [NSString stringWithContentsOfFile:@"/var/mobile/Library/Preferences/.dafeiyupetai.protocol" encoding:NSUTF8StringEncoding error:NULL];
-    NSString *fv = [content stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if ([fv caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
+    // 兼容旧机制：独立文本文件
+    NSString *content = [NSString stringWithContentsOfFile:kLegacyProto
+                                                 encoding:NSUTF8StringEncoding
+                                                    error:NULL];
+    NSString *trimmed = [content stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([trimmed caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
     return @"chat";
 }
 
-// +[DFYAIConfiguration dfy_current:(id*)err] -> 配置对象
-static id dsm_config(void) {
-    Class cls = objc_getClass("DFYAIConfiguration");
-    if (!cls) return nil;
-    return ((id (*)(id, SEL, id *))objc_msgSend)((id)cls, sel_registerName("dfy_current:"), NULL);
-}
-
-// +[DFYAICredentials dfy_keyForScope:error:] -> key
-static NSString *dsm_key(id scope) {
-    Class cls = objc_getClass("DFYAICredentials");
-    if (!cls) return nil;
-    return ((id (*)(id, SEL, id, id *))objc_msgSend)((id)cls, sel_registerName("dfy_keyForScope:error:"), scope, NULL);
-}
-
-static NSString *dsm_str(id obj, const char *sel) {
-    if (!obj) return nil;
-    return ((id (*)(id, SEL))objc_msgSend)(obj, sel_registerName(sel));
-}
-
-static NSURL *dsm_url(id obj, const char *sel) {
-    if (!obj) return nil;
-    return ((id (*)(id, SEL))objc_msgSend)(obj, sel_registerName(sel));
-}
-
-// 由 chatURL 派生 responsesURL：.../chat/completions -> .../responses
-static NSString *dsm_responsesURL(id config) {
-    NSURL *chat = dsm_url(config, "chatURL");
-    NSString *s = chat.absoluteString;
-    if (!s.length) return nil;
-    if ([s hasSuffix:@"/chat/completions"]) {
-        return [s stringByReplacingOccurrencesOfString:@"/chat/completions" withString:@"/responses"];
+/// engine: "mirror"（默认，全部走复原引擎）| "original"（chat 纯文本走原版 DFYAI）
+static NSString *DPYEnginePref(void) {
+    id value = DPYPref(@"engine");
+    if ([value isKindOfClass:[NSString class]] &&
+        [(NSString *)value caseInsensitiveCompare:@"original"] == NSOrderedSame) {
+        return @"original";
     }
-    return [s stringByAppendingPathComponent:@"responses"];
+    return @"mirror";
 }
 
-// 待发图片：相册选图(内存) 优先，其次旧的放图文件
-static NSData *g_pendingImage = nil;
+// ============================================================
+#pragma mark - 图片仓库（图片 ↔ 用户文本 绑定 + 落盘）
+// ============================================================
 
-// 输入栏 + 缩略图（视觉反馈）
+@interface DPYImageStore : NSObject <DFYAIMediaSource>
+@property (nonatomic, strong, nullable) NSData *pendingImage;
++ (instancetype)shared;
+- (void)attachPendingImage:(NSData *)data;
+- (void)discardPendingImage;
+@end
+
+@implementation DPYImageStore {
+    NSMutableArray<NSDictionary *> *_index;
+    BOOL _indexLoaded;
+}
+
++ (instancetype)shared {
+    static DPYImageStore *store = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        store = [[self alloc] init];
+    });
+    return store;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _index = [NSMutableArray array];
+    }
+    return self;
+}
+
+- (void)attachPendingImage:(NSData *)data {
+    @synchronized (self) {
+        self.pendingImage = data;
+    }
+    if (data.length) {
+        dsm_status([NSString stringWithFormat:@"图片已附加（%lu KB），等待发送",
+                    (unsigned long)(data.length / 1024)]);
+    }
+}
+
+- (void)discardPendingImage {
+    @synchronized (self) {
+        self.pendingImage = nil;
+    }
+}
+
+- (void)loadIndexIfNeeded {
+    if (_indexLoaded) return;
+    _indexLoaded = YES;
+    NSData *data = [NSData dataWithContentsOfFile:kMediaIndex];
+    if (!data.length) return;
+    id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+    if (![json isKindOfClass:[NSArray class]]) return;
+    for (id item in (NSArray *)json) {
+        if (![item isKindOfClass:[NSDictionary class]]) continue;
+        id text = item[@"text"];
+        id file = item[@"file"];
+        if ([text isKindOfClass:[NSString class]] && [file isKindOfClass:[NSString class]]) {
+            [_index addObject:@{@"text": text, @"file": file, @"ts": item[@"ts"] ?: @0}];
+        }
+    }
+}
+
+- (void)saveIndex {
+    NSData *data = [NSJSONSerialization dataWithJSONObject:_index options:0 error:NULL];
+    if (data) [data writeToFile:kMediaIndex atomically:YES];
+}
+
+- (NSString *)mediaPathForFile:(NSString *)file {
+    return [kMediaDir stringByAppendingPathComponent:file];
+}
+
+- (void)removeRecord:(NSDictionary *)record {
+    NSString *file = record[@"file"];
+    if ([file isKindOfClass:[NSString class]] && file.length) {
+        [[NSFileManager defaultManager] removeItemAtPath:[self mediaPathForFile:file] error:NULL];
+    }
+}
+
+- (void)rememberImage:(NSData *)data forText:(NSString *)text {
+    if (!data.length || !text.length) return;
+    // 单图不落盘阈值：4 MiB（正常压缩后 100–200 KB）
+    if (data.length > 4 * 1024 * 1024) return;
+
+    @synchronized (self) {
+        [self loadIndexIfNeeded];
+        NSFileManager *fm = [NSFileManager defaultManager];
+        [fm createDirectoryAtPath:kMediaDir withIntermediateDirectories:YES attributes:nil error:NULL];
+
+        // 同一文本只保留最新一张
+        for (NSInteger i = (NSInteger)_index.count - 1; i >= 0; i--) {
+            if ([_index[(NSUInteger)i][@"text"] isEqual:text]) {
+                [self removeRecord:_index[(NSUInteger)i]];
+                [_index removeObjectAtIndex:(NSUInteger)i];
+            }
+        }
+
+        NSString *file = [[[NSUUID UUID].UUIDString stringByAppendingString:@".img"] lowercaseString];
+        if (![data writeToFile:[self mediaPathForFile:file] atomically:YES]) {
+            dsm_status(@"图片落盘失败");
+            return;
+        }
+        [_index insertObject:@{@"text": text,
+                               @"file": file,
+                               @"ts": @([[NSDate date] timeIntervalSince1970])}
+                     atIndex:0];
+
+        // 最多保留 4 张；总量超过 8 MiB 从最旧开始删
+        while (_index.count > 4) {
+            [self removeRecord:_index.lastObject];
+            [_index removeLastObject];
+        }
+        unsigned long long total = 0;
+        for (NSDictionary *record in _index) {
+            NSString *path = [self mediaPathForFile:record[@"file"]];
+            NSDictionary *attrs = [fm attributesOfItemAtPath:path error:NULL];
+            total += [attrs[NSFileSize] unsignedLongLongValue];
+        }
+        while (total > 8 * 1024 * 1024 && _index.count > 1) {
+            NSDictionary *oldest = _index.lastObject;
+            NSString *path = [self mediaPathForFile:oldest[@"file"]];
+            total -= [[[NSFileManager defaultManager] attributesOfItemAtPath:path error:NULL][NSFileSize] unsignedLongLongValue];
+            [self removeRecord:oldest];
+            [_index removeLastObject];
+        }
+        [self saveIndex];
+    }
+}
+
+- (NSData *)imageDataForText:(NSString *)text {
+    if (!text.length) return nil;
+    @synchronized (self) {
+        [self loadIndexIfNeeded];
+        for (NSDictionary *record in _index) {
+            if (![record[@"text"] isEqual:text]) continue;
+            NSData *data = [NSData dataWithContentsOfFile:[self mediaPathForFile:record[@"file"]]];
+            return data.length ? data : nil;
+        }
+    }
+    return nil;
+}
+
+#pragma mark DFYAIMediaSource
+
+- (NSData *)dfyai_imageDataForUserText:(NSString *)text {
+    return [self imageDataForText:text];
+}
+
+- (NSData *)dfyai_takePendingImageForUserText:(NSString *)text {
+    NSData *data = nil;
+    @synchronized (self) {
+        data = self.pendingImage;
+        self.pendingImage = nil;
+    }
+    if (!data.length) {
+        // 兼容旧的放图文件机制
+        data = [NSData dataWithContentsOfFile:kLegacyImage];
+        if (data.length) {
+            [[NSFileManager defaultManager] removeItemAtPath:kLegacyImage error:NULL];
+        }
+    }
+    if (data.length) {
+        [self rememberImage:data forText:text];
+        dsm_status([NSString stringWithFormat:@"发送图片（%lu KB）并记入历史",
+                    (unsigned long)(data.length / 1024)]);
+    }
+    return data.length ? data : nil;
+}
+
+@end
+
+// ============================================================
+#pragma mark - 输入栏缩略图
+// ============================================================
+
 static UIView *g_inputBar = nil;
 static UIImageView *g_thumbnail = nil;
 
 static void dsm_showThumbnail(UIImage *img) {
-    if (!g_inputBar || !img) return;
+    if (!img) return;
     UIView *host = g_inputBar.superview ?: g_inputBar;
+    if (!host) return;
     if (!g_thumbnail) {
         g_thumbnail = [[UIImageView alloc] init];
         g_thumbnail.contentMode = UIViewContentModeScaleAspectFill;
         g_thumbnail.clipsToBounds = YES;
-        g_thumbnail.layer.cornerRadius = 4;
+        g_thumbnail.layer.cornerRadius = 4.0;
     }
     g_thumbnail.image = img;
-    // 浮在输入框上方，不占输入栏（避开麦克风/粘贴/发送）
-    CGRect barFrame = [g_inputBar convertRect:g_inputBar.bounds toView:host];
-    g_thumbnail.frame = CGRectMake(barFrame.origin.x + 6, barFrame.origin.y - 34, 28, 28);
-    if (g_thumbnail.superview != host) {
-        [host addSubview:g_thumbnail];
+    if (g_inputBar) {
+        CGRect barFrame = [g_inputBar convertRect:g_inputBar.bounds toView:host];
+        g_thumbnail.frame = CGRectMake(barFrame.origin.x + 6.0, barFrame.origin.y - 34.0, 28.0, 28.0);
+    } else {
+        g_thumbnail.frame = CGRectMake(8.0, 8.0, 28.0, 28.0);
     }
+    if (g_thumbnail.superview != host) [host addSubview:g_thumbnail];
 }
 
 static void dsm_hideThumbnail(void) {
@@ -120,193 +295,70 @@ static void dsm_hideThumbnail(void) {
     g_thumbnail.image = nil;
 }
 
-static NSData *dsm_consumePendingImage(void) {
-    if (g_pendingImage) {
-        NSData *d = g_pendingImage;
-        g_pendingImage = nil;
-        dsm_hideThumbnail();
-        return d;
+// ============================================================
+#pragma mark - 图片压缩（请求体上限 256 KiB，base64 后 ≈ ×1.34）
+// ============================================================
+
+static NSData *DPYResizedJPEG(UIImage *image, CGFloat maxSide, CGFloat quality) {
+    CGSize size = image.size;
+    CGFloat side = MAX(size.width, size.height);
+    UIImage *scaled = image;
+    if (side > maxSide && side > 0.0) {
+        CGFloat scale = maxSide / side;
+        CGSize target = CGSizeMake(floor(size.width * scale), floor(size.height * scale));
+        UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+        format.scale = 1.0;
+        format.opaque = YES;
+        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:target format:format];
+        scaled = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            [image drawInRect:CGRectMake(0.0, 0.0, target.width, target.height)];
+        }];
     }
-    NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.image";
-    NSData *data = [NSData dataWithContentsOfFile:path];
-    if (!data.length) return nil;
-    [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
-    return data;
+    return UIImageJPEGRepresentation(scaled, quality);
 }
 
-// 魔数检测图片 MIME（iOS 截图多为 PNG）
-static NSString *dsm_imageMime(NSData *data) {
-    const unsigned char *b = data.bytes;
-    if (data.length >= 8 && b[0]==0x89 && b[1]==0x50 && b[2]==0x4E && b[3]==0x47) return @"image/png";
-    if (data.length >= 3 && b[0]==0xFF && b[1]==0xD8 && b[2]==0xFF) return @"image/jpeg";
-    if (data.length >= 4 && b[0]=='G' && b[1]=='I' && b[2]=='F' && b[3]=='8') return @"image/gif";
-    return @"image/jpeg";
-}
-
-// 拼 messages（system + 最近 12 条历史 + 本条 user）；带图时 user content 转多模态数组
-static NSArray *dsm_buildMessages(id config, id text, id history, NSData *imageData, NSString *protocol) {
-    NSMutableArray *arr = [NSMutableArray array];
-    NSString *prompt = dsm_str(config, "prompt");
-    if (prompt.length) [arr addObject:@{@"role":@"system", @"content":prompt}];
-
-    if ([history isKindOfClass:[NSArray class]]) {
-        NSArray *h = (NSArray *)history;
-        NSInteger n = [h count];
-        NSInteger start = n > 12 ? n - 12 : 0;
-        for (NSInteger i = start; i < n; i++) {
-            id item = [h objectAtIndex:i];
-            if (![item isKindOfClass:[NSDictionary class]]) continue;
-            id role = item[@"role"], content = item[@"content"];
-            if ([role isKindOfClass:[NSString class]] && [content isKindOfClass:[NSString class]] && [content length]) {
-                [arr addObject:@{@"role":role, @"content":content}];
-            }
+static NSData *DPYCompressImage(UIImage *image) {
+    if (!image) return nil;
+    NSArray<NSNumber *> *sides = @[ @1024.0, @768.0, @512.0 ];
+    NSArray<NSNumber *> *qualities = @[ @0.8, @0.65, @0.5 ];
+    NSData *last = nil;
+    for (NSNumber *side in sides) {
+        for (NSNumber *quality in qualities) {
+            NSData *data = DPYResizedJPEG(image, side.doubleValue, quality.doubleValue);
+            if (!data.length) continue;
+            last = data;
+            if (data.length <= 150 * 1024) return data;
         }
     }
-
-    NSString *t = ([text isKindOfClass:[NSString class]] && [text length]) ? text : @"";
-    if (imageData.length) {
-        NSString *b64 = [imageData base64EncodedStringWithOptions:0];
-        NSString *dataURI = [NSString stringWithFormat:@"data:%@;base64,%@", dsm_imageMime(imageData), b64];
-        NSArray *content;
-        if ([protocol isEqualToString:@"responses"]) {
-            content = @[@{@"type":@"input_text", @"text":t}, @{@"type":@"input_image", @"image_url":dataURI}];
-        } else {
-            content = @[@{@"type":@"text", @"text":t}, @{@"type":@"image_url", @"image_url":@{@"url":dataURI}}];
-        }
-        [arr addObject:@{@"role":@"user", @"content":content}];
-    } else if (t.length) {
-        [arr addObject:@{@"role":@"user", @"content":t}];
-    }
-    return arr;
+    return last;
 }
 
-// 解析 responses 响应：output[] 里 type==message 的 content[] 里 type==output_text 的 text
-static NSString *dsm_parseResponses(id json) {
-    if (![json isKindOfClass:[NSDictionary class]]) return nil;
-    NSArray *output = json[@"output"];
-    if (![output isKindOfClass:[NSArray class]]) return nil;
-    for (id item in output) {
-        if (![item isKindOfClass:[NSDictionary class]]) continue;
-        if (![item[@"type"] isEqual:@"message"]) continue;
-        NSArray *content = item[@"content"];
-        if (![content isKindOfClass:[NSArray class]]) continue;
-        for (id c in content) {
-            if (![c isKindOfClass:[NSDictionary class]]) continue;
-            if ([c[@"type"] isEqual:@"output_text"]) {
-                NSString *t = c[@"text"];
-                if ([t isKindOfClass:[NSString class]] && t.length) return t;
-            }
-        }
-    }
-    return nil;
-}
-
-// 解析 chat-completions 响应：choices[0].message.content
-static NSString *dsm_parseChat(id json) {
-    if (![json isKindOfClass:[NSDictionary class]]) return nil;
-    NSArray *choices = json[@"choices"];
-    if (![choices isKindOfClass:[NSArray class]] || !choices.count) return nil;
-    id first = choices[0];
-    if (![first isKindOfClass:[NSDictionary class]]) return nil;
-    id msg = first[@"message"];
-    if (![msg isKindOfClass:[NSDictionary class]]) return nil;
-    id content = msg[@"content"];
-    if ([content isKindOfClass:[NSString class]] && [content length]) return content;
-    return nil;
-}
-
-// 统一发送：protocol = "chat" | "responses"，拼请求、发送、解析、主线程回调 completion
-static void dsm_sendRequest(NSString *protocol, id config, NSArray *messages, AICompletion comp) {
-    NSString *model = dsm_str(config, "model");
-    NSString *key = dsm_key(dsm_str(config, "scope"));
-    double temp = config ? ((double (*)(id, SEL))objc_msgSend)(config, sel_registerName("temperature")) : 0.85;
-
-    NSString *url;
-    NSDictionary *body;
-    if ([protocol isEqualToString:@"responses"]) {
-        url = dsm_responsesURL(config);
-        body = @{@"model":model, @"input":messages, @"stream":@NO, @"max_output_tokens":@420, @"temperature":@(temp)};
-    } else {
-        NSURL *chat = dsm_url(config, "chatURL");
-        url = chat.absoluteString;
-        body = @{@"model":model, @"messages":messages, @"stream":@NO, @"max_tokens":@420, @"temperature":@(temp)};
-    }
-
-    if (!url.length || !model.length) {
-        NSError *err = [NSError errorWithDomain:@"DafeiyuPetAI" code:-1 userInfo:@{NSLocalizedDescriptionKey:@"配置缺失：请先在设置里填好 AI 端点与模型"}];
-        dispatch_async(dispatch_get_main_queue(), ^{ if (comp) comp(nil, err); });
-        return;
-    }
-
-    NSError *serr = nil;
-    NSData *data = [NSJSONSerialization dataWithJSONObject:body options:0 error:&serr];
-    if (!data) {
-        dispatch_async(dispatch_get_main_queue(), ^{ if (comp) comp(nil, serr); });
-        return;
-    }
-
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
-    req.HTTPMethod = @"POST";
-    [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-    if (key.length) [req setValue:[NSString stringWithFormat:@"Bearer %@", key] forHTTPHeaderField:@"Authorization"];
-    req.HTTPBody = data;
-    req.timeoutInterval = 45;
-
-    BOOL hasImage = [messages.lastObject[@"content"] isKindOfClass:[NSArray class]];
-    dsm_status([NSString stringWithFormat:@"%@ -> %@ (model=%@)%@", protocol, url, model, hasImage ? @" [图]" : @""]);
-
-    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *rdata, NSURLResponse *resp, NSError *err) {
-        NSError *outErr = err;
-        NSString *text = nil;
-        long status = 0;
-        if ([resp isKindOfClass:[NSHTTPURLResponse class]]) {
-            status = (long)((NSHTTPURLResponse *)resp).statusCode;
-        }
-        if (!outErr && rdata) {
-            id json = [NSJSONSerialization JSONObjectWithData:rdata options:0 error:&outErr];
-            if (!outErr) {
-                text = [protocol isEqualToString:@"responses"] ? dsm_parseResponses(json) : dsm_parseChat(json);
-                if (!text) {
-                    outErr = [NSError errorWithDomain:@"DafeiyuPetAI" code:-2 userInfo:@{NSLocalizedDescriptionKey:@"端点未返回可识别的文本内容（模型可能不支持该协议/视觉）"}];
-                }
-            }
-        }
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (comp) comp(text, outErr);
-            if (text) {
-                dsm_status([NSString stringWithFormat:@"%@ ok (HTTP %ld, %lu chars)", protocol, status, (unsigned long)text.length]);
-            } else {
-                NSString *why = outErr.localizedDescription ? outErr.localizedDescription : @"?";
-                dsm_status([NSString stringWithFormat:@"%@ fail: HTTP %ld, %@", protocol, status, why]);
-            }
-        });
-    }];
-    [task resume];
-}
-
-// ---------- 图片输入 UI：输入框旁「照片」按钮 + 相册选择 ----------
+// ============================================================
+#pragma mark - 图片选择（复用粘贴按钮位）
+// ============================================================
 
 @interface DSMPickerDelegate : NSObject <UIImagePickerControllerDelegate, UINavigationControllerDelegate>
 @end
+
 @implementation DSMPickerDelegate
-- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<NSString *,id> *)info {
-    UIImage *img = info[UIImagePickerControllerOriginalImage];
-    g_pendingImage = img ? UIImageJPEGRepresentation(img, 0.9) : nil;
-    if (g_pendingImage) {
-        dsm_showThumbnail(img);
-        dsm_status(@"图片已附加，等待发送");
+- (void)imagePickerController:(UIImagePickerController *)picker
+didFinishPickingMediaWithInfo:(NSDictionary<NSString *, id> *)info {
+    UIImage *image = info[UIImagePickerControllerOriginalImage];
+    NSData *data = DPYCompressImage(image);
+    if (data.length) {
+        [[DPYImageStore shared] attachPendingImage:data];
+        dsm_showThumbnail(image);
     } else {
-        dsm_status(@"图片读取失败");
+        dsm_status(@"图片读取或压缩失败");
     }
     [picker dismissViewControllerAnimated:YES completion:nil];
 }
+
 - (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
     [picker dismissViewControllerAnimated:YES completion:nil];
 }
 @end
 
-// 打开相册选择器（复用「粘贴」按钮触发）
 static void dsm_presentImagePicker(void) {
     Class hostCls = objc_getClass("DFYHost");
     id host = hostCls ? ((id (*)(id, SEL))objc_msgSend)((id)hostCls, sel_registerName("shared")) : nil;
@@ -328,233 +380,342 @@ static void dsm_presentImagePicker(void) {
     }
 }
 
-// hook 粘贴动作 dfy_paste → 改为打开相册
-static IMP dsm_orig_dfy_paste = NULL;
-static void dsm_hooked_dfy_paste(id self, SEL _cmd) {
-    dsm_presentImagePicker();
-}
+// ============================================================
+#pragma mark - 选项 JSON 解析 / 回复清洗
+// ============================================================
 
-// hook 粘贴按钮 getter dfyPaste → 把标题改成 📷（视觉上替换成相机）
-static IMP dsm_orig_dfyPaste = NULL;
-static id dsm_hooked_dfyPaste(id self, SEL _cmd) {
-    id btn = ((id (*)(id, SEL))dsm_orig_dfyPaste)(self, _cmd);
-    if ([btn isKindOfClass:[UIButton class]]) {
-        UIButton *b = (UIButton *)btn;
-        if (![b.currentTitle isEqualToString:@"📷"]) {
-            [b setTitle:@"📷" forState:UIControlStateNormal];
-        }
-        if (b.superview) g_inputBar = b.superview;
+static NSDictionary *g_pendingOptions = nil;       // {message?, options:[...]}，引擎侧剥离后暂存
+static __weak DPYOptionBubbleView *g_optionsView = nil; // 由宿主视图持有，面板关闭即自然释放
+static NSUInteger g_optionsToken = 0;              // 防止延迟渲染把过期选项贴回来
+
+static NSString *DPYStripOptionsJSON(NSString *text) {
+    if (!text.length) return text ?: @"";
+    NSString *message = text;
+
+    // 去掉 ```...``` 代码块
+    NSRange fence = [message rangeOfString:@"```"];
+    while (fence.location != NSNotFound) {
+        NSRange close = [message rangeOfString:@"```"
+                                       options:0
+                                         range:NSMakeRange(NSMaxRange(fence), message.length - NSMaxRange(fence))];
+        if (close.location == NSNotFound) break;
+        message = [message stringByReplacingCharactersInRange:NSMakeRange(fence.location, NSMaxRange(close) - fence.location)
+                                                    withString:@""];
+        fence = [message rangeOfString:@"```"];
     }
-    return btn;
+    // 去掉 { ... } 对象
+    NSRange open = [message rangeOfString:@"{"];
+    NSRange lastClose = [message rangeOfString:@"}" options:NSBackwardsSearch];
+    if (open.location != NSNotFound && lastClose.location != NSNotFound && lastClose.location > open.location) {
+        message = [message stringByReplacingCharactersInRange:NSMakeRange(open.location, lastClose.location - open.location + 1)
+                                                    withString:@""];
+    }
+    return [message stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
-// ---------- 气泡多选项按钮 ----------
-
-static UIView *g_optionsView = nil;
-
-// 解析选项 JSON：兼容纯 JSON / ```json``` 代码块 / 文本里夹 JSON 三种形式
-static NSDictionary *dsm_parseOptionsJSON(NSString *text) {
+/// 兼容纯 JSON / ```json``` 代码块 / 文本里夹 JSON 三种形式。
+static NSDictionary *DPYParseOptionsJSON(NSString *text) {
     if (!text.length) return nil;
 
-    NSMutableArray *cands = [NSMutableArray array];
-    [cands addObject:text];  // 1) 整段就是 JSON
+    NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+    [candidates addObject:text];
 
-    // 2) ``` ... ``` 代码块
-    NSRange f = [text rangeOfString:@"```"];
-    while (f.location != NSNotFound) {
-        NSRange c = [text rangeOfString:@"```" options:0 range:NSMakeRange(NSMaxRange(f), text.length - NSMaxRange(f))];
-        if (c.location == NSNotFound) break;
-        NSString *inner = [text substringWithRange:NSMakeRange(NSMaxRange(f), c.location - NSMaxRange(f))];
+    NSRange fence = [text rangeOfString:@"```"];
+    while (fence.location != NSNotFound) {
+        NSRange close = [text rangeOfString:@"```"
+                                    options:0
+                                      range:NSMakeRange(NSMaxRange(fence), text.length - NSMaxRange(fence))];
+        if (close.location == NSNotFound) break;
+        NSString *inner = [text substringWithRange:NSMakeRange(NSMaxRange(fence), close.location - NSMaxRange(fence))];
         inner = [inner stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if ([inner hasPrefix:@"json"]) inner = [inner substringFromIndex:4];
-        [cands addObject:[inner stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]];
-        f = [text rangeOfString:@"```" options:0 range:NSMakeRange(NSMaxRange(c), text.length - NSMaxRange(c))];
+        [candidates addObject:[inner stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]];
+        fence = [text rangeOfString:@"```" options:0 range:NSMakeRange(NSMaxRange(close), text.length - NSMaxRange(close))];
     }
 
-    // 3) 第一个 { 到最后一个 }
-    NSRange o = [text rangeOfString:@"{"];
-    NSRange cl = [text rangeOfString:@"}" options:NSBackwardsSearch];
-    if (o.location != NSNotFound && cl.location != NSNotFound && cl.location > o.location) {
-        [cands addObject:[text substringWithRange:NSMakeRange(o.location, cl.location - o.location + 1)]];
+    NSRange open = [text rangeOfString:@"{"];
+    NSRange lastClose = [text rangeOfString:@"}" options:NSBackwardsSearch];
+    if (open.location != NSNotFound && lastClose.location != NSNotFound && lastClose.location > open.location) {
+        [candidates addObject:[text substringWithRange:NSMakeRange(open.location, lastClose.location - open.location + 1)]];
     }
 
-    for (NSString *s in cands) {
-        id j = [NSJSONSerialization JSONObjectWithData:[s dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
-        if ([j isKindOfClass:[NSDictionary class]] &&
-            [j[@"options"] isKindOfClass:[NSArray class]] && [j[@"options"] count]) {
-            return j;
+    for (NSString *candidate in candidates) {
+        id json = [NSJSONSerialization JSONObjectWithData:[candidate dataUsingEncoding:NSUTF8StringEncoding]
+                                                  options:0
+                                                    error:NULL];
+        if ([json isKindOfClass:[NSDictionary class]] &&
+            [((NSDictionary *)json)[@"options"] isKindOfClass:[NSArray class]] &&
+            [((NSDictionary *)json)[@"options"] count]) {
+            return json;
         }
     }
     return nil;
 }
 
-static void dsm_renderOptions(id panel, NSArray *options) {
+/// 引擎返回前调用：识别 options JSON → 剥离并暂存，历史里只留干净文本。
+static NSString *DPYProcessReplyText(NSString *text) {
+    if (![text isKindOfClass:[NSString class]]) return text;
+    NSDictionary *json = DPYParseOptionsJSON(text);
+    if (!json) {
+        g_pendingOptions = nil;
+        return text;
+    }
+    id message = json[@"message"];
+    NSString *clean = [message isKindOfClass:[NSString class]] && [message length]
+        ? message
+        : DPYStripOptionsJSON(text);
+    g_pendingOptions = json;
+    dsm_status([NSString stringWithFormat:@"options: %lu 项（已从正文剥离）",
+                (unsigned long)[json[@"options"] count]]);
+    return clean.length ? clean : @"（请选择）";
+}
+
+// ============================================================
+#pragma mark - 选项气泡渲染
+// ============================================================
+
+static void DPYRemoveOptions(void) {
+    g_optionsToken++;
+    [g_optionsView removeFromSuperview];
+    g_optionsView = nil;
+    g_pendingOptions = nil;
+}
+
+static void DPYRenderOptions(id panel, NSArray *options) {
     [g_optionsView removeFromSuperview];
     g_optionsView = nil;
 
-    UIStackView *stack = [[UIStackView alloc] init];
-    stack.axis = UILayoutConstraintAxisVertical;
-    stack.spacing = 6;
-    stack.alignment = UIStackViewAlignmentLeading;
+    if (![panel isKindOfClass:[UIView class]] || !options.count) return;
 
-    for (id o in options) {
-        NSString *label, *value;
-        if ([o isKindOfClass:[NSDictionary class]]) {
-            NSDictionary *d = (NSDictionary *)o;
-            label = [d[@"label"] isKindOfClass:[NSString class]] ? d[@"label"] : @"?";
-            value = [d[@"value"] isKindOfClass:[NSString class]] ? d[@"value"] : label;
-        } else if ([o isKindOfClass:[NSString class]]) {
-            label = value = (NSString *)o;
-        } else {
-            continue;
+    DPYOptionBubbleView *bubble = [[DPYOptionBubbleView alloc] initWithOptions:options];
+    __weak id weakPanel = panel;
+    bubble.onSelect = ^(NSString *value) {
+        DPYRemoveOptions();
+        id strongPanel = weakPanel;
+        if (strongPanel) {
+            dsm_status([NSString stringWithFormat:@"选项点击 → sendMessage:%@", value]);
+            ((void (*)(id, SEL, id))objc_msgSend)(strongPanel, sel_registerName("sendMessage:"), value);
         }
-        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-        [b setTitle:label forState:UIControlStateNormal];
-        b.backgroundColor = [UIColor colorWithWhite:0.93 alpha:1];
-        b.layer.cornerRadius = 8;
-        b.contentEdgeInsets = UIEdgeInsetsMake(6, 12, 6, 12);
-        NSString *sendValue = value;
-        __weak id weakPanel = panel;
-        [b addAction:[UIAction actionWithHandler:^(UIAction *a) {
-            id strong = weakPanel;
-            [g_optionsView removeFromSuperview];
-            g_optionsView = nil;
-            if (strong) {
-                ((void (*)(id, SEL, id))objc_msgSend)(strong, sel_registerName("sendMessage:"), sendValue);
-            }
-        }] forControlEvents:UIControlEventTouchUpInside];
-        [stack addArrangedSubview:b];
-    }
+    };
 
-    // 定位：气泡下方
-    id bubbleObj = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfyChatBubble"));
-    UIView *bubble = [bubbleObj isKindOfClass:[UIView class]] ? (UIView *)bubbleObj : nil;
-    UIView *host = bubble ? bubble.superview : ([panel isKindOfClass:[UIView class]] ? (UIView *)panel : nil);
-    if (!host) return;
-
-    CGRect bf = bubble ? bubble.frame : CGRectMake(20, 120, 200, 60);
-    CGFloat height = options.count * 38 + (options.count - 1) * 6;
-    stack.frame = CGRectMake(bf.origin.x, bf.origin.y + bf.size.height + 6, 160, height);
-    [host addSubview:stack];
-    g_optionsView = stack;
-}
-
-// hook dfy_presentChatText:reply: → 识别选项 JSON（仅 AI 回复 reply=1），剥离后渲染按钮
-static IMP dsm_orig_presentChatText = NULL;
-static void dsm_hooked_presentChatText(id self, SEL _cmd, id text, bool reply) {
-    if (reply) {
-        NSDictionary *json = dsm_parseOptionsJSON(text);
-        if (json) {
-            NSString *message = [json[@"message"] isKindOfClass:[NSString class]] ? json[@"message"] : @"";
-            NSArray *options = json[@"options"];
-            if (!message.length) {
-                message = [text copy];
-                // 去掉 ```...``` 代码块
-                NSRange f = [message rangeOfString:@"```"];
-                while (f.location != NSNotFound) {
-                    NSRange c = [message rangeOfString:@"```" options:0 range:NSMakeRange(NSMaxRange(f), message.length - NSMaxRange(f))];
-                    if (c.location == NSNotFound) break;
-                    message = [message stringByReplacingCharactersInRange:NSMakeRange(f.location, NSMaxRange(c) - f.location) withString:@""];
-                    f = [message rangeOfString:@"```"];
-                }
-                // 去掉 { ... } 对象
-                NSRange o = [message rangeOfString:@"{"];
-                NSRange cl = [message rangeOfString:@"}" options:NSBackwardsSearch];
-                if (o.location != NSNotFound && cl.location != NSNotFound && cl.location > o.location) {
-                    message = [message stringByReplacingCharactersInRange:NSMakeRange(o.location, cl.location - o.location + 1) withString:@""];
-                }
-                message = [message stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-            }
-            dsm_status([NSString stringWithFormat:@"options: %lu 项", (unsigned long)options.count]);
-            ((void (*)(id, SEL, id, bool))dsm_orig_presentChatText)(self, _cmd, message, reply);
-            dsm_renderOptions(self, options);
-            return;
+    // 优先贴在聊天回复气泡下方；没有气泡就贴在面板底部。
+    // host 用 panel 本身（不是气泡的 superview），避免内部 stack/card 裁剪。
+    UIView *host = (UIView *)panel;
+    UIView *chatBubble = nil;
+    if ([panel respondsToSelector:sel_registerName("dfyChatBubble")]) {
+        id candidate = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfyChatBubble"));
+        if ([candidate isKindOfClass:[UIView class]] && !((UIView *)candidate).hidden) {
+            chatBubble = (UIView *)candidate;
         }
     }
-    ((void (*)(id, SEL, id, bool))dsm_orig_presentChatText)(self, _cmd, text, reply);
+
+    CGRect hostBounds = host.bounds;
+    CGSize size = bubble.bounds.size;
+
+    CGFloat x, y;
+    if (chatBubble) {
+        CGRect frame = [chatBubble convertRect:chatBubble.bounds toView:host];
+        x = frame.origin.x;
+        y = CGRectGetMaxY(frame) + 6.0;
+        if (y + size.height > CGRectGetMaxY(hostBounds) - 8.0) {
+            y = frame.origin.y - size.height - 6.0;
+        }
+    } else {
+        x = CGRectGetMidX(hostBounds) - size.width * 0.5;
+        y = CGRectGetMaxY(hostBounds) - size.height - 96.0;
+    }
+
+    CGFloat maxX = CGRectGetMaxX(hostBounds) - size.width - 8.0;
+    if (maxX < 8.0) maxX = 8.0;
+    if (x > maxX) x = maxX;
+    if (x < 8.0) x = 8.0;
+    CGFloat maxY = CGRectGetMaxY(hostBounds) - size.height - 8.0;
+    if (maxY < 8.0) maxY = 8.0;
+    if (y > maxY) y = maxY;
+    if (y < 8.0) y = 8.0;
+
+    bubble.frame = CGRectMake(x, y, size.width, size.height);
+    [host addSubview:bubble];
+    g_optionsView = bubble;
 }
 
-// ---------- 手动 swizzle（免 substrate） ----------
+// ============================================================
+#pragma mark - swizzle：DFYAI request:history:complete:
+// ============================================================
 
 static IMP dsm_orig_request = NULL;
 
-static void dsm_hooked_request(id self, SEL _cmd, id text, id history, id completion) {
-    NSString *proto = dsm_protocol();
-    NSData *imageData = dsm_consumePendingImage();
+static id dsm_hooked_request(id self, SEL _cmd, id text, id history, id completion) {
+    // 新一轮请求开始：上一轮没来得及展示的选项一律作废
+    g_pendingOptions = nil;
+    g_optionsToken++;
 
-    // responses 协议，或带图（chat 带图也要自实现才能注入多模态）
-    if ([proto isEqualToString:@"responses"] || imageData.length) {
-        id config = dsm_config();
-        NSArray *messages = dsm_buildMessages(config, text, history, imageData, proto);
-        dsm_sendRequest(proto, config, messages, (AICompletion)completion);
-        return;
+    NSString *protocol = DPYProtocolPref();
+    NSString *engine = DPYEnginePref();
+    DPYImageStore *store = [DPYImageStore shared];
+    BOOL hasPendingImage = store.pendingImage.length > 0 ||
+        [[NSFileManager defaultManager] fileExistsAtPath:kLegacyImage];
+
+    BOOL useMirror = ![engine isEqualToString:@"original"] ||
+                     [protocol isEqualToString:@"responses"] ||
+                     hasPendingImage;
+
+    if (!useMirror) {
+        return ((id (*)(id, SEL, id, id, id))dsm_orig_request)(self, _cmd, text, history, completion);
     }
-    // chat 无图：走原逻辑
-    ((void (*)(id, SEL, id, id, id))dsm_orig_request)(self, _cmd, text, history, completion);
+
+    DFYAICompat *ai = [DFYAICompat shared];
+    ai.mediaSource = store;
+    ai.protocolOverride = protocol;
+
+    dsm_status([NSString stringWithFormat:@"engine: %@ (protocol=%@%@)",
+                @"mirror", protocol, hasPendingImage ? @", 带图" : @""]);
+
+    NSURLSessionDataTask *task = [ai request:text history:history complete:^(id content, NSError *error) {
+        if ([content isKindOfClass:[NSString class]]) {
+            content = DPYProcessReplyText(content);
+        }
+        if (completion) {
+            ((AICompletion)completion)(content, error);
+        }
+        if (error) {
+            dsm_status([NSString stringWithFormat:@"mirror fail: %@", error.localizedDescription ?: @"?"]);
+        } else {
+            dsm_status([NSString stringWithFormat:@"mirror ok (%lu chars)",
+                        (unsigned long)[(NSString *)content length]]);
+        }
+    }];
+
+    if (!store.pendingImage.length) dsm_hideThumbnail();
+    return task;
 }
 
-// DFYAI 是 DafeiyuPet.dylib 里的类，加载顺序不定 → 构造器 + 重试，等类出现再 swizzle。
+// ============================================================
+#pragma mark - swizzle：DFYChatPanel dfy_presentChatText:reply:
+// ============================================================
+
+static IMP dsm_orig_presentChatText = NULL;
+
+static void dsm_hooked_presentChatText(id self, SEL _cmd, id text, bool reply) {
+    if (!reply) {
+        // 用户消息开始展示 = 上一轮选项已过期
+        DPYRemoveOptions();
+        ((void (*)(id, SEL, id, bool))dsm_orig_presentChatText)(self, _cmd, text, reply);
+        return;
+    }
+
+    // 引擎已剥离的暂存优先；否则从正文里就地解析（original 路径兜底）。
+    NSDictionary *json = g_pendingOptions;
+    g_pendingOptions = nil;
+    if (!json) json = DPYParseOptionsJSON(text);
+
+    if (!json) {
+        ((void (*)(id, SEL, id, bool))dsm_orig_presentChatText)(self, _cmd, text, reply);
+        return;
+    }
+
+    id message = json[@"message"];
+    NSString *clean = [message isKindOfClass:[NSString class]] && [message length]
+        ? message
+        : DPYStripOptionsJSON(text);
+    dsm_status([NSString stringWithFormat:@"present options: %lu 项",
+                (unsigned long)[json[@"options"] count]]);
+
+    ((void (*)(id, SEL, id, bool))dsm_orig_presentChatText)(self, _cmd, clean.length ? clean : @"（请选择）", reply);
+
+    // 等气泡/面板把这一轮布局跑完（逐字揭示也会改 frame），再贴选项。
+    NSUInteger token = ++g_optionsToken;
+    NSArray *options = json[@"options"];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (token != g_optionsToken) return;
+        DPYRenderOptions(self, options);
+    });
+}
+
+// ============================================================
+#pragma mark - swizzle：粘贴按钮改图片入口
+// ============================================================
+
+static IMP dsm_orig_dfy_paste = NULL;
+static void dsm_hooked_dfy_paste(id self, SEL _cmd) {
+    dsm_presentImagePicker();
+}
+
+static IMP dsm_orig_dfyPaste = NULL;
+static id dsm_hooked_dfyPaste(id self, SEL _cmd) {
+    id button = ((id (*)(id, SEL))dsm_orig_dfyPaste)(self, _cmd);
+    if ([button isKindOfClass:[UIButton class]]) {
+        UIButton *b = (UIButton *)button;
+        if (![b.currentTitle isEqualToString:@"📷"]) {
+            [b setTitle:@"📷" forState:UIControlStateNormal];
+        }
+        if (b.superview) g_inputBar = b.superview;
+    }
+    return button;
+}
+
+// ============================================================
+#pragma mark - swizzle：sendMessage:（新消息发出即清选项）
+// ============================================================
+
+static IMP dsm_orig_sendMessage = NULL;
+static void dsm_hooked_sendMessage(id self, SEL _cmd, id message) {
+    DPYRemoveOptions();
+    ((void (*)(id, SEL, id))dsm_orig_sendMessage)(self, _cmd, message);
+}
+
+// ============================================================
+#pragma mark - 安装（DFYAI/DFYChatPanel 由主包提供，加载顺序不定 → 重试）
+// ============================================================
+
 static void dsm_install(void);
 
+static BOOL dsm_swizzle(Class cls, const char *selector, IMP replacement, IMP *storage) {
+    if (!cls) return NO;
+    Method method = class_getInstanceMethod(cls, sel_registerName(selector));
+    if (!method) return NO;
+    if (!*storage) {
+        *storage = method_getImplementation(method);
+        method_setImplementation(method, replacement);
+    }
+    return YES;
+}
+
 static void dsm_install(void) {
-    BOOL retryNeeded = NO;
+    BOOL pending = NO;
 
-    // hook 1: DFYAI request:history:complete:（多协议 + 图片注入）
     Class aiCls = objc_getClass("DFYAI");
-    Method m = aiCls ? class_getInstanceMethod(aiCls, sel_registerName("request:history:complete:")) : NULL;
-    if (m) {
-        if (!dsm_orig_request) {
-            dsm_orig_request = method_getImplementation(m);
-            method_setImplementation(m, (IMP)dsm_hooked_request);
-            dsm_status([NSString stringWithFormat:@"hooked: DFYAI, protocol=%@", dsm_protocol()]);
-        }
-    } else {
-        retryNeeded = YES;
+    if (!dsm_swizzle(aiCls, "request:history:complete:", (IMP)dsm_hooked_request, &dsm_orig_request)) {
+        pending = YES;
     }
 
-    // hook 2: DFYChatPanel dfy_paste（粘贴动作 → 打开相册）
     Class panelCls = objc_getClass("DFYChatPanel");
-    Method pm = panelCls ? class_getInstanceMethod(panelCls, sel_registerName("dfy_paste")) : NULL;
-    if (pm) {
-        if (!dsm_orig_dfy_paste) {
-            dsm_orig_dfy_paste = method_getImplementation(pm);
-            method_setImplementation(pm, (IMP)dsm_hooked_dfy_paste);
-        }
-    } else {
-        retryNeeded = YES;
+    if (!dsm_swizzle(panelCls, "dfy_presentChatText:reply:", (IMP)dsm_hooked_presentChatText, &dsm_orig_presentChatText)) {
+        pending = YES;
+    }
+    if (!dsm_swizzle(panelCls, "dfy_paste", (IMP)dsm_hooked_dfy_paste, &dsm_orig_dfy_paste)) {
+        pending = YES;
+    }
+    if (!dsm_swizzle(panelCls, "dfyPaste", (IMP)dsm_hooked_dfyPaste, &dsm_orig_dfyPaste)) {
+        pending = YES;
+    }
+    if (!dsm_swizzle(panelCls, "sendMessage:", (IMP)dsm_hooked_sendMessage, &dsm_orig_sendMessage)) {
+        pending = YES;
     }
 
-    // hook 3: DFYChatPanel dfyPaste（粘贴按钮 getter → 改标题 📷）
-    Method gm = panelCls ? class_getInstanceMethod(panelCls, sel_registerName("dfyPaste")) : NULL;
-    if (gm) {
-        if (!dsm_orig_dfyPaste) {
-            dsm_orig_dfyPaste = method_getImplementation(gm);
-            method_setImplementation(gm, (IMP)dsm_hooked_dfyPaste);
-        }
-    } else {
-        retryNeeded = YES;
+    if (!pending) {
+        dsm_status([NSString stringWithFormat:@"hooked: DFYAI + DFYChatPanel (engine=%@, protocol=%@)",
+                    DPYEnginePref(), DPYProtocolPref()]);
+        return;
     }
 
-    // hook 4: DFYChatPanel dfy_presentChatText:reply:（识别选项 JSON → 渲染按钮）
-    Method rm = panelCls ? class_getInstanceMethod(panelCls, sel_registerName("dfy_presentChatText:reply:")) : NULL;
-    if (rm) {
-        if (!dsm_orig_presentChatText) {
-            dsm_orig_presentChatText = method_getImplementation(rm);
-            method_setImplementation(rm, (IMP)dsm_hooked_presentChatText);
-            dsm_status(@"hooked: presentChatText");
-        }
-    } else {
-        retryNeeded = YES;
-    }
-
-    if (retryNeeded) {
-        dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
-                         dispatch_get_main_queue(), NULL, (dispatch_function_t)dsm_install);
-    }
+    dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
+                     dispatch_get_main_queue(), NULL, (dispatch_function_t)dsm_install);
 }
 
 __attribute__((constructor))
 static void dsm_init(void) {
-    dsm_status(@"loaded: DafeiyuPetAI constructor ran");
+    dsm_status(@"loaded: DafeiyuPetAI（复原引擎版）");
     dsm_install();
 }

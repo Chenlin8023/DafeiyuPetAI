@@ -1,0 +1,809 @@
+//
+//  DFYAI.m — `DFYAI` 复原实现（运行时类名 DFYAICompat，见头文件说明）
+//
+//  对照反编译：analysis/minis-dafeiyupet-172/work/decompiled.c
+//  原版行为要点（逐条对应）：
+//    · 单例 + _messages / _identity 两个 ivar（@0x407c/@0x4124）
+//    · 请求体 {model,messages,stream:false} + openai: max_tokens(420)/temperature
+//                                              ollama: options{num_predict,temperature}
+//    · 历史只取最近 12 条；role ∈ {system,assistant,user}；content 必须是 NSString 且 ≤8192
+//    · 当前文本先 trim，非空且 ≤8192 字符
+//    · 请求体上限 0x40000；响应体上限 0x10000；HTTP ≥300 视为错误（401/403 特判）
+//    · 响应 JSON 必须是 dictionary；ollama→message.content，openai→choices[0].message.content
+//    · 响应文本 trim 后 0<len≤8192，否则错误
+//    · identity 变化时丢弃历史；completion 一律主线程
+//
+//  DPYEXT 标注 = 复原之外新增（responses 协议 / 多模态图片 / 历史图片 / 参数覆盖）。
+//
+
+#import "DFYAI.h"
+#import <objc/runtime.h>
+#import <objc/message.h>
+#import <UIKit/UIKit.h>
+
+// 说明：头文件已给出 nullable 契约，实现体不启用 NS_ASSUME_NONNULL，
+// 避免与声明中的 nullable 冲突（clang 对实现体默认 nonnull 会报错）。
+
+// ===== 原版常量 =====
+static const NSUInteger kDFYAIMaxTextLength       = 0x2000;   // 8192
+static const NSUInteger kDFYAIMaxHistoryItems     = 12;
+static const NSUInteger kDFYAIMaxBodyBytes        = 0x40000;  // 262144
+static const NSUInteger kDFYAIMaxResponseBytes    = 0x10000;  // 65536
+static const NSUInteger kDFYAIMaxModelLength      = 0x80;     // 128
+static const NSInteger  kDFYAIMaxTokens           = 420;      // 0x1a4
+static const NSTimeInterval kDFYAIChatTimeout     = 45.0;
+static const NSTimeInterval kDFYAIModelsTimeout   = 20.0;
+
+static NSString * const kDFYAIErrorDomain = @"DafeiyuPet.AI";
+static NSString * const kDFYAIProviderOllama = @"ollama";
+static NSString * const kDFYAIIdentityFallback = @"invalid-configuration";
+static NSString * const kDFYAIProtocolDomain = @"com.chenlin8023.dafeiyupetai";
+
+static NSString * const kDFYAIErrorRedirect = @"禁止 HTTP 重定向（防止 API Key 被带到第三方）";
+
+// ===== 原版错误码 =====
+typedef NS_ENUM(NSInteger, DFYAIErrorCode) {
+    DFYAIErrorInvalidKey       = -2,
+    DFYAIErrorInvalidConfig    = -3,
+    DFYAIErrorBadContent       = -4,
+    DFYAIErrorTimeout          = -5,
+    DFYAIErrorIdentityChanged  = -30,
+    DFYAIErrorRedirectRefused  = -31,
+    DFYAIErrorResponseTooLarge = -32,
+    DFYAIErrorBadJSON          = -33,
+};
+
+static NSError *DFYAIError(NSInteger code, NSString * _Nullable description) {
+    return [NSError errorWithDomain:kDFYAIErrorDomain
+                               code:code
+                           userInfo:@{NSLocalizedDescriptionKey: description ?: @""}];
+}
+
+static NSString *DFYAITrim(id _Nullable value) {
+    if (![value isKindOfClass:[NSString class]]) return @"";
+    return [(NSString *)value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+static BOOL DFYAIValidModel(id _Nullable value) {
+    if (![value isKindOfClass:[NSString class]]) return NO;
+    NSString *s = (NSString *)value;
+    if (s.length == 0 || s.length > kDFYAIMaxModelLength) return NO;
+    return [s rangeOfCharacterFromSet:[NSCharacterSet controlCharacterSet]].location == NSNotFound;
+}
+
+static void DFYAICompleteOnMain(DFYAICompletion _Nullable completion, id _Nullable content, NSError * _Nullable error) {
+    if (!completion) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        completion(content, error);
+    });
+}
+
+// ===== 平台类（主包 DafeiyuPet.dylib 提供，运行时解析，避免链接期依赖） =====
+
+static id DFYAIConfigCurrent(NSError ** _Nullable error) {
+    Class cls = objc_getClass("DFYAIConfiguration");
+    if (!cls) {
+        if (error) *error = DFYAIError(DFYAIErrorInvalidConfig, @"主包 AI 配置类不可用（DafeiyuPet 未加载？）");
+        return nil;
+    }
+    return ((id (*)(id, SEL, NSError **))objc_msgSend)((id)cls, sel_registerName("dfy_current:"), error);
+}
+
+static id _Nullable DFYAIKeyForScope(id _Nullable scope, NSError ** _Nullable error) {
+    Class cls = objc_getClass("DFYAICredentials");
+    if (!cls) {
+        if (error) *error = DFYAIError(DFYAIErrorInvalidConfig, @"主包凭据类不可用（DafeiyuPet 未加载？）");
+        return nil;
+    }
+    return ((id (*)(id, SEL, id, NSError **))objc_msgSend)((id)cls, sel_registerName("dfy_keyForScope:error:"), scope, error);
+}
+
+static id _Nullable DFYPreferencesShared(void) {
+    Class cls = objc_getClass("DFYPreferences");
+    if (!cls) return nil;
+    return ((id (*)(id, SEL))objc_msgSend)((id)cls, sel_registerName("shared"));
+}
+
+static id _Nullable DFYPreferencesString(id prefs, NSString *key, NSString *fallback) {
+    if (!prefs) return fallback;
+    return ((id (*)(id, SEL, id, id))objc_msgSend)(prefs, sel_registerName("stringForKey:fallback:"), key, fallback);
+}
+
+static id _Nullable DFYAIGet(id _Nullable object, const char *selector) {
+    if (!object) return nil;
+    return ((id (*)(id, SEL))objc_msgSend)(object, sel_registerName(selector));
+}
+
+static double DFYAIGetDouble(id _Nullable object, const char *selector) {
+    if (!object) return 0.0;
+    return ((double (*)(id, SEL))objc_msgSend)(object, sel_registerName(selector));
+}
+
+// ===== DPYEXT：本增强包自己的偏好（只读，绝不写主包 plist） =====
+
+static id _Nullable DFYAIOwnPref(NSString *key) {
+    return (__bridge_transfer id)CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)kDFYAIProtocolDomain);
+}
+
+static NSString *DFYAIProtocolPreference(void) {
+    id value = DFYAIOwnPref(@"protocol");
+    if ([value isKindOfClass:[NSString class]] && [(NSString *)value caseInsensitiveCompare:@"responses"] == NSOrderedSame) {
+        return @"responses";
+    }
+    return @"chat";
+}
+
+static NSInteger DFYAIMaxTokensPreference(void) {
+    id value = DFYAIOwnPref(@"maxTokens");
+    if ([value respondsToSelector:@selector(integerValue)]) {
+        NSInteger n = [value integerValue];
+        if (n > 0) return MIN(MAX(n, 16), 8192);
+    }
+    return kDFYAIMaxTokens;
+}
+
+// ===== 角色白名单（对应 0x95c58 常量数组：system/assistant/user） =====
+static BOOL DFYAIAllowedRole(id _Nullable role) {
+    if (![role isKindOfClass:[NSString class]]) return NO;
+    return [role isEqualToString:@"system"] || [role isEqualToString:@"assistant"] || [role isEqualToString:@"user"];
+}
+
+// ===== DPYEXT：多模态 content =====
+
+static NSString *DFYAIImageMimeType(NSData *data) {
+    const unsigned char *b = data.bytes;
+    if (data.length >= 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return @"image/png";
+    if (data.length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return @"image/jpeg";
+    if (data.length >= 4 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8') return @"image/gif";
+    if (data.length >= 12 && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return @"image/webp";
+    return @"image/jpeg";
+}
+
+static NSString *DFYAIDataURI(NSData *data) {
+    return [NSString stringWithFormat:@"data:%@;base64,%@",
+            DFYAIImageMimeType(data),
+            [data base64EncodedStringWithOptions:0]];
+}
+
+/// 从 messages 的 content（字符串或 parts 数组）里取回纯文本，供历史图片匹配。
+static NSString * _Nullable DFYAITextFromContent(id _Nullable content) {
+    if ([content isKindOfClass:[NSString class]]) return content;
+    if (![content isKindOfClass:[NSArray class]]) return nil;
+    NSMutableString *text = [NSMutableString string];
+    for (id part in (NSArray *)content) {
+        if (![part isKindOfClass:[NSDictionary class]]) continue;
+        NSString *t = part[@"text"];
+        if ([t isKindOfClass:[NSString class]]) [text appendString:t];
+    }
+    return text.length ? text : nil;
+}
+
+static id DFYAIMessageObject(NSString *role, NSString *text, NSData * _Nullable image, BOOL responses) {
+    if (image.length > 0 && [role isEqualToString:@"user"]) {
+        NSString *uri = DFYAIDataURI(image);
+        NSArray *parts;
+        if (responses) {
+            parts = @[ @{@"type": @"input_text", @"text": text ?: @""},
+                       @{@"type": @"input_image", @"image_url": uri} ];
+        } else {
+            parts = @[ @{@"type": @"text", @"text": text ?: @""},
+                       @{@"type": @"image_url", @"image_url": @{@"url": uri}} ];
+        }
+        return @{@"role": role, @"content": parts};
+    }
+    return @{@"role": role, @"content": text ?: @""};
+}
+
+static NSURL *DFYAIResponsesURL(NSURL *chatURL) {
+    NSString *s = chatURL.absoluteString;
+    if (!s.length) return chatURL;
+    if ([s hasSuffix:@"/chat/completions"]) {
+        return [NSURL URLWithString:[s stringByReplacingOccurrencesOfString:@"/chat/completions"
+                                                                 withString:@"/responses"]];
+    }
+    if ([s hasSuffix:@"/"]) return [NSURL URLWithString:[s stringByAppendingString:@"responses"]];
+    return [NSURL URLWithString:[s stringByAppendingString:@"/responses"]];
+}
+
+/// 解析 JSON 里的 API 错误对象：{"error":{"message":"..."}} / {"error":"..."}
+static NSString * _Nullable DFYAIAPIErrorText(id _Nullable json) {
+    if (![json isKindOfClass:[NSDictionary class]]) return nil;
+    id err = ((NSDictionary *)json)[@"error"];
+    if ([err isKindOfClass:[NSDictionary class]]) {
+        NSString *message = ((NSDictionary *)err)[@"message"];
+        if ([message isKindOfClass:[NSString class]] && message.length) return message;
+    }
+    if ([err isKindOfClass:[NSString class]] && [(NSString *)err length]) return err;
+    NSString *info = ((NSDictionary *)json)[@"message"];
+    if ([info isKindOfClass:[NSString class]] && info.length) return info;
+    return nil;
+}
+
+#pragma mark - 模型拉取任务（对应 DFYAIModelTask）
+
+@implementation DFYAIModelTaskCompat
+- (void)cancel {
+    self.cancelled = YES;
+    [self.child cancel];
+}
+@end
+
+#pragma mark - 传输层（对应 DFYAITransport dfy_start:identity:complete:）
+
+typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error);
+
+@interface DFYAITransportCompat : NSObject <NSURLSessionDataDelegate>
+@property (nonatomic, strong, nullable) NSURLSession *session;
+@property (nonatomic, strong, nullable) NSURLSessionDataTask *task;
+@property (nonatomic, strong) NSMutableData *buffer;
+@property (nonatomic, strong, nullable) NSError *failure;
+@property (nonatomic, copy, nullable) NSString *identity;
+@property (nonatomic, copy, nullable) DFYAITransportBlock completion;
+@property (nonatomic, assign) BOOL finished;
+- (NSURLSessionDataTask *)startRequest:(NSURLRequest *)request
+                              identity:(NSString *)identity
+                              complete:(DFYAITransportBlock)complete;
+@end
+
+@implementation DFYAITransportCompat
+
+- (NSURLSessionDataTask *)startRequest:(NSURLRequest *)request
+                              identity:(NSString *)identity
+                              complete:(DFYAITransportBlock)complete {
+    self.identity = identity;
+    self.completion = complete;
+    self.buffer = [NSMutableData data];
+
+    NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+    config.timeoutIntervalForRequest = kDFYAIChatTimeout;
+    config.timeoutIntervalForResource = 75.0;
+    config.URLCache = nil;
+    config.HTTPCookieStorage = nil;
+    config.HTTPShouldSetCookies = NO;
+    config.URLCredentialStorage = nil;
+
+    self.session = [NSURLSession sessionWithConfiguration:config
+                                                 delegate:self
+                                            delegateQueue:[NSOperationQueue mainQueue]];
+    self.task = [self.session dataTaskWithRequest:request];
+    [self.task resume];
+    return self.task;
+}
+
+- (void)URLSession:(NSURLSession *)session
+              task:(NSURLSessionTask *)task
+willPerformHTTPRedirection:(NSHTTPURLResponse *)response
+        newRequest:(NSURLRequest *)request
+ completionHandler:(void (^)(NSURLRequest * _Nullable))completionHandler {
+    // 原版：拒绝一切重定向，避免 Authorization 被 302 带到第三方。
+    self.failure = DFYAIError(DFYAIErrorRedirectRefused, kDFYAIErrorRedirect);
+    completionHandler(nil);
+}
+
+- (void)URLSession:(NSURLSession *)session
+didReceiveChallenge:(NSURLAuthenticationChallenge *)challenge
+ completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential * _Nullable))completionHandler {
+    // 原版：serverTrust 走默认处理，其它一律取消。
+    BOOL isServerTrust = [challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodServerTrust];
+    completionHandler(isServerTrust ? NSURLSessionAuthChallengePerformDefaultHandling
+                                    : NSURLSessionAuthChallengeCancelAuthenticationChallenge,
+                      nil);
+}
+
+- (void)URLSession:(NSURLSession *)session
+              dataTask:(NSURLSessionDataTask *)dataTask
+    didReceiveResponse:(NSURLResponse *)response
+     completionHandler:(void (^)(NSURLSessionResponseDisposition))completionHandler {
+    if (!self.failure && [response isKindOfClass:[NSHTTPURLResponse class]]) {
+        NSInteger status = ((NSHTTPURLResponse *)response).statusCode;
+        if (status >= 300) {
+            NSString *text;
+            if (status == 401 || status == 403) {
+                text = @"API Key 无效、已过期或无权限";
+            } else {
+                text = [NSString stringWithFormat:@"HTTP %ld", (long)status];
+            }
+            self.failure = DFYAIError(status, text);
+        }
+    }
+    if (response.expectedContentLength > (long long)kDFYAIMaxResponseBytes) {
+        self.failure = DFYAIError(DFYAIErrorResponseTooLarge, @"响应体超过 64 KiB 上限");
+    }
+    completionHandler(self.failure ? NSURLSessionResponseCancel : NSURLSessionResponseAllow);
+}
+
+- (void)URLSession:(NSURLSession *)session
+              dataTask:(NSURLSessionDataTask *)dataTask
+    didReceiveData:(NSData *)data {
+    if (self.buffer.length + data.length > kDFYAIMaxResponseBytes) {
+        self.failure = DFYAIError(DFYAIErrorResponseTooLarge, @"响应体超过 64 KiB 上限");
+        [dataTask cancel];
+        return;
+    }
+    [self.buffer appendData:data];
+}
+
+- (void)URLSession:(NSURLSession *)session
+              task:(NSURLSessionTask *)task
+didCompleteWithError:(NSError * _Nullable)error {
+    if (self.finished) return;
+    self.finished = YES;
+
+    NSError *outError = self.failure;
+    id json = nil;
+
+    if (!outError) {
+        if (error.code == NSURLErrorTimedOut) {
+            outError = DFYAIError(DFYAIErrorTimeout, @"请求超时");
+        } else {
+            outError = error;
+        }
+    }
+
+    // 原版：完成时再比对一次 identity（配置在请求期间被改 → 丢弃结果）。
+    if (!outError) {
+        NSError *cfgError = nil;
+        id cfg = DFYAIConfigCurrent(&cfgError);
+        NSString *currentIdentity = cfg ? DFYAIGet(cfg, "identity") : nil;
+        if (![self.identity isEqual:currentIdentity]) {
+            outError = DFYAIError(DFYAIErrorIdentityChanged, @"AI 配置已变更，本次响应已丢弃");
+        }
+    }
+
+    if (!outError) {
+        NSError *jsonError = nil;
+        json = [NSJSONSerialization JSONObjectWithData:self.buffer options:0 error:&jsonError];
+        if (![json isKindOfClass:[NSDictionary class]]) {
+            json = nil;
+            outError = DFYAIError(DFYAIErrorBadJSON, @"响应不是合法 JSON 对象");
+        }
+    }
+
+    DFYAITransportBlock completion = self.completion;
+    self.completion = nil;
+
+    if (completion) completion(json, outError);
+
+    [self.session finishTasksAndInvalidate];
+    self.session = nil;
+    self.task = nil;
+}
+
+@end
+
+#pragma mark - DFYAICompat
+
+@interface DFYAICompat ()
+@property (nonatomic, strong) NSMutableArray<NSDictionary *> *messages;
+@property (nonatomic, strong) DFYAITransportCompat *activeTransport; // 仅用于保活（session 也会持有 delegate）
+- (NSString *)dfyai_extractContentFromJSON:(id)json ollama:(BOOL)ollama responses:(BOOL)responses;
+- (NSArray<NSString *> *)dfyai_modelsFromJSON:(id)json ollama:(BOOL)ollama;
+@end
+
+@implementation DFYAICompat
+
++ (instancetype)shared {
+    static DFYAICompat *shared = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        shared = [[self alloc] init];
+    });
+    return shared;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _messages = [NSMutableArray array];
+        _maxHistoryImages = 2;
+    }
+    return self;
+}
+
+#pragma mark 配置读取（原版 6 个只读 getter）
+
+- (NSString *)apiKey {
+    id cfg = DFYAIConfigCurrent(NULL);
+    if (!cfg) return nil;
+    return DFYAIKeyForScope(DFYAIGet(cfg, "scope"), NULL);
+}
+
+- (NSString *)baseURL {
+    NSString *value = DFYPreferencesString(DFYPreferencesShared(), @"AIBaseURL", @"https://api.deepseek.com");
+    return value;
+}
+
+- (NSString *)model {
+    return DFYAIGet(DFYAIConfigCurrent(NULL), "model");
+}
+
+- (NSString *)endpoint {
+    return [DFYAIGet(DFYAIConfigCurrent(NULL), "chatURL") absoluteString];
+}
+
+- (NSString *)systemPrompt {
+    return DFYAIGet(DFYAIConfigCurrent(NULL), "prompt");
+}
+
+- (BOOL)isConfigured {
+    id cfg = DFYAIConfigCurrent(NULL);
+    if (!cfg) return NO;
+    if ([DFYAIGet(cfg, "provider") isEqualToString:kDFYAIProviderOllama]) return YES;
+    if ([[DFYAIGet(cfg, "chatURL") scheme] isEqualToString:@"http"]) return YES;
+    return self.apiKey.length > 0;
+}
+
+- (NSString *)providerIdentity {
+    NSString *identity = DFYAIGet(DFYAIConfigCurrent(NULL), "identity");
+    return identity.length ? identity : kDFYAIIdentityFallback;
+}
+
+#pragma mark 请求构造（原版 -[DFYAI dfy_requestForConfig:models:error:]，@0x44c8）
+
+- (NSURLRequest *)dfy_requestForConfig:(id)config
+                                models:(BOOL)models
+                                 error:(NSError **)error {
+    NSURL *url = DFYAIGet(config, models ? "modelsURL" : "chatURL");
+    if (!url) {
+        if (error) *error = DFYAIError(DFYAIErrorInvalidConfig, @"AI 端点 URL 为空");
+        return nil;
+    }
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.timeoutInterval = models ? kDFYAIModelsTimeout : kDFYAIChatTimeout;
+    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+
+    // Ollama 本地服务不要 Key（原版直接 return）。
+    if ([DFYAIGet(config, "provider") isEqualToString:kDFYAIProviderOllama]) {
+        return request;
+    }
+    // 只有 https 才取 Key / 加 Authorization（http 内网端点原版不加头）。
+    if (![[request.URL scheme] isEqualToString:@"https"]) {
+        return request;
+    }
+
+    id scope = DFYAIGet(config, "scope");
+    NSString *key = nil;
+    if (error) {
+        key = DFYAIKeyForScope(scope, error);
+        if (*error) return nil;
+        if (!key.length) {
+            *error = DFYAIError(DFYAIErrorInvalidKey, @"未配置 API Key（Keychain 读取为空或失败）");
+            return nil;
+        }
+    } else {
+        NSError *keyError = nil;
+        key = DFYAIKeyForScope(scope, &keyError);
+        if (!key.length) return nil;
+    }
+
+    // 原版对 Key 有长度上限且拒绝控制字符（上限常量反编译不可读，取 512 与常见 Key 长度上界对齐）。
+    BOOL illegal = key.length > 512 ||
+        [key rangeOfCharacterFromSet:[NSCharacterSet controlCharacterSet]].location != NSNotFound;
+    if (illegal) {
+        if (error) *error = DFYAIError(DFYAIErrorInvalidKey, @"API Key 含非法字符或长度异常");
+        return nil;
+    }
+
+    [request setValue:[@"Bearer " stringByAppendingString:key] forHTTPHeaderField:@"Authorization"];
+    return request;
+}
+
+#pragma mark 请求主流程（原版 -[DFYAI request:history:complete:]，@0x4764）
+
+- (NSURLSessionDataTask *)request:(id)text
+                          history:(id)history
+                         complete:(DFYAICompletion)completion {
+    NSError *configError = nil;
+    id config = DFYAIConfigCurrent(&configError);
+    if (!config) {
+        DFYAICompleteOnMain(completion, nil, configError);
+        return nil;
+    }
+
+    if (![text isKindOfClass:[NSString class]]) {
+        DFYAICompleteOnMain(completion, nil, DFYAIError(DFYAIErrorInvalidConfig, @"输入文本类型错误"));
+        return nil;
+    }
+    NSString *trimmed = DFYAITrim(text);
+    if (trimmed.length == 0 || ((NSString *)text).length > kDFYAIMaxTextLength) {
+        DFYAICompleteOnMain(completion, nil,
+                            DFYAIError(DFYAIErrorInvalidConfig,
+                                       [NSString stringWithFormat:@"输入必须是 1–%lu 字符", (unsigned long)kDFYAIMaxTextLength]));
+        return nil;
+    }
+
+    NSError *requestError = nil;
+    NSMutableURLRequest *request = (NSMutableURLRequest *)[self dfy_requestForConfig:config models:NO error:&requestError];
+    if (!request) {
+        DFYAICompleteOnMain(completion, nil, requestError);
+        return nil;
+    }
+
+    BOOL ollama = [DFYAIGet(config, "provider") isEqualToString:kDFYAIProviderOllama];
+    // DPYEXT：协议选择（Ollama 只支持 chat 语义，不套 responses）。
+    NSString *protocol = self.protocolOverride ?: DFYAIProtocolPreference();
+    if (ollama) protocol = @"chat";
+    BOOL responses = [protocol isEqualToString:@"responses"];
+
+    if (responses) {
+        request.URL = DFYAIResponsesURL(request.URL);
+    }
+
+    // ---- messages 组装（system + 最近 12 条历史 + 本条 user） ----
+    NSMutableArray *messages = [NSMutableArray array];
+    NSString *prompt = DFYAIGet(config, "prompt");
+    [messages addObject:DFYAIMessageObject(@"system", prompt ?: @"", nil, responses)];
+
+    if ([history isKindOfClass:[NSArray class]]) {
+        NSArray *items = (NSArray *)history;
+        NSUInteger start = items.count > kDFYAIMaxHistoryItems ? items.count - kDFYAIMaxHistoryItems : 0;
+        NSUInteger attachedImages = 0;
+        for (NSUInteger i = start; i < items.count; i++) {
+            id item = items[i];
+            if (![item isKindOfClass:[NSDictionary class]]) continue;
+            id role = ((NSDictionary *)item)[@"role"];
+            id content = ((NSDictionary *)item)[@"content"];
+            if (!DFYAIAllowedRole(role)) continue;
+
+            NSString *body = DFYAITextFromContent(content);
+            if (!body.length || body.length > kDFYAIMaxTextLength) continue;
+
+            NSData *image = nil;
+            if ([role isEqualToString:@"user"] && self.mediaSource &&
+                (self.maxHistoryImages <= 0 || attachedImages < (NSUInteger)self.maxHistoryImages)) {
+                image = [self.mediaSource dfyai_imageDataForUserText:body];
+                if (image.length) attachedImages++;
+            }
+            [messages addObject:DFYAIMessageObject(role, body, image, responses)];
+        }
+    }
+
+    // 当前回合：先问 mediaSource 取走待发图片（同时绑定到本条文本，供后续历史回填）。
+    NSData *currentImage = nil;
+    if (self.mediaSource) {
+        currentImage = [self.mediaSource dfyai_takePendingImageForUserText:trimmed];
+    }
+    [messages addObject:DFYAIMessageObject(@"user", trimmed, currentImage, responses)];
+
+    // ---- 请求体 ----
+    NSString *model = DFYAIGet(config, "model");
+    double temperature = DFYAIGetDouble(config, "temperature");
+    NSInteger maxTokens = DFYAIMaxTokensPreference();
+
+    NSMutableDictionary *body = [NSMutableDictionary dictionary];
+    body[@"model"] = model ?: @"";
+    body[@"stream"] = @NO;
+    if (responses) {
+        body[@"input"] = messages;
+        body[@"max_output_tokens"] = @(maxTokens);
+        body[@"temperature"] = @(temperature);
+    } else {
+        body[@"messages"] = messages;
+        if (ollama) {
+            body[@"options"] = @{ @"num_predict": @(maxTokens), @"temperature": @(temperature) };
+        } else {
+            body[@"max_tokens"] = @(maxTokens);
+            body[@"temperature"] = @(temperature);
+        }
+    }
+
+    NSError *serializeError = nil;
+    NSData *payload = [NSJSONSerialization dataWithJSONObject:body options:0 error:&serializeError];
+    if (!payload) {
+        DFYAICompleteOnMain(completion, nil, serializeError);
+        return nil;
+    }
+    if (payload.length > kDFYAIMaxBodyBytes) {
+        DFYAICompleteOnMain(completion, nil, DFYAIError(DFYAIErrorInvalidConfig, @"请求体超过 256 KiB 上限"));
+        return nil;
+    }
+
+    request.HTTPMethod = @"POST";
+    request.HTTPBody = payload;
+
+    // ---- 发送 + 解析 ----
+    NSString *identity = DFYAIGet(config, "identity");
+    DFYAITransportCompat *transport = [[DFYAITransportCompat alloc] init];
+    self.activeTransport = transport; // 保活到 completion（session 结束后由 ARC 释放）
+
+    NSURLSessionDataTask *task = [transport startRequest:request
+                                                identity:identity ?: @""
+                                                complete:^(id json, NSError *error) {
+        NSError *outError = error;
+        NSString *content = nil;
+
+        if (!outError) {
+            NSString *apiError = DFYAIAPIErrorText(json);
+            if (apiError.length) {
+                outError = DFYAIError(DFYAIErrorBadContent, apiError);
+            } else {
+                content = [self dfyai_extractContentFromJSON:json ollama:ollama responses:responses];
+            }
+        }
+
+        if (!outError) {
+            NSString *clean = DFYAITrim(content);
+            if (clean.length == 0 || clean.length > kDFYAIMaxTextLength) {
+                outError = DFYAIError(DFYAIErrorBadContent, @"响应内容为空或超过 8192 字符");
+                clean = nil;
+            }
+            content = clean;
+        }
+
+        if (completion) completion(content, outError);
+    }];
+
+    return task;
+}
+
+/// 对应 FUN_00004f04 @0x4f04；responses 分支为 DPYEXT。
+- (NSString *)dfyai_extractContentFromJSON:(id)json
+                                    ollama:(BOOL)ollama
+                                 responses:(BOOL)responses {
+    if (![json isKindOfClass:[NSDictionary class]]) return nil;
+
+    id value = nil;
+    if (responses) {
+        id output = ((NSDictionary *)json)[@"output"];
+        if ([output isKindOfClass:[NSArray class]]) {
+            for (id item in (NSArray *)output) {
+                if (![item isKindOfClass:[NSDictionary class]]) continue;
+                if (![item[@"type"] isEqual:@"message"]) continue;
+                id parts = item[@"content"];
+                if (![parts isKindOfClass:[NSArray class]]) continue;
+                for (id part in (NSArray *)parts) {
+                    if (![part isKindOfClass:[NSDictionary class]]) continue;
+                    if ([part[@"type"] isEqual:@"output_text"]) {
+                        value = part[@"text"];
+                        if ([value isKindOfClass:[NSString class]] && [(NSString *)value length]) break;
+                        value = nil;
+                    }
+                }
+                if (value) break;
+            }
+        }
+    } else if (ollama) {
+        id message = ((NSDictionary *)json)[@"message"];
+        if ([message isKindOfClass:[NSDictionary class]]) {
+            value = message[@"content"];
+        }
+    } else {
+        id choices = ((NSDictionary *)json)[@"choices"];
+        if ([choices isKindOfClass:[NSArray class]] && [(NSArray *)choices count]) {
+            id first = ((NSArray *)choices)[0];
+            if ([first isKindOfClass:[NSDictionary class]]) {
+                id message = first[@"message"];
+                if ([message isKindOfClass:[NSDictionary class]]) {
+                    value = message[@"content"];
+                }
+            }
+        }
+    }
+
+    return [value isKindOfClass:[NSString class]] ? value : nil;
+}
+
+- (void)ask:(id)text history:(id)history complete:(DFYAICompletion)completion {
+    [self request:text history:history complete:completion];
+}
+
+#pragma mark 模型列表（原版 fetchModelsWithCompletion: @0x513c）
+
+- (DFYAIModelTaskCompat *)fetchModelsWithCompletion:(void (^)(NSArray<NSString *> * _Nullable, NSError * _Nullable))completion {
+    NSError *configError = nil;
+    id config = DFYAIConfigCurrent(&configError);
+    if (!config) {
+        if (completion) {
+            NSError *error = configError;
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
+        }
+        return nil;
+    }
+
+    NSError *requestError = nil;
+    NSMutableURLRequest *request = (NSMutableURLRequest *)[self dfy_requestForConfig:config models:YES error:&requestError];
+    if (!request) {
+        if (completion) {
+            NSError *error = requestError;
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
+        }
+        return nil;
+    }
+    request.HTTPMethod = @"GET";
+
+    BOOL ollama = [DFYAIGet(config, "provider") isEqualToString:kDFYAIProviderOllama];
+    NSString *identity = DFYAIGet(config, "identity");
+
+    DFYAIModelTaskCompat *modelTask = [[DFYAIModelTaskCompat alloc] init];
+    DFYAITransportCompat *transport = [[DFYAITransportCompat alloc] init];
+
+    modelTask.child = [transport startRequest:request
+                                     identity:identity ?: @""
+                                     complete:^(id json, NSError *error) {
+        if (error) {
+            if (completion) completion(nil, error);
+            return;
+        }
+        if (modelTask.cancelled) return;
+
+        NSArray *models = [self dfyai_modelsFromJSON:json ollama:ollama];
+        NSError *outError = nil;
+        if (!models.count) {
+            outError = DFYAIError(DFYAIErrorBadContent, @"未能从响应中解析出模型列表");
+            models = nil;
+        }
+        if (completion) completion(models, outError);
+    }];
+
+    return modelTask;
+}
+
+- (NSArray<NSString *> *)dfyai_modelsFromJSON:(id)json ollama:(BOOL)ollama {
+    if (![json isKindOfClass:[NSDictionary class]]) return nil;
+    id list = ((NSDictionary *)json)[ollama ? @"models" : @"data"];
+    if (![list isKindOfClass:[NSArray class]]) return nil;
+
+    NSMutableSet<NSString *> *set = [NSMutableSet set];
+    for (id item in (NSArray *)list) {
+        if (![item isKindOfClass:[NSDictionary class]]) continue;
+        id name = item[ollama ? @"name" : @"id"];
+        if (DFYAIValidModel(name)) [set addObject:name];
+        if (set.count >= 200) break;
+    }
+    if (!set.count) return nil;
+    return [set.allObjects sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
+}
+
+#pragma mark 探活 / 会话（原版同名方法）
+
+- (void)probeWithCompletion:(void (^)(NSString *summary))completion {
+    [self fetchModelsWithCompletion:^(NSArray<NSString *> *models, NSError *error) {
+        NSString *text;
+        if (error) {
+            text = error.localizedDescription ?: @"连接失败";
+        } else {
+            text = [NSString stringWithFormat:@"连接正常，可用模型 %lu 个", (unsigned long)models.count];
+        }
+        if (completion) completion(text);
+    }];
+}
+
+- (void)resetConversation {
+    [self.messages removeAllObjects];
+    self.identity = nil;
+}
+
+- (void)chat:(id)text complete:(DFYAICompletion)completion {
+    NSString *identity = self.providerIdentity;
+    if (![self.identity isEqual:identity]) {
+        [self.messages removeAllObjects];
+        self.identity = identity;
+    }
+
+    NSArray *historyCopy = [self.messages copy];
+    __weak typeof(self) weakSelf = self;
+    [self ask:text history:historyCopy complete:^(id content, NSError *error) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self) return;
+
+        if (![identity isEqual:self.providerIdentity]) {
+            if (completion) completion(nil, DFYAIError(DFYAIErrorIdentityChanged, @"AI 配置已变更，本次响应已丢弃"));
+            return;
+        }
+
+        if ([content isKindOfClass:[NSString class]] && [(NSString *)content length]) {
+            NSString *userText = [text isKindOfClass:[NSString class]] ? text : @"";
+            [self.messages addObject:@{@"role": @"user", @"content": userText}];
+            [self.messages addObject:@{@"role": @"assistant", @"content": content}];
+            while (self.messages.count > kDFYAIMaxHistoryItems) {
+                [self.messages removeObjectsInRange:NSMakeRange(0, 2)];
+            }
+        }
+        if (completion) completion(content, error);
+    }];
+}
+
+@end
+
+// NS_ASSUME_NONNULL 已在文件头关闭（见上）。

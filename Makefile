@@ -11,7 +11,10 @@ export INSTALL_TARGET_PROCESSES = SpringBoard
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = DafeiyuPetAI
-DafeiyuPetAI_FILES = DafeiyuPetAI.m
+DafeiyuPetAI_FILES = DafeiyuPetAI.m \
+                     Reconstructed/DFYAI.m \
+                     Reconstructed/DFYBubbleView.m \
+                     Reconstructed/DPYOptionBubbleView.m
 DafeiyuPetAI_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-error
 DafeiyuPetAI_FRAMEWORKS = Foundation UIKit
 DafeiyuPetAI_LDFLAGS = -Wl,-undefined,dynamic_lookup
