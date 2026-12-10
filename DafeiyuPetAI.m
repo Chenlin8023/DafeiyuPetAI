@@ -489,40 +489,60 @@ static void DPYRenderOptions(id panel, NSArray *options) {
 
     DPYOptionBubbleView *bubble = [[DPYOptionBubbleView alloc] initWithOptions:options];
     __weak id weakPanel = panel;
-    bubble.onSelect = ^(NSString *value) {
+    bubble.onSelect = ^(NSString *label) {
         DPYRemoveOptions();
         id strongPanel = weakPanel;
         if (strongPanel) {
-            dsm_status([NSString stringWithFormat:@"选项点击 → sendMessage:%@", value]);
-            ((void (*)(id, SEL, id))objc_msgSend)(strongPanel, sel_registerName("sendMessage:"), value);
+            // label = 用户可见中文原文（用户拍板：选项输入保持原文，不发机器 value）
+            dsm_status([NSString stringWithFormat:@"选项点击 → sendMessage:%@", label]);
+            ((void (*)(id, SEL, id))objc_msgSend)(strongPanel, sel_registerName("sendMessage:"), label);
         }
     };
 
-    // 优先贴在聊天回复气泡下方；没有气泡就贴在面板底部。
     // host 用 panel 本身（不是气泡的 superview），避免内部 stack/card 裁剪。
     UIView *host = (UIView *)panel;
     UIView *chatBubble = nil;
+    UIView *sentBubble = nil;
     if ([panel respondsToSelector:sel_registerName("dfyChatBubble")]) {
         id candidate = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfyChatBubble"));
         if ([candidate isKindOfClass:[UIView class]] && !((UIView *)candidate).hidden) {
             chatBubble = (UIView *)candidate;
         }
     }
+    if (!chatBubble && [panel respondsToSelector:sel_registerName("dfySentBubble")]) {
+        id candidate = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfySentBubble"));
+        if ([candidate isKindOfClass:[UIView class]] && !((UIView *)candidate).hidden) {
+            sentBubble = (UIView *)candidate;
+        }
+    }
 
     CGRect hostBounds = host.bounds;
     CGSize size = bubble.bounds.size;
 
-    CGFloat x, y;
-    if (chatBubble) {
-        CGRect frame = [chatBubble convertRect:chatBubble.bounds toView:host];
+    // 有气泡 → 贴气泡下方；没有（普通聊天/历史文本模式）→ 回到 v0.1 的左侧固定位，
+    // 不再贴屏幕底（用户反馈：0.2.0 变成屏幕底部是回退）。
+    CGFloat x = 20.0;
+    CGFloat y = 120.0;
+    UIView *anchor = chatBubble ?: sentBubble;
+    if (anchor) {
+        CGRect frame = [anchor convertRect:anchor.bounds toView:host];
         x = frame.origin.x;
         y = CGRectGetMaxY(frame) + 6.0;
-        if (y + size.height > CGRectGetMaxY(hostBounds) - 8.0) {
-            y = frame.origin.y - size.height - 6.0;
+    }
+
+    // 不允许遮住输入框：底部上限取输入框 top - 6。
+    CGFloat limitY = CGRectGetMaxY(hostBounds) - 8.0;
+    if ([panel respondsToSelector:sel_registerName("field")]) {
+        id field = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("field"));
+        if ([field isKindOfClass:[UIView class]]) {
+            CGRect fieldFrame = [(UIView *)field convertRect:((UIView *)field).bounds toView:host];
+            if (fieldFrame.size.height > 0.0) {
+                limitY = MIN(limitY, CGRectGetMinY(fieldFrame) - 6.0);
+            }
         }
-    } else {
-        x = CGRectGetMidX(hostBounds) - size.width * 0.5;
-        y = CGRectGetMaxY(hostBounds) - size.height - 96.0;
+    }
+    if (y + size.height > limitY) {
+        y = MAX(8.0, limitY - size.height);
     }
 
     CGFloat maxX = CGRectGetMaxX(hostBounds) - size.width - 8.0;

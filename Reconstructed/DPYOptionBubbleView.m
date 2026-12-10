@@ -71,7 +71,8 @@ static const CGFloat kDPYOptionMinWidth = 150.0;
 
     NSArray<NSDictionary *> *items = [[self class] dpy_normalize:options];
     NSMutableArray<NSString *> *values = [NSMutableArray array];
-    for (NSDictionary *item in items) [values addObject:item[@"value"]];
+    // 点击回传 label（用户可见中文原文），不是机器 value——用户拍板：选项输入保持原文
+    for (NSDictionary *item in items) [values addObject:item[@"label"]];
     _values = values;
 
     CGSize size = [[self class] sizeForOptions:options];
@@ -120,9 +121,9 @@ static const CGFloat kDPYOptionMinWidth = 150.0;
 - (void)dpy_optionTapped:(UIButton *)sender {
     NSInteger index = sender.tag;
     if (index < 0 || (NSUInteger)index >= _values.count) return;
-    NSString *value = _values[(NSUInteger)index];
+    NSString *label = _values[(NSUInteger)index];   // 发送/显示都用 label 原文
     void (^handler)(NSString *) = self.onSelect;
-    if (handler) handler(value);
+    if (handler) handler(label);
 }
 
 @end

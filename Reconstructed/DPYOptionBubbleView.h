@@ -11,8 +11,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface DPYOptionBubbleView : DFYBubbleViewCompat
 
-/// 点击某项后回调 value；回调前调用方负责把气泡移除（或由本类先移除自己）。
-@property (nonatomic, copy, nullable) void (^onSelect)(NSString *value);
+/// 点击某项后回调 label（用户可见中文原文；不是机器 value）。
+/// 调用方负责把气泡移除（或由本类先移除自己）。
+@property (nonatomic, copy, nullable) void (^onSelect)(NSString *label);
 
 /// options 支持：@{@"label":..., @"value":...} 或纯字符串（两者都当 label==value）。
 /// 最多渲染 6 项（多余忽略，避免气泡超高）。
