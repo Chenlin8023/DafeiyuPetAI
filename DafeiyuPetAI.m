@@ -86,8 +86,17 @@ static NSString *dsm_responsesURL(id config) {
     return [s stringByAppendingPathComponent:@"responses"];
 }
 
-// 拼 messages（与原包一致：system + 最近 12 条历史 + 本条 user）
-static NSArray *dsm_buildMessages(id config, id text, id history) {
+// 待发图片（若存在）→ base64，读完即删。路径：/var/mobile/Library/Preferences/.dafeiyupetai.image
+static NSString *dsm_consumePendingImage(void) {
+    NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.image";
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    if (!data.length) return nil;
+    [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
+    return [data base64EncodedStringWithOptions:0];
+}
+
+// 拼 messages（system + 最近 12 条历史 + 本条 user）；带图时 user content 转多模态数组
+static NSArray *dsm_buildMessages(id config, id text, id history, NSString *imageB64, NSString *protocol) {
     NSMutableArray *arr = [NSMutableArray array];
     NSString *prompt = dsm_str(config, "prompt");
     if (prompt.length) [arr addObject:@{@"role":@"system", @"content":prompt}];
@@ -105,8 +114,19 @@ static NSArray *dsm_buildMessages(id config, id text, id history) {
             }
         }
     }
-    if ([text isKindOfClass:[NSString class]] && [text length]) {
-        [arr addObject:@{@"role":@"user", @"content":text}];
+
+    NSString *t = ([text isKindOfClass:[NSString class]] && [text length]) ? text : @"";
+    if (imageB64.length) {
+        NSString *dataURI = [NSString stringWithFormat:@"data:image/jpeg;base64,%@", imageB64];
+        NSArray *content;
+        if ([protocol isEqualToString:@"responses"]) {
+            content = @[@{@"type":@"input_text", @"text":t}, @{@"type":@"input_image", @"image_url":dataURI}];
+        } else {
+            content = @[@{@"type":@"text", @"text":t}, @{@"type":@"image_url", @"image_url":@{@"url":dataURI}}];
+        }
+        [arr addObject:@{@"role":@"user", @"content":content}];
+    } else if (t.length) {
+        [arr addObject:@{@"role":@"user", @"content":t}];
     }
     return arr;
 }
@@ -132,30 +152,42 @@ static NSString *dsm_parseResponses(id json) {
     return nil;
 }
 
-// responses 协议自实现：拼请求、发送、解析、主线程回调 completion
-static void dsm_sendResponses(id self, id text, id history, id completion) {
-    AICompletion comp = (AICompletion)completion;
+// 解析 chat-completions 响应：choices[0].message.content
+static NSString *dsm_parseChat(id json) {
+    if (![json isKindOfClass:[NSDictionary class]]) return nil;
+    NSArray *choices = json[@"choices"];
+    if (![choices isKindOfClass:[NSArray class]] || !choices.count) return nil;
+    id first = choices[0];
+    if (![first isKindOfClass:[NSDictionary class]]) return nil;
+    id msg = first[@"message"];
+    if (![msg isKindOfClass:[NSDictionary class]]) return nil;
+    id content = msg[@"content"];
+    if ([content isKindOfClass:[NSString class]] && [content length]) return content;
+    return nil;
+}
 
-    id config = dsm_config();
-    NSString *url = dsm_responsesURL(config);
+// 统一发送：protocol = "chat" | "responses"，拼请求、发送、解析、主线程回调 completion
+static void dsm_sendRequest(NSString *protocol, id config, NSArray *messages, AICompletion comp) {
     NSString *model = dsm_str(config, "model");
     NSString *key = dsm_key(dsm_str(config, "scope"));
     double temp = config ? ((double (*)(id, SEL))objc_msgSend)(config, sel_registerName("temperature")) : 0.85;
+
+    NSString *url;
+    NSDictionary *body;
+    if ([protocol isEqualToString:@"responses"]) {
+        url = dsm_responsesURL(config);
+        body = @{@"model":model, @"input":messages, @"stream":@NO, @"max_output_tokens":@420, @"temperature":@(temp)};
+    } else {
+        NSURL *chat = dsm_url(config, "chatURL");
+        url = chat.absoluteString;
+        body = @{@"model":model, @"messages":messages, @"stream":@NO, @"max_tokens":@420, @"temperature":@(temp)};
+    }
 
     if (!url.length || !model.length) {
         NSError *err = [NSError errorWithDomain:@"DafeiyuPetAI" code:-1 userInfo:@{NSLocalizedDescriptionKey:@"配置缺失：请先在设置里填好 AI 端点与模型"}];
         dispatch_async(dispatch_get_main_queue(), ^{ if (comp) comp(nil, err); });
         return;
     }
-
-    NSArray *messages = dsm_buildMessages(config, text, history);
-    NSDictionary *body = @{
-        @"model": model,
-        @"input": messages,
-        @"stream": @NO,
-        @"max_output_tokens": @420,
-        @"temperature": @(temp),
-    };
 
     NSError *serr = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:body options:0 error:&serr];
@@ -172,7 +204,8 @@ static void dsm_sendResponses(id self, id text, id history, id completion) {
     req.HTTPBody = data;
     req.timeoutInterval = 45;
 
-    dsm_status([NSString stringWithFormat:@"responses -> %@ (model=%@)", url, model]);
+    BOOL hasImage = [messages.lastObject[@"content"] isKindOfClass:[NSArray class]];
+    dsm_status([NSString stringWithFormat:@"%@ -> %@ (model=%@)%@", protocol, url, model, hasImage ? @" [图]" : @""]);
 
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *rdata, NSURLResponse *resp, NSError *err) {
         NSError *outErr = err;
@@ -184,19 +217,19 @@ static void dsm_sendResponses(id self, id text, id history, id completion) {
         if (!outErr && rdata) {
             id json = [NSJSONSerialization JSONObjectWithData:rdata options:0 error:&outErr];
             if (!outErr) {
-                text = dsm_parseResponses(json);
+                text = [protocol isEqualToString:@"responses"] ? dsm_parseResponses(json) : dsm_parseChat(json);
                 if (!text) {
-                    outErr = [NSError errorWithDomain:@"DafeiyuPetAI" code:-2 userInfo:@{NSLocalizedDescriptionKey:@"端点未返回可识别的 responses 内容（该模型可能不支持 /responses）"}];
+                    outErr = [NSError errorWithDomain:@"DafeiyuPetAI" code:-2 userInfo:@{NSLocalizedDescriptionKey:@"端点未返回可识别的文本内容（模型可能不支持该协议/视觉）"}];
                 }
             }
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             if (comp) comp(text, outErr);
             if (text) {
-                dsm_status([NSString stringWithFormat:@"responses ok (HTTP %ld, %lu chars)", status, (unsigned long)text.length]);
+                dsm_status([NSString stringWithFormat:@"%@ ok (HTTP %ld, %lu chars)", protocol, status, (unsigned long)text.length]);
             } else {
                 NSString *why = outErr.localizedDescription ? outErr.localizedDescription : @"?";
-                dsm_status([NSString stringWithFormat:@"responses fail: HTTP %ld, %@", status, why]);
+                dsm_status([NSString stringWithFormat:@"%@ fail: HTTP %ld, %@", protocol, status, why]);
             }
         });
     }];
@@ -209,11 +242,16 @@ static IMP dsm_orig_request = NULL;
 
 static void dsm_hooked_request(id self, SEL _cmd, id text, id history, id completion) {
     NSString *proto = dsm_protocol();
-    if ([proto isEqualToString:@"responses"]) {
-        dsm_sendResponses(self, text, history, completion);
+    NSString *imageB64 = dsm_consumePendingImage();
+
+    // responses 协议，或带图（chat 带图也要自实现才能注入多模态）
+    if ([proto isEqualToString:@"responses"] || imageB64.length) {
+        id config = dsm_config();
+        NSArray *messages = dsm_buildMessages(config, text, history, imageB64, proto);
+        dsm_sendRequest(proto, config, messages, (AICompletion)completion);
         return;
     }
-    // chat-completions 走原逻辑
+    // chat 无图：走原逻辑
     ((void (*)(id, SEL, id, id, id))dsm_orig_request)(self, _cmd, text, history, completion);
 }
 
