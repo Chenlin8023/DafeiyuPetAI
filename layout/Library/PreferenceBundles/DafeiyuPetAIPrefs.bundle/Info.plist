@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
+	<key>CFBundleDisplayName</key>
+	<string>大肥鱼桌宠 AI 增强</string>
 	<key>CFBundleExecutable</key>
 	<string>DafeiyuPetAIPrefs</string>
 	<key>CFBundleIdentifier</key>
@@ -11,14 +13,20 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>大肥鱼桌宠 AI 增强</string>
+	<string>DafeiyuPetAIPrefs</string>
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>MinimumOSVersion</key>
+	<string>16.0</string>
 	<key>NSPrincipalClass</key>
 	<string>DafeiyuPetAIPrefsRootListController</string>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+	</array>
 </dict>
 </plist>
