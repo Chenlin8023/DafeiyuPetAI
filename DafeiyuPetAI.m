@@ -32,17 +32,12 @@ static void dsm_status(NSString *s) {
 }
 
 static NSString *dsm_protocol(void) {
-    // 直接读偏好文件，大小写不敏感扫 key（容错用户写成 aiprotocol / AIPROTOCOL 等）
-    NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.minis.dafeiyupet.plist"];
-    for (NSString *k in d) {
-        if ([k caseInsensitiveCompare:@"aiprotocol"] == NSOrderedSame) {
-            id v = d[k];
-            if ([v isKindOfClass:[NSString class]] &&
-                [v caseInsensitiveCompare:@"responses"] == NSOrderedSame) {
-                return @"responses";
-            }
-        }
-    }
+    // 独立纯文本文件：cfprefsd / DafeiyuPet 都不碰它，不会被「拉取模型」等写 plist 的操作还原。
+    // 文件内容填 responses 即启用 responses 协议；不存在/其他值 = chat。
+    NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.protocol";
+    NSString *content = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
+    NSString *v = [content stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([v caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
     return @"chat";
 }
 

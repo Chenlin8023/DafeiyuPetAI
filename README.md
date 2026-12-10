@@ -4,14 +4,18 @@
 
 ## 第一版：协议抽象
 
-偏好 `AIProtocol`（写进 `com.minis.dafeiyupet` 偏好域）：
-- `chat`（默认）— chat-completions，原逻辑直通，不干预。
-- `responses` — OpenAI `/v1/responses` 协议，hook `request:history:complete:` 自实现。
+协议由独立纯文本文件 `/var/mobile/Library/Preferences/.dafeiyupetai.protocol` 决定：
+- 文件不存在 / 内容非 `responses` → `chat`（chat-completions，原逻辑直通，不干预）。
+- 内容填 `responses` → OpenAI `/v1/responses` 协议，swizzle `request:history:complete:` 自实现。
 
-切换方法（Filza 改 plist 或后续加设置页）：
-```
-com.minis.dafeiyupet.plist 里加: AIProtocol = "responses"
-```
+为什么用独立文件而非 plist 键：写进 `com.minis.dafeiyupet.plist` 的 `AIProtocol` 会被
+DafeiyuPet 自己「拉取模型」等写偏好操作冲掉（它不认识这个外来键），cfprefsd 也会写回旧缓存。
+独立文件 cfprefsd/DafeiyuPet 都不碰，不会被还原。
+
+设置方法（Filza）：
+1. 新建文本文件 `/var/mobile/Library/Preferences/.dafeiyupetai.protocol`。
+2. 内容只写一行：`responses`（切回 chat 就删掉文件或改成别的）。
+3. respring。
 
 ## 原理（还原锚点）
 
@@ -23,8 +27,8 @@ com.minis.dafeiyupet.plist 里加: AIProtocol = "responses"
 ## 实机验证
 
 1. 装本包 + 原包，respring。
-2. 把 `AIProtocol` 设成 `responses`，配一个支持 `/v1/responses` 的端点（OpenAI 兼容）。
-3. `cat /var/mobile/Library/Preferences/.dafeiyupetai.status` 看 `responses ok (N chars)` 或失败原因。
+2. 新建 `/var/mobile/Library/Preferences/.dafeiyupetai.protocol`，内容填 `responses`，respring。
+3. `cat /var/mobile/Library/Preferences/.dafeiyupetai.status` 看 `hooked ... protocol=responses`，发消息后看 `responses ok (HTTP 200 ...)` 或失败原因。
 4. 不支持的模型会据实把错误回给用户（气泡显示）。
 
 ## 下一步
