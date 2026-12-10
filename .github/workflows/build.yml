@@ -1,0 +1,53 @@
+name: build-deb
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build deb (macOS + Xcode toolchain -> real arm64e)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Setup Theos
+        run: |
+          set -euo pipefail
+          export THEOS="$HOME/theos"
+          git clone --depth 1 --recursive https://github.com/theos/theos.git "$THEOS"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+
+      - name: Install ldid
+        run: brew install ldid dpkg xz 2>/dev/null || true
+
+      - name: Bump version
+        run: |
+          BASE=$(grep -m1 '^Version:' control | sed 's/^Version:[[:space:]]*//' | sed 's/+build\..*$//')
+          NEW="${BASE}+build.${{ github.run_number }}"
+          sed -i '' "s/^Version:.*/Version: $NEW/" control
+          echo "VERSION=$NEW" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          export THEOS="$HOME/theos"
+          export PATH="$THEOS/bin:$PATH"
+          make package FINALPACKAGE=1 DEBUG=0 2>&1 | tee build.log
+
+      - name: Upload deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: DafeiyuPetAI-${{ env.VERSION }}
+          path: packages/*.deb
+          if-no-files-found: error
