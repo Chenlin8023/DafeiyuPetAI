@@ -99,6 +99,7 @@ static UIImageView *g_thumbnail = nil;
 
 static void dsm_showThumbnail(UIImage *img) {
     if (!g_inputBar || !img) return;
+    UIView *host = g_inputBar.superview ?: g_inputBar;
     if (!g_thumbnail) {
         g_thumbnail = [[UIImageView alloc] init];
         g_thumbnail.contentMode = UIViewContentModeScaleAspectFill;
@@ -106,9 +107,11 @@ static void dsm_showThumbnail(UIImage *img) {
         g_thumbnail.layer.cornerRadius = 4;
     }
     g_thumbnail.image = img;
-    g_thumbnail.frame = CGRectMake(6, 6, 28, 28);
-    if (g_thumbnail.superview != g_inputBar) {
-        [g_inputBar addSubview:g_thumbnail];
+    // 浮在输入框上方，不占输入栏（避开麦克风/粘贴/发送）
+    CGRect barFrame = [g_inputBar convertRect:g_inputBar.bounds toView:host];
+    g_thumbnail.frame = CGRectMake(barFrame.origin.x + 6, barFrame.origin.y - 34, 28, 28);
+    if (g_thumbnail.superview != host) {
+        [host addSubview:g_thumbnail];
     }
 }
 
