@@ -27,7 +27,17 @@ typedef void (^AICompletion)(id content, NSError *error);
 static NSString * const kStatusPath = @"/var/mobile/Library/Preferences/.dafeiyupetai.status";
 
 static void dsm_status(NSString *s) {
-    [s writeToFile:kStatusPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    NSDateFormatter *df = [[NSDateFormatter alloc] init];
+    df.dateFormat = @"yyyy-MM-dd HH:mm:ss";
+    NSString *line = [NSString stringWithFormat:@"[%@] %@\n", [df stringFromDate:[NSDate date]], s];
+
+    NSString *old = [NSString stringWithContentsOfFile:kStatusPath encoding:NSUTF8StringEncoding error:NULL];
+    NSString *all = old ? [old stringByAppendingString:line] : line;
+    // 上限 64KB，超了只留尾部（追加式日志，不覆盖）
+    if (all.length > 64 * 1024) {
+        all = [all substringFromIndex:(all.length - 64 * 1024)];
+    }
+    [all writeToFile:kStatusPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
     NSLog(@"[DafeiyuPetAI] %@", s);
 }
 
