@@ -348,6 +348,87 @@ static id dsm_hooked_dfyPaste(id self, SEL _cmd) {
     return btn;
 }
 
+// ---------- 气泡多选项按钮 ----------
+
+static UIView *g_optionsView = nil;
+
+// 解析选项 JSON：{"options":[{"label","value"}...]} 或 {"options":["是","否"]}
+static NSDictionary *dsm_parseOptionsJSON(NSString *text) {
+    if (!text.length) return nil;
+    NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
+    if (!data) return nil;
+    id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+    if (![json isKindOfClass:[NSDictionary class]]) return nil;
+    id opts = json[@"options"];
+    if (![opts isKindOfClass:[NSArray class]] || ![opts count]) return nil;
+    return json;
+}
+
+static void dsm_renderOptions(id panel, NSArray *options) {
+    [g_optionsView removeFromSuperview];
+    g_optionsView = nil;
+
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 6;
+    stack.alignment = UIStackViewAlignmentLeading;
+
+    for (id o in options) {
+        NSString *label, *value;
+        if ([o isKindOfClass:[NSDictionary class]]) {
+            NSDictionary *d = (NSDictionary *)o;
+            label = [d[@"label"] isKindOfClass:[NSString class]] ? d[@"label"] : @"?";
+            value = [d[@"value"] isKindOfClass:[NSString class]] ? d[@"value"] : label;
+        } else if ([o isKindOfClass:[NSString class]]) {
+            label = value = (NSString *)o;
+        } else {
+            continue;
+        }
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        [b setTitle:label forState:UIControlStateNormal];
+        b.backgroundColor = [UIColor colorWithWhite:0.93 alpha:1];
+        b.layer.cornerRadius = 8;
+        b.contentEdgeInsets = UIEdgeInsetsMake(6, 12, 6, 12);
+        NSString *sendValue = value;
+        __weak id weakPanel = panel;
+        [b addAction:[UIAction actionWithHandler:^(UIAction *a) {
+            id strong = weakPanel;
+            [g_optionsView removeFromSuperview];
+            g_optionsView = nil;
+            if (strong) {
+                ((void (*)(id, SEL, id))objc_msgSend)(strong, sel_registerName("sendMessage:"), sendValue);
+            }
+        }] forControlEvents:UIControlEventTouchUpInside];
+        [stack addArrangedSubview:b];
+    }
+
+    // 定位：气泡下方
+    id bubbleObj = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfyChatBubble"));
+    UIView *bubble = [bubbleObj isKindOfClass:[UIView class]] ? (UIView *)bubbleObj : nil;
+    UIView *host = bubble ? bubble.superview : ([panel isKindOfClass:[UIView class]] ? (UIView *)panel : nil);
+    if (!host) return;
+
+    CGRect bf = bubble ? bubble.frame : CGRectMake(20, 120, 200, 60);
+    CGFloat height = options.count * 38 + (options.count - 1) * 6;
+    stack.frame = CGRectMake(bf.origin.x, bf.origin.y + bf.size.height + 6, 160, height);
+    [host addSubview:stack];
+    g_optionsView = stack;
+}
+
+// hook dfy_showBubbleReply:animate: → 识别选项 JSON，剥离后渲染按钮
+static IMP dsm_orig_showBubbleReply = NULL;
+static void dsm_hooked_showBubbleReply(id self, SEL _cmd, id text, bool animate) {
+    NSDictionary *json = dsm_parseOptionsJSON(text);
+    if (json) {
+        NSString *message = [json[@"message"] isKindOfClass:[NSString class]] ? json[@"message"] : @"";
+        NSArray *options = json[@"options"];
+        ((void (*)(id, SEL, id, bool))dsm_orig_showBubbleReply)(self, _cmd, message, animate);
+        dsm_renderOptions(self, options);
+        return;
+    }
+    ((void (*)(id, SEL, id, bool))dsm_orig_showBubbleReply)(self, _cmd, text, animate);
+}
+
 // ---------- 手动 swizzle（免 substrate） ----------
 
 static IMP dsm_orig_request = NULL;
@@ -404,6 +485,17 @@ static void dsm_install(void) {
         if (!dsm_orig_dfyPaste) {
             dsm_orig_dfyPaste = method_getImplementation(gm);
             method_setImplementation(gm, (IMP)dsm_hooked_dfyPaste);
+        }
+    } else {
+        retryNeeded = YES;
+    }
+
+    // hook 4: DFYChatPanel dfy_showBubbleReply:animate:（识别选项 JSON → 渲染按钮）
+    Method rm = panelCls ? class_getInstanceMethod(panelCls, sel_registerName("dfy_showBubbleReply:animate:")) : NULL;
+    if (rm) {
+        if (!dsm_orig_showBubbleReply) {
+            dsm_orig_showBubbleReply = method_getImplementation(rm);
+            method_setImplementation(rm, (IMP)dsm_hooked_showBubbleReply);
         }
     } else {
         retryNeeded = YES;
