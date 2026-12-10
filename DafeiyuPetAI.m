@@ -93,10 +93,35 @@ static NSString *dsm_responsesURL(id config) {
 // 待发图片：相册选图(内存) 优先，其次旧的放图文件
 static NSData *g_pendingImage = nil;
 
+// 输入栏 + 缩略图（视觉反馈）
+static UIView *g_inputBar = nil;
+static UIImageView *g_thumbnail = nil;
+
+static void dsm_showThumbnail(UIImage *img) {
+    if (!g_inputBar || !img) return;
+    if (!g_thumbnail) {
+        g_thumbnail = [[UIImageView alloc] init];
+        g_thumbnail.contentMode = UIViewContentModeScaleAspectFill;
+        g_thumbnail.clipsToBounds = YES;
+        g_thumbnail.layer.cornerRadius = 4;
+    }
+    g_thumbnail.image = img;
+    g_thumbnail.frame = CGRectMake(6, 6, 28, 28);
+    if (g_thumbnail.superview != g_inputBar) {
+        [g_inputBar addSubview:g_thumbnail];
+    }
+}
+
+static void dsm_hideThumbnail(void) {
+    [g_thumbnail removeFromSuperview];
+    g_thumbnail.image = nil;
+}
+
 static NSData *dsm_consumePendingImage(void) {
     if (g_pendingImage) {
         NSData *d = g_pendingImage;
         g_pendingImage = nil;
+        dsm_hideThumbnail();
         return d;
     }
     NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.image";
@@ -265,7 +290,12 @@ static void dsm_sendRequest(NSString *protocol, id config, NSArray *messages, AI
 - (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<NSString *,id> *)info {
     UIImage *img = info[UIImagePickerControllerOriginalImage];
     g_pendingImage = img ? UIImageJPEGRepresentation(img, 0.9) : nil;
-    dsm_status(g_pendingImage ? @"图片已附加，等待发送" : @"图片读取失败");
+    if (g_pendingImage) {
+        dsm_showThumbnail(img);
+        dsm_status(@"图片已附加，等待发送");
+    } else {
+        dsm_status(@"图片读取失败");
+    }
     [picker dismissViewControllerAnimated:YES completion:nil];
 }
 - (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
@@ -310,6 +340,7 @@ static id dsm_hooked_dfyPaste(id self, SEL _cmd) {
         if (![b.currentTitle isEqualToString:@"📷"]) {
             [b setTitle:@"📷" forState:UIControlStateNormal];
         }
+        if (b.superview) g_inputBar = b.superview;
     }
     return btn;
 }
