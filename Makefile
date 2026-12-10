@@ -26,6 +26,8 @@ DafeiyuPetAIPrefs_INSTALL_PATH = /Library/PreferenceBundles
 DafeiyuPetAIPrefs_FRAMEWORKS = UIKit
 DafeiyuPetAIPrefs_PRIVATE_FRAMEWORKS = Preferences
 DafeiyuPetAIPrefs_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-error
+# Preferences 是私有框架，链接器要显式给 -F 路径（否则 ld: framework 'Preferences' not found）
+DafeiyuPetAIPrefs_LDFLAGS = -F$(shell xcrun --sdk iphoneos --show-sdk-path)/System/Library/PrivateFrameworks
 
 include $(THEOS_MAKE_PATH)/bundle.mk
 
