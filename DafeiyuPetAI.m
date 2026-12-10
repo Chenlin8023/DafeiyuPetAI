@@ -1,19 +1,21 @@
 //
-//  DafeiyuPetAI.xm — com.minis.dafeiyupet 多供应商协议增强（companion hook）
+//  DafeiyuPetAI.m — com.minis.dafeiyupet 多供应商协议增强（companion hook，纯 runtime 免 substrate）
 //
 //  第一版：协议抽象。偏好 AIProtocol = "chat"(默认，直通原逻辑) | "responses"(自实现)。
-//    chat-completions：原包已实现，%orig 直通不动。
-//    responses：hook request:history:complete:，按 OpenAI /v1/responses 协议
+//    chat-completions：原包已实现，直通不动。
+//    responses：swizzle request:history:complete:，按 OpenAI /v1/responses 协议
 //               自己拼 input 请求体、发送、解析 output[]、主线程回调 completion。
+//
+//  为什么纯 runtime 不用 Logos %hook：
+//    Logos %hook 会让 Theos 把 dylib 链到 /Library/Frameworks/CydiaSubstrate.framework，
+//    该绝对路径在 RootHide/ElleKit 环境不存在 → dyld dlopen 失败 → 整个 dylib 静默不加载。
+//    故改手动 swizzle（class_getInstanceMethod + method_setImplementation），零 substrate 依赖。
 //
 //  还原依据（analysis/minis-dafeiyupet-172/work/decompiled.c）：
 //    -[DFYAI request:history:complete:] @0x4850（3 参：text/history/completion）
-//      内部拼 {role,content} messages → {model,messages,stream:false,max_tokens,temperature}
 //    响应解析 FUN_00004f04：ollama→resp["message"]["content"]，openai→resp["choices"][0]["message"]["content"]
 //    completion 块签名：void (^)(id content, NSError *error)，主线程回调
 //    +[DFYAIConfiguration dfy_current:(id*)err] → 配置；+[DFYAICredentials dfy_keyForScope:error:] → key
-//
-//  注意：responses 协议仅当模型端点支持 /responses 才可用；不支持会据实把错误回给用户。
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
@@ -22,17 +24,11 @@
 
 typedef void (^AICompletion)(id content, NSError *error);
 
-static NSString * const kPrefDomain = @"com.minis.dafeiyupet";
 static NSString * const kStatusPath = @"/var/mobile/Library/Preferences/.dafeiyupetai.status";
 
 static void dsm_status(NSString *s) {
     [s writeToFile:kStatusPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
     NSLog(@"[DafeiyuPetAI] %@", s);
-}
-
-static NSString *dsm_pref(NSString *key) {
-    return (__bridge_transfer id)CFPreferencesCopyAppValue((__bridge CFStringRef)key,
-                                                           (__bridge CFStringRef)kPrefDomain);
 }
 
 static NSString *dsm_protocol(void) {
@@ -202,34 +198,40 @@ static void dsm_sendResponses(id self, id text, id history, id completion) {
     [task resume];
 }
 
-%group AI
-%hook DFYAI
-- (void)request:(id)text history:(id)history complete:(id)completion {
+// ---------- 手动 swizzle（免 substrate） ----------
+
+static IMP dsm_orig_request = NULL;
+
+static void dsm_hooked_request(id self, SEL _cmd, id text, id history, id completion) {
     NSString *proto = dsm_protocol();
     if ([proto isEqualToString:@"responses"]) {
         dsm_sendResponses(self, text, history, completion);
         return;
     }
     // chat-completions 走原逻辑
-    %orig;
+    ((void (*)(id, SEL, id, id, id))dsm_orig_request)(self, _cmd, text, history, completion);
 }
-%end
-%end
 
-// DFYAI 是 DafeiyuPet.dylib 里的类，加载顺序不定 → 构造器 + 重试，等类出现再 %init。
-static void dsm_tryInit(void);
+// DFYAI 是 DafeiyuPet.dylib 里的类，加载顺序不定 → 构造器 + 重试，等类出现再 swizzle。
+static void dsm_install(void);
 
-static void dsm_tryInit(void) {
-    if (objc_getClass("DFYAI")) {
-        %init(AI);
-        dsm_status([NSString stringWithFormat:@"hooked: DFYAI found, protocol=%@", dsm_protocol()]);
-    } else {
+static void dsm_install(void) {
+    Class cls = objc_getClass("DFYAI");
+    Method m = cls ? class_getInstanceMethod(cls, sel_registerName("request:history:complete:")) : NULL;
+    if (!m) {
         dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
-                         dispatch_get_main_queue(), NULL, (dispatch_function_t)dsm_tryInit);
+                         dispatch_get_main_queue(), NULL, (dispatch_function_t)dsm_install);
+        return;
+    }
+    if (!dsm_orig_request) {
+        dsm_orig_request = method_getImplementation(m);
+        method_setImplementation(m, (IMP)dsm_hooked_request);
+        dsm_status([NSString stringWithFormat:@"hooked: DFYAI found, protocol=%@", dsm_protocol()]);
     }
 }
 
-%ctor {
+__attribute__((constructor))
+static void dsm_init(void) {
     dsm_status(@"loaded: DafeiyuPetAI constructor ran");
-    dsm_tryInit();
+    dsm_install();
 }
