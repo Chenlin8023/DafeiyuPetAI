@@ -42,12 +42,16 @@ static void dsm_status(NSString *s) {
 }
 
 static NSString *dsm_protocol(void) {
-    // 独立纯文本文件：cfprefsd / DafeiyuPet 都不碰它，不会被「拉取模型」等写 plist 的操作还原。
-    // 文件内容填 responses 即启用 responses 协议；不存在/其他值 = chat。
-    NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.protocol";
-    NSString *content = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
-    NSString *v = [content stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if ([v caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
+    // 优先读自己的偏好域（设置页开关写这里），key=protocol；值 chat/responses，大小写不敏感
+    NSString *v = (__bridge_transfer id)CFPreferencesCopyAppValue(CFSTR("protocol"), CFSTR("com.chenlin8023.dafeiyupetai"));
+    if ([v isKindOfClass:[NSString class]]) {
+        if ([v caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
+        if ([v caseInsensitiveCompare:@"chat"] == NSOrderedSame) return @"chat";
+    }
+    // 兼容旧机制：独立文件 .dafeiyupetai.protocol（内容填 responses 即启用）
+    NSString *content = [NSString stringWithContentsOfFile:@"/var/mobile/Library/Preferences/.dafeiyupetai.protocol" encoding:NSUTF8StringEncoding error:NULL];
+    NSString *fv = [content stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([fv caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
     return @"chat";
 }
 

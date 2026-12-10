@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>协议</string>
+			<key>key</key>
+			<string>protocol</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<string>chat</string>
+			<key>validTitles</key>
+			<array>
+				<string>Chat Completions</string>
+				<string>Responses</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>chat</string>
+				<string>responses</string>
+			</array>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>大肥鱼桌宠 AI 增强</string>
+</dict>
+</plist>

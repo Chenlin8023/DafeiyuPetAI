@@ -19,5 +19,15 @@ DafeiyuPetAI_INSTALL_PATH = /Library/MobileSubstrate/DynamicLibraries
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
+# 设置页：协议开关（写入 com.chenlin8023.dafeiyupetai / protocol）
+BUNDLE_NAME = DafeiyuPetAIPrefs
+DafeiyuPetAIPrefs_FILES = DafeiyuPetAIPrefs.mm
+DafeiyuPetAIPrefs_INSTALL_PATH = /Library/PreferenceBundles
+DafeiyuPetAIPrefs_FRAMEWORKS = UIKit
+DafeiyuPetAIPrefs_PRIVATE_FRAMEWORKS = Preferences
+DafeiyuPetAIPrefs_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-error
+
+include $(THEOS_MAKE_PATH)/bundle.mk
+
 after-install::
 	install.exec "killall -9 SpringBoard" || true
