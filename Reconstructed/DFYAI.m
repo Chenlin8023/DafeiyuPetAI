@@ -8,7 +8,7 @@
 //                                              ollama: options{num_predict,temperature}
 //    · 历史只取最近 12 条；role ∈ {system,assistant,user}；content 必须是 NSString 且 ≤8192
 //    · 当前文本先 trim，非空且 ≤8192 字符
-//    · 请求体上限 0x40000；响应体上限 0x10000；HTTP ≥300 视为错误（401/403 特判）
+//    · 请求体上限 0x40000（纯文本；带图请求 DPYEXT 放宽到 4 MiB）；响应体上限 0x10000；HTTP ≥300 视为错误（401/403 特判）
 //    · 响应 JSON 必须是 dictionary；ollama→message.content，openai→choices[0].message.content
 //    · 响应文本 trim 后 0<len≤8192，否则错误
 //    · identity 变化时丢弃历史；completion 一律主线程
@@ -27,7 +27,8 @@
 // ===== 原版常量 =====
 static const NSUInteger kDFYAIMaxTextLength       = 0x2000;   // 8192
 static const NSUInteger kDFYAIMaxHistoryItems     = 12;
-static const NSUInteger kDFYAIMaxBodyBytes        = 0x40000;  // 262144
+static const NSUInteger kDFYAIMaxBodyBytes        = 0x40000;  // 262144（原版，纯文本）
+static const NSUInteger kDFYAIMaxBodyBytesMedia   = 0x400000; // DPYEXT：带图请求放宽到 4 MiB
 static const NSUInteger kDFYAIMaxResponseBytes    = 0x10000;  // 65536
 static const NSUInteger kDFYAIMaxModelLength      = 0x80;     // 128
 static const NSInteger  kDFYAIMaxTokens           = 420;      // 0x1a4
@@ -535,10 +536,10 @@ didCompleteWithError:(NSError * _Nullable)error {
     NSString *prompt = DFYAIGet(config, "prompt");
     [messages addObject:DFYAIMessageObject(@"system", prompt ?: @"", nil, responses)];
 
+    NSUInteger attachedImages = 0;
     if ([history isKindOfClass:[NSArray class]]) {
         NSArray *items = (NSArray *)history;
         NSUInteger start = items.count > kDFYAIMaxHistoryItems ? items.count - kDFYAIMaxHistoryItems : 0;
-        NSUInteger attachedImages = 0;
         for (NSUInteger i = start; i < items.count; i++) {
             id item = items[i];
             if (![item isKindOfClass:[NSDictionary class]]) continue;
@@ -594,8 +595,14 @@ didCompleteWithError:(NSError * _Nullable)error {
         DFYAICompleteOnMain(completion, nil, serializeError);
         return nil;
     }
-    if (payload.length > kDFYAIMaxBodyBytes) {
-        DFYAICompleteOnMain(completion, nil, DFYAIError(DFYAIErrorInvalidConfig, @"请求体超过 256 KiB 上限"));
+    // DPYEXT：多模态图片 base64 体积远大于纯文本，带图请求单独放宽上限。
+    BOOL hasAnyImage = currentImage.length > 0 || attachedImages > 0;
+    NSUInteger bodyLimit = hasAnyImage ? kDFYAIMaxBodyBytesMedia : kDFYAIMaxBodyBytes;
+    if (payload.length > bodyLimit) {
+        DFYAICompleteOnMain(completion, nil,
+                            DFYAIError(DFYAIErrorInvalidConfig,
+                                       [NSString stringWithFormat:@"请求体超过 %lu KiB 上限",
+                                        (unsigned long)(bodyLimit / 1024)]));
         return nil;
     }
 
