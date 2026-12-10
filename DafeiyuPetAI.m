@@ -86,17 +86,26 @@ static NSString *dsm_responsesURL(id config) {
     return [s stringByAppendingPathComponent:@"responses"];
 }
 
-// 待发图片（若存在）→ base64，读完即删。路径：/var/mobile/Library/Preferences/.dafeiyupetai.image
-static NSString *dsm_consumePendingImage(void) {
+// 待发图片（若存在）→ NSData，读完即删。路径：/var/mobile/Library/Preferences/.dafeiyupetai.image
+static NSData *dsm_consumePendingImage(void) {
     NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.image";
     NSData *data = [NSData dataWithContentsOfFile:path];
     if (!data.length) return nil;
     [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
-    return [data base64EncodedStringWithOptions:0];
+    return data;
+}
+
+// 魔数检测图片 MIME（iOS 截图多为 PNG）
+static NSString *dsm_imageMime(NSData *data) {
+    const unsigned char *b = data.bytes;
+    if (data.length >= 8 && b[0]==0x89 && b[1]==0x50 && b[2]==0x4E && b[3]==0x47) return @"image/png";
+    if (data.length >= 3 && b[0]==0xFF && b[1]==0xD8 && b[2]==0xFF) return @"image/jpeg";
+    if (data.length >= 4 && b[0]=='G' && b[1]=='I' && b[2]=='F' && b[3]=='8') return @"image/gif";
+    return @"image/jpeg";
 }
 
 // 拼 messages（system + 最近 12 条历史 + 本条 user）；带图时 user content 转多模态数组
-static NSArray *dsm_buildMessages(id config, id text, id history, NSString *imageB64, NSString *protocol) {
+static NSArray *dsm_buildMessages(id config, id text, id history, NSData *imageData, NSString *protocol) {
     NSMutableArray *arr = [NSMutableArray array];
     NSString *prompt = dsm_str(config, "prompt");
     if (prompt.length) [arr addObject:@{@"role":@"system", @"content":prompt}];
@@ -116,8 +125,9 @@ static NSArray *dsm_buildMessages(id config, id text, id history, NSString *imag
     }
 
     NSString *t = ([text isKindOfClass:[NSString class]] && [text length]) ? text : @"";
-    if (imageB64.length) {
-        NSString *dataURI = [NSString stringWithFormat:@"data:image/jpeg;base64,%@", imageB64];
+    if (imageData.length) {
+        NSString *b64 = [imageData base64EncodedStringWithOptions:0];
+        NSString *dataURI = [NSString stringWithFormat:@"data:%@;base64,%@", dsm_imageMime(imageData), b64];
         NSArray *content;
         if ([protocol isEqualToString:@"responses"]) {
             content = @[@{@"type":@"input_text", @"text":t}, @{@"type":@"input_image", @"image_url":dataURI}];
@@ -242,12 +252,12 @@ static IMP dsm_orig_request = NULL;
 
 static void dsm_hooked_request(id self, SEL _cmd, id text, id history, id completion) {
     NSString *proto = dsm_protocol();
-    NSString *imageB64 = dsm_consumePendingImage();
+    NSData *imageData = dsm_consumePendingImage();
 
     // responses 协议，或带图（chat 带图也要自实现才能注入多模态）
-    if ([proto isEqualToString:@"responses"] || imageB64.length) {
+    if ([proto isEqualToString:@"responses"] || imageData.length) {
         id config = dsm_config();
-        NSArray *messages = dsm_buildMessages(config, text, history, imageB64, proto);
+        NSArray *messages = dsm_buildMessages(config, text, history, imageData, proto);
         dsm_sendRequest(proto, config, messages, (AICompletion)completion);
         return;
     }
