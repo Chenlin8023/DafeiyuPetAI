@@ -671,6 +671,92 @@ static void dsm_hooked_sendMessage(id self, SEL _cmd, id message) {
 }
 
 // ============================================================
+#pragma mark - 诊断（diag1，可整段移除）：DFYFrameImportStore 内部状态落盘
+// 背景：手工放置的 generations 被静默丢弃（连官方字节都拒），把 restore /
+// 指针读取 / 逐条校验 / 快照的实际结果写到 dfy-diag.log，定位拦截层。
+// ============================================================
+
+static NSString * const kDiagLogPath = @"/var/mobile/Media/Downloads/dfy-diag.log";
+
+static void dsm_diag(NSString *line) {
+    @try {
+        @synchronized(kDiagLogPath) {
+            NSFileHandle *fh = [NSFileHandle fileHandleForUpdatingAtPath:kDiagLogPath];
+            if (!fh) {
+                [@"" writeToFile:kDiagLogPath atomically:YES];
+                fh = [NSFileHandle fileHandleForUpdatingAtPath:kDiagLogPath];
+            }
+            if (!fh) return;
+            [fh seekToEndOfFile];
+            NSString *stamped = [NSString stringWithFormat:@"[%@] %@\n",
+                                 [NSDate date], line];
+            NSData *d = [stamped dataUsingEncoding:NSUTF8StringEncoding];
+            if (d) [fh writeData:d];
+            [fh closeFile];
+        }
+    } @catch (__unused NSException *e) {}
+}
+
+static IMP dsm_orig_restoreAtEpoch = NULL;
+static void dsm_hooked_restoreAtEpoch(id self, SEL _cmd, unsigned long epoch) {
+    dsm_diag([NSString stringWithFormat:@"restoreAtEpoch %lu BEGIN", epoch]);
+    ((void (*)(id, SEL, unsigned long))dsm_orig_restoreAtEpoch)(self, _cmd, epoch);
+    dsm_diag(@"restoreAtEpoch END");
+}
+
+static IMP dsm_orig_readPointerNamed = NULL;
+static id dsm_hooked_readPointerNamed(id self, SEL _cmd, id name) {
+    id r = ((id (*)(id, SEL, id))dsm_orig_readPointerNamed)(self, _cmd, name);
+    @try {
+        NSString *info = @"nil";
+        if ([r isKindOfClass:[NSDictionary class]]) {
+            NSDictionary *imports = [r objectForKey:@"imports"];
+            info = [NSString stringWithFormat:@"schema=%@ imports=%lu条 %@",
+                    [r objectForKey:@"schema"],
+                    (unsigned long)[imports count],
+                    [(NSDictionary *)imports allKeys]];
+        }
+        dsm_diag([NSString stringWithFormat:@"readPointerNamed(%@) -> %@", name, info]);
+    } @catch (__unused NSException *e) {}
+    return r;
+}
+
+static IMP dsm_orig_validatedImports = NULL;
+static id dsm_hooked_validatedImports(id self, SEL _cmd, id imports) {
+    id r = ((id (*)(id, SEL, id))dsm_orig_validatedImports)(self, _cmd, imports);
+    @try {
+        NSString *inInfo = @"?";
+        if ([imports isKindOfClass:[NSDictionary class]]) {
+            inInfo = [NSString stringWithFormat:@"%lu条[%@]",
+                      (unsigned long)[imports count],
+                      [(NSDictionary *)imports allKeys]];
+        }
+        NSString *outInfo = @"nil";
+        if ([r isKindOfClass:[NSDictionary class]]) {
+            outInfo = [NSString stringWithFormat:@"%lu条[%@]",
+                       (unsigned long)[r count], [(NSDictionary *)r allKeys]];
+        }
+        dsm_diag([NSString stringWithFormat:@"validatedImports in=%@ -> out=%@",
+                  inInfo, outInfo]);
+    } @catch (__unused NSException *e) {}
+    return r;
+}
+
+static IMP dsm_orig_allSnapshots = NULL;
+static id dsm_hooked_allSnapshots(id self, SEL _cmd) {
+    id r = ((id (*)(id, SEL))dsm_orig_allSnapshots)(self, _cmd);
+    @try {
+        NSString *info = @"nil";
+        if ([r isKindOfClass:[NSDictionary class]]) {
+            info = [NSString stringWithFormat:@"%lu条[%@]",
+                    (unsigned long)[r count], [(NSDictionary *)r allKeys]];
+        }
+        dsm_diag([NSString stringWithFormat:@"allSnapshots -> %@", info]);
+    } @catch (__unused NSException *e) {}
+    return r;
+}
+
+// ============================================================
 #pragma mark - 安装（DFYAI/DFYChatPanel 由主包提供，加载顺序不定 → 重试）
 // ============================================================
 
@@ -721,6 +807,22 @@ static void dsm_install(void) {
 
 __attribute__((constructor))
 static void dsm_init(void) {
-    dsm_status(@"loaded: DafeiyuPetAI（复原引擎版）");
+    dsm_status(@"loaded: DafeiyuPetAI（diag1 诊断版）");
+    dsm_diag(@"=== diag1 诊断版加载 ===");
+    // 诊断钩子：不参与 pending 重试，装上就算
+    Class storeCls = objc_getClass("DFYFrameImportStore");
+    if (storeCls) {
+        dsm_swizzle(storeCls, "restoreAtEpoch:",
+                    (IMP)dsm_hooked_restoreAtEpoch, &dsm_orig_restoreAtEpoch);
+        dsm_swizzle(storeCls, "readPointerNamed:",
+                    (IMP)dsm_hooked_readPointerNamed, &dsm_orig_readPointerNamed);
+        dsm_swizzle(storeCls, "validatedImports:",
+                    (IMP)dsm_hooked_validatedImports, &dsm_orig_validatedImports);
+        dsm_swizzle(storeCls, "allSnapshots",
+                    (IMP)dsm_hooked_allSnapshots, &dsm_orig_allSnapshots);
+        dsm_diag(@"DFYFrameImportStore 诊断钩子已装");
+    } else {
+        dsm_diag(@"DFYFrameImportStore 类未找到（本进程可能非宠物宿主）");
+    }
     dsm_install();
 }
