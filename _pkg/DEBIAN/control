@@ -6,5 +6,5 @@ Author: Chenlin8023
 Section: Tweaks
 Depends: mobilesubstrate | ellekit | libhooker, firmware (>= 16.0), com.minis.dafeiyupet
 Architecture: iphoneos-arm64e
-Version: 0.1.0-1+build.15
-Installed-Size: 152
+Version: 0.1.0-1+build.17
+Installed-Size: 172

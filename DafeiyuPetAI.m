@@ -352,16 +352,40 @@ static id dsm_hooked_dfyPaste(id self, SEL _cmd) {
 
 static UIView *g_optionsView = nil;
 
-// 解析选项 JSON：{"options":[{"label","value"}...]} 或 {"options":["是","否"]}
+// 解析选项 JSON：兼容纯 JSON / ```json``` 代码块 / 文本里夹 JSON 三种形式
 static NSDictionary *dsm_parseOptionsJSON(NSString *text) {
     if (!text.length) return nil;
-    NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
-    if (!data) return nil;
-    id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
-    if (![json isKindOfClass:[NSDictionary class]]) return nil;
-    id opts = json[@"options"];
-    if (![opts isKindOfClass:[NSArray class]] || ![opts count]) return nil;
-    return json;
+
+    NSMutableArray *cands = [NSMutableArray array];
+    [cands addObject:text];  // 1) 整段就是 JSON
+
+    // 2) ``` ... ``` 代码块
+    NSRange f = [text rangeOfString:@"```"];
+    while (f.location != NSNotFound) {
+        NSRange c = [text rangeOfString:@"```" options:0 range:NSMakeRange(NSMaxRange(f), text.length - NSMaxRange(f))];
+        if (c.location == NSNotFound) break;
+        NSString *inner = [text substringWithRange:NSMakeRange(NSMaxRange(f), c.location - NSMaxRange(f))];
+        inner = [inner stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if ([inner hasPrefix:@"json"]) inner = [inner substringFromIndex:4];
+        [cands addObject:[inner stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]];
+        f = [text rangeOfString:@"```" options:0 range:NSMakeRange(NSMaxRange(c), text.length - NSMaxRange(c))];
+    }
+
+    // 3) 第一个 { 到最后一个 }
+    NSRange o = [text rangeOfString:@"{"];
+    NSRange cl = [text rangeOfString:@"}" options:NSBackwardsSearch];
+    if (o.location != NSNotFound && cl.location != NSNotFound && cl.location > o.location) {
+        [cands addObject:[text substringWithRange:NSMakeRange(o.location, cl.location - o.location + 1)]];
+    }
+
+    for (NSString *s in cands) {
+        id j = [NSJSONSerialization JSONObjectWithData:[s dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+        if ([j isKindOfClass:[NSDictionary class]] &&
+            [j[@"options"] isKindOfClass:[NSArray class]] && [j[@"options"] count]) {
+            return j;
+        }
+    }
+    return nil;
 }
 
 static void dsm_renderOptions(id panel, NSArray *options) {
@@ -422,6 +446,17 @@ static void dsm_hooked_showBubbleReply(id self, SEL _cmd, id text, bool animate)
     if (json) {
         NSString *message = [json[@"message"] isKindOfClass:[NSString class]] ? json[@"message"] : @"";
         NSArray *options = json[@"options"];
+        if (!message.length) {
+            // 没有 message 字段：用去掉 JSON 块后的剩余文本
+            message = text;
+            NSRange o = [message rangeOfString:@"{"];
+            NSRange cl = [message rangeOfString:@"}" options:NSBackwardsSearch];
+            if (o.location != NSNotFound && cl.location != NSNotFound && cl.location > o.location) {
+                message = [message stringByReplacingCharactersInRange:NSMakeRange(o.location, cl.location - o.location + 1) withString:@""];
+            }
+            message = [message stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        }
+        dsm_status([NSString stringWithFormat:@"options: %lu 项", (unsigned long)options.count]);
         ((void (*)(id, SEL, id, bool))dsm_orig_showBubbleReply)(self, _cmd, message, animate);
         dsm_renderOptions(self, options);
         return;
