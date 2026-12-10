@@ -448,7 +448,16 @@ static void dsm_hooked_presentChatText(id self, SEL _cmd, id text, bool reply) {
             NSString *message = [json[@"message"] isKindOfClass:[NSString class]] ? json[@"message"] : @"";
             NSArray *options = json[@"options"];
             if (!message.length) {
-                message = text;
+                message = [text copy];
+                // 去掉 ```...``` 代码块
+                NSRange f = [message rangeOfString:@"```"];
+                while (f.location != NSNotFound) {
+                    NSRange c = [message rangeOfString:@"```" options:0 range:NSMakeRange(NSMaxRange(f), message.length - NSMaxRange(f))];
+                    if (c.location == NSNotFound) break;
+                    message = [message stringByReplacingCharactersInRange:NSMakeRange(f.location, NSMaxRange(c) - f.location) withString:@""];
+                    f = [message rangeOfString:@"```"];
+                }
+                // 去掉 { ... } 对象
                 NSRange o = [message rangeOfString:@"{"];
                 NSRange cl = [message rangeOfString:@"}" options:NSBackwardsSearch];
                 if (o.location != NSNotFound && cl.location != NSNotFound && cl.location > o.location) {
