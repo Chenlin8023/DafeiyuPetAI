@@ -36,8 +36,17 @@ static NSString *dsm_pref(NSString *key) {
 }
 
 static NSString *dsm_protocol(void) {
-    NSString *p = dsm_pref(@"AIProtocol");
-    if ([p isKindOfClass:[NSString class]] && p.length) return p;
+    // 直接读偏好文件，大小写不敏感扫 key（容错用户写成 aiprotocol / AIPROTOCOL 等）
+    NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.minis.dafeiyupet.plist"];
+    for (NSString *k in d) {
+        if ([k caseInsensitiveCompare:@"aiprotocol"] == NSOrderedSame) {
+            id v = d[k];
+            if ([v isKindOfClass:[NSString class]] &&
+                [v caseInsensitiveCompare:@"responses"] == NSOrderedSame) {
+                return @"responses";
+            }
+        }
+    }
     return @"chat";
 }
 
@@ -162,9 +171,15 @@ static void dsm_sendResponses(id self, id text, id history, id completion) {
     req.HTTPBody = data;
     req.timeoutInterval = 45;
 
+    dsm_status([NSString stringWithFormat:@"responses -> %@ (model=%@)", url, model]);
+
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *rdata, NSURLResponse *resp, NSError *err) {
         NSError *outErr = err;
         NSString *text = nil;
+        long status = 0;
+        if ([resp isKindOfClass:[NSHTTPURLResponse class]]) {
+            status = (long)((NSHTTPURLResponse *)resp).statusCode;
+        }
         if (!outErr && rdata) {
             id json = [NSJSONSerialization JSONObjectWithData:rdata options:0 error:&outErr];
             if (!outErr) {
@@ -177,10 +192,10 @@ static void dsm_sendResponses(id self, id text, id history, id completion) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (comp) comp(text, outErr);
             if (text) {
-                dsm_status([NSString stringWithFormat:@"responses ok (%lu chars)", (unsigned long)text.length]);
+                dsm_status([NSString stringWithFormat:@"responses ok (HTTP %ld, %lu chars)", status, (unsigned long)text.length]);
             } else {
                 NSString *why = outErr.localizedDescription ? outErr.localizedDescription : @"?";
-                dsm_status([NSString stringWithFormat:@"responses fail: %@", why]);
+                dsm_status([NSString stringWithFormat:@"responses fail: HTTP %ld, %@", status, why]);
             }
         });
     }];
@@ -207,6 +222,7 @@ static void dsm_tryInit(void);
 static void dsm_tryInit(void) {
     if (objc_getClass("DFYAI")) {
         %init(AI);
+        dsm_status([NSString stringWithFormat:@"hooked: DFYAI found, protocol=%@", dsm_protocol()]);
     } else {
         dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
                          dispatch_get_main_queue(), NULL, (dispatch_function_t)dsm_tryInit);
@@ -214,5 +230,6 @@ static void dsm_tryInit(void) {
 }
 
 %ctor {
+    dsm_status(@"loaded: DafeiyuPetAI constructor ran");
     dsm_tryInit();
 }
