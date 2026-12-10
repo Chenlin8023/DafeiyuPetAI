@@ -1,8 +1,8 @@
 # DafeiyuPetAI — com.minis.dafeiyupet 多协议 AI 增强（companion hook）
-
-给 Minis 大肥鱼桌宠加：多供应商协议（chat-completions / responses）→ 图片输入 → 气泡多选项按钮。
-
-只出 arm64e（SpringBoard 是 arm64e 进程），走仓库 CI（Apple 官方工具链）。
+#
+# 给 Minis 大肥鱼桌宠加：多供应商协议（chat-completions / responses）→ 图片输入 → 气泡多选项按钮。
+#
+# 只出 arm64e（SpringBoard 是 arm64e 进程），走仓库 CI（Apple 官方工具链）。
 
 export ARCHS = arm64e
 export TARGET = iphone:clang:latest:16.0
