@@ -550,6 +550,11 @@ static id dsm_hooked_request(id self, SEL _cmd, id text, id history, id completi
     g_pendingOptions = nil;
     g_optionsToken++;
 
+    // 关键：完成块来自主包 sendMessage: 的栈，ARC 对 id 类型只 objc_retain（栈 block 的
+    // retain 是 no-op，不会 Block_copy）。不先 copy 成堆块，sendMessage: 返回后栈帧被复用，
+    // 网络回调再调用就 PC=0xffffffffffffffff（EXC_BAD_ACCESS + PAC 失败，实机已复现）。
+    AICompletion completionBlock = completion ? (AICompletion)[completion copy] : nil;
+
     NSString *protocol = DPYProtocolPref();
     NSString *engine = DPYEnginePref();
     DPYImageStore *store = [DPYImageStore shared];
@@ -561,7 +566,7 @@ static id dsm_hooked_request(id self, SEL _cmd, id text, id history, id completi
                      hasPendingImage;
 
     if (!useMirror) {
-        return ((id (*)(id, SEL, id, id, id))dsm_orig_request)(self, _cmd, text, history, completion);
+        return ((id (*)(id, SEL, id, id, id))dsm_orig_request)(self, _cmd, text, history, completionBlock);
     }
 
     DFYAICompat *ai = [DFYAICompat shared];
@@ -575,8 +580,8 @@ static id dsm_hooked_request(id self, SEL _cmd, id text, id history, id completi
         if ([content isKindOfClass:[NSString class]]) {
             content = DPYProcessReplyText(content);
         }
-        if (completion) {
-            ((AICompletion)completion)(content, error);
+        if (completionBlock) {
+            completionBlock(content, error);
         }
         if (error) {
             dsm_status([NSString stringWithFormat:@"mirror fail: %@", error.localizedDescription ?: @"?"]);
