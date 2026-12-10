@@ -439,29 +439,30 @@ static void dsm_renderOptions(id panel, NSArray *options) {
     g_optionsView = stack;
 }
 
-// hook dfy_showBubbleReply:animate: → 识别选项 JSON，剥离后渲染按钮
-static IMP dsm_orig_showBubbleReply = NULL;
-static void dsm_hooked_showBubbleReply(id self, SEL _cmd, id text, bool animate) {
-    NSDictionary *json = dsm_parseOptionsJSON(text);
-    if (json) {
-        NSString *message = [json[@"message"] isKindOfClass:[NSString class]] ? json[@"message"] : @"";
-        NSArray *options = json[@"options"];
-        if (!message.length) {
-            // 没有 message 字段：用去掉 JSON 块后的剩余文本
-            message = text;
-            NSRange o = [message rangeOfString:@"{"];
-            NSRange cl = [message rangeOfString:@"}" options:NSBackwardsSearch];
-            if (o.location != NSNotFound && cl.location != NSNotFound && cl.location > o.location) {
-                message = [message stringByReplacingCharactersInRange:NSMakeRange(o.location, cl.location - o.location + 1) withString:@""];
+// hook dfy_presentChatText:reply: → 识别选项 JSON（仅 AI 回复 reply=1），剥离后渲染按钮
+static IMP dsm_orig_presentChatText = NULL;
+static void dsm_hooked_presentChatText(id self, SEL _cmd, id text, bool reply) {
+    if (reply) {
+        NSDictionary *json = dsm_parseOptionsJSON(text);
+        if (json) {
+            NSString *message = [json[@"message"] isKindOfClass:[NSString class]] ? json[@"message"] : @"";
+            NSArray *options = json[@"options"];
+            if (!message.length) {
+                message = text;
+                NSRange o = [message rangeOfString:@"{"];
+                NSRange cl = [message rangeOfString:@"}" options:NSBackwardsSearch];
+                if (o.location != NSNotFound && cl.location != NSNotFound && cl.location > o.location) {
+                    message = [message stringByReplacingCharactersInRange:NSMakeRange(o.location, cl.location - o.location + 1) withString:@""];
+                }
+                message = [message stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
             }
-            message = [message stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            dsm_status([NSString stringWithFormat:@"options: %lu 项", (unsigned long)options.count]);
+            ((void (*)(id, SEL, id, bool))dsm_orig_presentChatText)(self, _cmd, message, reply);
+            dsm_renderOptions(self, options);
+            return;
         }
-        dsm_status([NSString stringWithFormat:@"options: %lu 项", (unsigned long)options.count]);
-        ((void (*)(id, SEL, id, bool))dsm_orig_showBubbleReply)(self, _cmd, message, animate);
-        dsm_renderOptions(self, options);
-        return;
     }
-    ((void (*)(id, SEL, id, bool))dsm_orig_showBubbleReply)(self, _cmd, text, animate);
+    ((void (*)(id, SEL, id, bool))dsm_orig_presentChatText)(self, _cmd, text, reply);
 }
 
 // ---------- 手动 swizzle（免 substrate） ----------
@@ -525,12 +526,13 @@ static void dsm_install(void) {
         retryNeeded = YES;
     }
 
-    // hook 4: DFYChatPanel dfy_showBubbleReply:animate:（识别选项 JSON → 渲染按钮）
-    Method rm = panelCls ? class_getInstanceMethod(panelCls, sel_registerName("dfy_showBubbleReply:animate:")) : NULL;
+    // hook 4: DFYChatPanel dfy_presentChatText:reply:（识别选项 JSON → 渲染按钮）
+    Method rm = panelCls ? class_getInstanceMethod(panelCls, sel_registerName("dfy_presentChatText:reply:")) : NULL;
     if (rm) {
-        if (!dsm_orig_showBubbleReply) {
-            dsm_orig_showBubbleReply = method_getImplementation(rm);
-            method_setImplementation(rm, (IMP)dsm_hooked_showBubbleReply);
+        if (!dsm_orig_presentChatText) {
+            dsm_orig_presentChatText = method_getImplementation(rm);
+            method_setImplementation(rm, (IMP)dsm_hooked_presentChatText);
+            dsm_status(@"hooked: presentChatText");
         }
     } else {
         retryNeeded = YES;
