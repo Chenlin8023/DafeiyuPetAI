@@ -1008,8 +1008,13 @@ static void DPYStartBatchImport(void) {
     NSString *pointer = @"/var/mobile/Library/Application Support/DafeiyuPet/ImportedActions/current.json";
     NSDictionary *doc = [NSJSONSerialization JSONObjectWithData:
                          [NSData dataWithContentsOfFile:pointer] options:0 error:NULL];
-    NSSet *have = [NSSet setWithArray:
-                   [[doc isKindOfClass:[NSDictionary class]] ? doc[@"imports"] : nil] ?: @[]];
+    NSSet *have = [NSSet set];
+    if ([doc isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *imports = doc[@"imports"];
+        if ([imports isKindOfClass:[NSDictionary class]]) {
+            have = [NSSet setWithArray:[imports allKeys]];
+        }
+    }
 
     NSMutableArray *pending = [NSMutableArray array];
     for (NSDictionary *e in DPYClaudeCatalogEntries()) {
