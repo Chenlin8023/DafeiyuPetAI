@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>entry</key>
+	<dict>
+		<key>bundle</key>
+		<string>DafeiyuPetAIPrefs</string>
+		<key>cell</key>
+		<string>PSLinkCell</string>
+		<key>label</key>
+		<string>大肥鱼 AI 增强</string>
+	</dict>
+	<key>Filter</key>
+	<dict>
+		<key>Bundles</key>
+		<array>
+			<string>com.apple.Preferences</string>
+		</array>
+	</dict>
+</dict>
+</plist>

@@ -893,10 +893,27 @@ static void DPYStartSkinServer(void) {
     dsm_status([NSString stringWithFormat:@"skin server on :%ld", (long)g_skinServerPort]);
 }
 
+// skin 读取顺序：CFPreferences（设置面板）→ legacy 文件（Filza 手工切换，同 protocol 约定）
+static NSString *DPYSkinPref(void) {
+    id value = DPYPref(@"skin");
+    if ([value isKindOfClass:[NSString class]]) {
+        if ([(NSString *)value caseInsensitiveCompare:@"claude"] == NSOrderedSame) return @"claude";
+        if ([(NSString *)value caseInsensitiveCompare:@"off"] == NSOrderedSame) return @"off";
+    }
+    NSString *content = [NSString stringWithContentsOfFile:
+                         @"/var/mobile/Library/Preferences/.dafeiyupetai.skin"
+                         encoding:NSUTF8StringEncoding error:NULL];
+    NSString *trimmed = [content stringByTrimmingCharactersInSet:
+                         [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([trimmed caseInsensitiveCompare:@"claude"] == NSOrderedSame) return @"claude";
+    if ([trimmed caseInsensitiveCompare:@"off"] == NSOrderedSame) return @"off";
+    return @"off";
+}
+
 static IMP dsm_orig_rootPath = NULL;
 
 static id dsm_hooked_rootPath(id self, SEL _cmd) {
-    if ([DPYPref(@"skin") isEqualToString:@"claude"]) {
+    if ([DPYSkinPref() isEqualToString:@"claude"]) {
         static NSString *cached;
         static dispatch_once_t once;
         dispatch_once(&once, ^{
@@ -1020,7 +1037,7 @@ static void dsm_install(void) {
 __attribute__((constructor))
 static void dsm_init(void) {
     dsm_status(@"loaded: DafeiyuPetAI（复原引擎版）");
-    if ([DPYPref(@"skin") isEqualToString:@"claude"]) {
+    if ([DPYSkinPref() isEqualToString:@"claude"]) {
         DPYStartSkinServer();
     }
     dsm_install();
