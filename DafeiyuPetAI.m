@@ -24,6 +24,7 @@
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <dlfcn.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 
@@ -704,13 +705,26 @@ static void dsm_hooked_sendMessage(id self, SEL _cmd, id message) {
 // 数组（校验只跑官方数据，追加内容免检）；下载层 importURLString: 无 host pin，zip 落盘
 // 由 store 自己写（euid=mobile），从根上避开 Filza 手工放置的属主坑。
 
-/// sidecar：layout/var/mobile/Library/Preferences/.dafeiyupetai.claude-catalog.json
-/// 由 skins-pipeline/emit-catalog-entries.py 生成（166 个 claude 包的 App catalog entry）。
+/// sidecar 路径：优先 dylib 加载路径同目录（deb 里 /var/mobile/... 会被 Bootstrap 装进
+/// jbroot，运行时读真实 /var/mobile 永远扑空——build.27 实锤），从加载路径反解符合硬规则 4；
+/// 最后退回真实 /var/mobile（手工 Filza 替换迭代的入口）。
+static NSString *DPYClaudeSidecarPath(void) {
+    Dl_info info;
+    if (dladdr((void *)&DPYClaudeSidecarPath, &info) && info.dli_fname) {
+        NSString *dir = [[NSString stringWithUTF8String:info.dli_fname] stringByDeletingLastPathComponent];
+        NSString *p = [dir stringByAppendingPathComponent:@".dafeiyupetai.claude-catalog.json"];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:p]) return p;
+    }
+    return @"/var/mobile/Library/Preferences/.dafeiyupetai.claude-catalog.json";
+}
+
+/// sidecar 由 skins-pipeline/emit-catalog-entries.py 生成（166 个 claude 包的 App catalog
+/// entry），随 deb 投放在 dylib 同目录。
 static NSArray *DPYClaudeCatalogEntries(void) {
     static NSArray *cached;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.claude-catalog.json";
+        NSString *path = DPYClaudeSidecarPath();
         NSDictionary *doc = nil;
         NSData *data = [NSData dataWithContentsOfFile:path];
         if (data) doc = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
@@ -723,7 +737,8 @@ static NSArray *DPYClaudeCatalogEntries(void) {
         }
         cached = valid;
         dsm_status([NSString stringWithFormat:@"claude sidecar: %lu entries (%@)",
-                    (unsigned long)valid.count, valid.count ? @"loaded" : @"empty/missing"]);
+                    (unsigned long)valid.count,
+                    valid.count ? path : [path stringByAppendingString:@" → empty/missing"]]);
     });
     return cached;
 }
