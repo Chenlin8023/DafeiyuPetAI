@@ -1,0 +1,455 @@
+{
+ "schema": 1,
+ "catalogCommit": "b8b860dfcb46289ee42cfe38520295f200d96d28",
+ "repository": "https://github.com/taikulayyds/Dafeiyu-Pet-actions",
+ "actions": [
+  {
+   "clip": "beishubiao-tuozhuai-xuankong-fankui",
+   "title": "被鼠标拖拽悬空反馈",
+   "version": "1d058c37e26dde8b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/beishubiao-tuozhuai-xuankong-fankui/revisions/1d058c37e26dde8b/manifest.json",
+   "frames": "actions/beishubiao-tuozhuai-xuankong-fankui/revisions/1d058c37e26dde8b/frames/",
+   "releaseTag": "beishubiao-tuozhuai-xuankong-fankui-12fps-1d058c37e26dde8b",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/beishubiao-tuozhuai-xuankong-fankui-12fps-1d058c37e26dde8b/beishubiao-tuozhuai-xuankong-fankui-12fps-1d058c37e26dde8b.zip",
+    "bytes": 2289301,
+    "sha256": "1d058c37e26dde8b79d23e5a5c8c9344228b4fed1cbb3ea3ca8becd1c1a42f78"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/beishubiao-tuozhuai-xuankong-fankui.webm",
+    "sha256": "f02a0e378121d8b456af0601cf578d5461cf173c3620880fcf00a191130dc434"
+   }
+  },
+  {
+   "clip": "chaoda-shenlanyao",
+   "title": "超大伸懒腰",
+   "version": "b001ce639180b129",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/chaoda-shenlanyao/revisions/b001ce639180b129/manifest.json",
+   "frames": "actions/chaoda-shenlanyao/revisions/b001ce639180b129/frames/",
+   "releaseTag": "chaoda-shenlanyao-12fps-b001ce639180b129",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/chaoda-shenlanyao-12fps-b001ce639180b129/chaoda-shenlanyao-12fps-b001ce639180b129.zip",
+    "bytes": 2267247,
+    "sha256": "b001ce639180b129d5a879d30bd5dd1a4d299a0429c8a295b2bb49cbba2e4f66"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/chaoda-shenlanyao.webm",
+    "sha256": "a1bb1b6e6d76577ec16f7571b6df19521ad3a64f5930806deb2d864c685b0c4a"
+   }
+  },
+  {
+   "clip": "chi-token",
+   "title": "吃Token",
+   "version": "cb4247c6b3dfdeb2",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/chi-token/revisions/cb4247c6b3dfdeb2/manifest.json",
+   "frames": "actions/chi-token/revisions/cb4247c6b3dfdeb2/frames/",
+   "releaseTag": "chi-token-12fps-cb4247c6b3dfdeb2",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/chi-token-12fps-cb4247c6b3dfdeb2/chi-token-12fps-cb4247c6b3dfdeb2.zip",
+    "bytes": 2413014,
+    "sha256": "cb4247c6b3dfdeb20a9b73370a70010df8964cce5f645bb4ab8df251d922f3a6"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/chi-token.webm",
+    "sha256": "bb5dda5ea21a9ef7b84d4812b440f6e37395d968385e251c3c8ad497df06ee03"
+   }
+  },
+  {
+   "clip": "daiji-huxi-xiuxian",
+   "title": "待机呼吸休闲",
+   "version": "9c9e94eacdd3607a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/daiji-huxi-xiuxian/revisions/9c9e94eacdd3607a/manifest.json",
+   "frames": "actions/daiji-huxi-xiuxian/revisions/9c9e94eacdd3607a/frames/",
+   "releaseTag": "daiji-huxi-xiuxian-12fps-9c9e94eacdd3607a",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/daiji-huxi-xiuxian-12fps-9c9e94eacdd3607a/daiji-huxi-xiuxian-12fps-9c9e94eacdd3607a.zip",
+    "bytes": 2258241,
+    "sha256": "9c9e94eacdd3607a69bdccc22809e8135415be8470ad22d9678164a35adee8da"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/daiji-huxi-xiuxian.webm",
+    "sha256": "eab74cfeda0cc953791d1be034072dbcec5604bb88324750b06cf4ce7adbd9e0"
+   }
+  },
+  {
+   "clip": "dianji-huiying-naoyang-gegexiao",
+   "title": "点击回应-挠痒咯咯笑",
+   "version": "fabf9589f9e0b14a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/dianji-huiying-naoyang-gegexiao/revisions/fabf9589f9e0b14a/manifest.json",
+   "frames": "actions/dianji-huiying-naoyang-gegexiao/revisions/fabf9589f9e0b14a/frames/",
+   "releaseTag": "dianji-huiying-naoyang-gegexiao-12fps-fabf9589f9e0b14a",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/dianji-huiying-naoyang-gegexiao-12fps-fabf9589f9e0b14a/dianji-huiying-naoyang-gegexiao-12fps-fabf9589f9e0b14a.zip",
+    "bytes": 2376194,
+    "sha256": "fabf9589f9e0b14ac4b20ba12ab69e142088432b561fd186285c96951c9f9f65"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/dianji-huiying-naoyang-gegexiao.webm",
+    "sha256": "5aec11ad31d6d46e32ebdfabfd3e53b8517147f9f7cf582da2ad36fc02868c54"
+   }
+  },
+  {
+   "clip": "dianji-huiying-yuanqi-huishou",
+   "title": "点击回应-元气挥手",
+   "version": "96fb7ed83d296539",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/dianji-huiying-yuanqi-huishou/revisions/96fb7ed83d296539/manifest.json",
+   "frames": "actions/dianji-huiying-yuanqi-huishou/revisions/96fb7ed83d296539/frames/",
+   "releaseTag": "dianji-huiying-yuanqi-huishou-12fps-96fb7ed83d296539",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/dianji-huiying-yuanqi-huishou-12fps-96fb7ed83d296539/dianji-huiying-yuanqi-huishou-12fps-96fb7ed83d296539.zip",
+    "bytes": 2409400,
+    "sha256": "96fb7ed83d2965392961165618450e116c9c056f65176488a6b2eed9232f4976"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/dianji-huiying-yuanqi-huishou.webm",
+    "sha256": "2b899a500f1c38bc067a180aaedf5207c55608a1ee4bd66376faa481c9d6ee30"
+   }
+  },
+  {
+   "clip": "gongzuozhuangtai-chuitou-tanqi-maohan",
+   "title": "工作状态-垂头叹气冒汗",
+   "version": "cbf8f96bd84780b7",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 59,
+   "durationMs": 4917,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/gongzuozhuangtai-chuitou-tanqi-maohan/revisions/cbf8f96bd84780b7/manifest.json",
+   "frames": "actions/gongzuozhuangtai-chuitou-tanqi-maohan/revisions/cbf8f96bd84780b7/frames/",
+   "releaseTag": "gongzuozhuangtai-chuitou-tanqi-maohan-12fps-cbf8f96bd84780b7",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/gongzuozhuangtai-chuitou-tanqi-maohan-12fps-cbf8f96bd84780b7/gongzuozhuangtai-chuitou-tanqi-maohan-12fps-cbf8f96bd84780b7.zip",
+    "bytes": 1201812,
+    "sha256": "cbf8f96bd84780b7bb01cf2cdffe8f5adc06fba7d522e41aa7cdc02e3b37c35b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/gongzuozhuangtai-chuitou-tanqi-maohan.webm",
+    "sha256": "b569ec4b2970b6a8aa3e02a71ad092c84fc97387c8d0b2a68d9f3a584df9ec01"
+   }
+  },
+  {
+   "clip": "gongzuozhuangtai-queyue-qingzhu",
+   "title": "工作状态-雀跃庆祝",
+   "version": "8fb183a00543902a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/gongzuozhuangtai-queyue-qingzhu/revisions/8fb183a00543902a/manifest.json",
+   "frames": "actions/gongzuozhuangtai-queyue-qingzhu/revisions/8fb183a00543902a/frames/",
+   "releaseTag": "gongzuozhuangtai-queyue-qingzhu-12fps-8fb183a00543902a",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/gongzuozhuangtai-queyue-qingzhu-12fps-8fb183a00543902a/gongzuozhuangtai-queyue-qingzhu-12fps-8fb183a00543902a.zip",
+    "bytes": 2410439,
+    "sha256": "8fb183a00543902aec6c263e01956b315a6ee0b84772bb7e76bbe25351fd301e"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/gongzuozhuangtai-queyue-qingzhu.webm",
+    "sha256": "585da6ede0e712937ad6c8f7df77bea596135c14d1b2089430e78a119f30380a"
+   }
+  },
+  {
+   "clip": "gongzuozhuangtai-sikao-maopao",
+   "title": "工作状态-思考冒泡",
+   "version": "28eca8281ca6b6b0",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/gongzuozhuangtai-sikao-maopao/revisions/28eca8281ca6b6b0/manifest.json",
+   "frames": "actions/gongzuozhuangtai-sikao-maopao/revisions/28eca8281ca6b6b0/frames/",
+   "releaseTag": "gongzuozhuangtai-sikao-maopao-12fps-28eca8281ca6b6b0",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/gongzuozhuangtai-sikao-maopao-12fps-28eca8281ca6b6b0/gongzuozhuangtai-sikao-maopao-12fps-28eca8281ca6b6b0.zip",
+    "bytes": 2427234,
+    "sha256": "28eca8281ca6b6b085b2971583c9cbe9926d6e45250ceb04d5895c92f5ae82de"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/gongzuozhuangtai-sikao-maopao.webm",
+    "sha256": "62e5541006096e5263e880b30c3847e7f9a026a6431769ac7d17f5069b9032e1"
+   }
+  },
+  {
+   "clip": "haqian-liantian",
+   "title": "哈欠连天",
+   "version": "8b1c5173e4133dc8",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/haqian-liantian/revisions/8b1c5173e4133dc8/manifest.json",
+   "frames": "actions/haqian-liantian/revisions/8b1c5173e4133dc8/frames/",
+   "releaseTag": "haqian-liantian-12fps-8b1c5173e4133dc8",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/haqian-liantian-12fps-8b1c5173e4133dc8/haqian-liantian-12fps-8b1c5173e4133dc8.zip",
+    "bytes": 2268165,
+    "sha256": "8b1c5173e4133dc819ff7a6fa89d51bb112e27f465489892fc04020444da4349"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/haqian-liantian.webm",
+    "sha256": "bfcf19419fb9c77b8d99c54548ac673def97dc500b32a28a673c49e8f41c6ac5"
+   }
+  },
+  {
+   "clip": "pangxie-zoulu",
+   "title": "螃蟹走路",
+   "version": "60ebad202454dfd3",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/pangxie-zoulu/revisions/60ebad202454dfd3/manifest.json",
+   "frames": "actions/pangxie-zoulu/revisions/60ebad202454dfd3/frames/",
+   "releaseTag": "pangxie-zoulu-12fps-60ebad202454dfd3",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/pangxie-zoulu-12fps-60ebad202454dfd3/pangxie-zoulu-12fps-60ebad202454dfd3.zip",
+    "bytes": 2307048,
+    "sha256": "60ebad202454dfd35fee9ed2126e282fbf7d8dda324630873f8379cf909b331d"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/pangxie-zoulu.webm",
+    "sha256": "731bda08da8855cc5b40088eebd3030e43d438160eac3b30d6d1afa7beac852f"
+   }
+  },
+  {
+   "clip": "suisuinian-cazhuo-suisuinian",
+   "title": "碎碎念-擦桌碎碎念",
+   "version": "4f1a538a67e42978",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/suisuinian-cazhuo-suisuinian/revisions/4f1a538a67e42978/manifest.json",
+   "frames": "actions/suisuinian-cazhuo-suisuinian/revisions/4f1a538a67e42978/frames/",
+   "releaseTag": "suisuinian-cazhuo-suisuinian-12fps-4f1a538a67e42978",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/suisuinian-cazhuo-suisuinian-12fps-4f1a538a67e42978/suisuinian-cazhuo-suisuinian-12fps-4f1a538a67e42978.zip",
+    "bytes": 2388246,
+    "sha256": "4f1a538a67e4297874f63adf4ca0f9aefadc95cdbdfc1014a5238af9f4eb22c8"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/suisuinian-cazhuo-suisuinian.webm",
+    "sha256": "8f5825461b62573dbfe3bf330909c82533aa9f706ee2e6fa47bc05648ef93dd1"
+   }
+  },
+  {
+   "clip": "suisuinian-duiping-suisuinian",
+   "title": "碎碎念-对屏碎碎念",
+   "version": "90eec57916d27a7d",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/suisuinian-duiping-suisuinian/revisions/90eec57916d27a7d/manifest.json",
+   "frames": "actions/suisuinian-duiping-suisuinian/revisions/90eec57916d27a7d/frames/",
+   "releaseTag": "suisuinian-duiping-suisuinian-12fps-90eec57916d27a7d",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/suisuinian-duiping-suisuinian-12fps-90eec57916d27a7d/suisuinian-duiping-suisuinian-12fps-90eec57916d27a7d.zip",
+    "bytes": 2422339,
+    "sha256": "90eec57916d27a7d45060f9f764b08e8afff170e1770669cd125a50886eb359f"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/suisuinian-duiping-suisuinian.webm",
+    "sha256": "0125e3541214b64811b97937ae491e8cfa7ec0f9d46839acc6343558a4ea407f"
+   }
+  },
+  {
+   "clip": "suisuinian-fadai-suisuinian",
+   "title": "碎碎念-发呆碎碎念",
+   "version": "8a66b9b7050388b0",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/suisuinian-fadai-suisuinian/revisions/8a66b9b7050388b0/manifest.json",
+   "frames": "actions/suisuinian-fadai-suisuinian/revisions/8a66b9b7050388b0/frames/",
+   "releaseTag": "suisuinian-fadai-suisuinian-12fps-8a66b9b7050388b0",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/suisuinian-fadai-suisuinian-12fps-8a66b9b7050388b0/suisuinian-fadai-suisuinian-12fps-8a66b9b7050388b0.zip",
+    "bytes": 2450327,
+    "sha256": "8a66b9b7050388b0af0f2e9346890b410298de8bf195c982b3584cdf73afd4b3"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/suisuinian-fadai-suisuinian.webm",
+    "sha256": "e53fe1dd80ce7c5a7762ccd8c1d1d5617783079eed0ad4df2b056d1e756a4f5b"
+   }
+  },
+  {
+   "clip": "yuandi-piaofu-tabu",
+   "title": "原地漂浮踏步",
+   "version": "f6d6cc912eca30fa",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/yuandi-piaofu-tabu/revisions/f6d6cc912eca30fa/manifest.json",
+   "frames": "actions/yuandi-piaofu-tabu/revisions/f6d6cc912eca30fa/frames/",
+   "releaseTag": "yuandi-piaofu-tabu-12fps-f6d6cc912eca30fa",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/yuandi-piaofu-tabu-12fps-f6d6cc912eca30fa/yuandi-piaofu-tabu-12fps-f6d6cc912eca30fa.zip",
+    "bytes": 2266534,
+    "sha256": "f6d6cc912eca30fab9857cf8b256df08205e73b716a8f9fe45c1e6e888ab9edb"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/yuandi-piaofu-tabu.webm",
+    "sha256": "fa470c43a8012cc14ce9c0a9e3849ef8eac083e5727db2b8c858d3cbbd6e6113"
+   }
+  },
+  {
+   "clip": "yuandi-zuozhuan-benpao",
+   "title": "原地左转奔跑",
+   "version": "e567cbf6028aebea",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 121,
+   "durationMs": 10083,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/yuandi-zuozhuan-benpao/revisions/e567cbf6028aebea/manifest.json",
+   "frames": "actions/yuandi-zuozhuan-benpao/revisions/e567cbf6028aebea/frames/",
+   "releaseTag": "yuandi-zuozhuan-benpao-12fps-e567cbf6028aebea",
+   "package": {
+    "url": "https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/yuandi-zuozhuan-benpao-12fps-e567cbf6028aebea/yuandi-zuozhuan-benpao-12fps-e567cbf6028aebea.zip",
+    "bytes": 2233919,
+    "sha256": "e567cbf6028aebea2aebc35c8f117a86ca271b735ac1585f6ffdbaba77439842"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/yuandi-zuozhuan-benpao.webm",
+    "sha256": "b12bdf344fa0de4e7d4e76542ac38a6d522caf7f8004e24c1ca01b9d3f7acac8"
+   }
+  }
+ ]
+}

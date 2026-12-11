@@ -24,7 +24,10 @@
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <arpa/inet.h>
 #import <dlfcn.h>
+#import <netinet/in.h>
+#import <pthread.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 
@@ -800,6 +803,142 @@ static id dsm_hooked_validatedImports(id self, SEL _cmd, id candidates) {
 }
 
 // ============================================================
+#pragma mark - 皮肤（b 方案：rootPath 重定向 + 回环 HTTP 包源）
+// ============================================================
+//
+// 基础包链路：-[DFYAssets rootPath]（缓存 ivar+0x10，resolveRoot 按候选目录找
+// basic.webp.plist）→ clips() 读 <root>/basic-webp.plist + 用 <root>/basic-webp-catalog.json
+// configure DFYBaseActions → parseCatalogData（全或无，repository/package.url 双 pin）→
+// DFYBaseActions::next_ 按 receipt.sha256/bytes 对账，缺则走
+// -[DFYFrameImportStore importURLString:forAction:expectedSHA256:expectedBytes:...] 下载
+// → store 落盘 generations/<rev>（快照 directory=绝对路径，_DFYCopyImportedWebPFrame
+// 直读目录+全量 manifest/帧校验）。
+// 皮肤策略：catalog 填 taikulayyds 假形状 URL 过校验、sha256/bytes 用真 claude 包；
+// 下载时 hook 重写到 http://127.0.0.1:<port>/<clip>.zip（store 下载器拒 file:// 但收
+// 任意 HTTP 200；loopback 免 ATS）；首次安装后 receipt 对账通过=永久免下载。
+
+static NSInteger g_skinServerPort = 0;
+
+static NSString *DPYSkinDir(void) {
+    Dl_info info;
+    if (dladdr((void *)&DPYSkinDir, &info) && info.dli_fname) {
+        NSString *dir = [[NSString stringWithUTF8String:info.dli_fname] stringByDeletingLastPathComponent];
+        NSString *skin = [dir stringByAppendingPathComponent:@"DafeiyuPetSkin-claude"];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:
+                 [skin stringByAppendingPathComponent:@"basic-webp.plist"]]) {
+            return skin;
+        }
+    }
+    return nil;
+}
+
+static void *dsm_skin_server_main(void *arg) {
+    int fd = (int)(intptr_t)arg;
+    for (;;) {
+        int c = accept(fd, NULL, NULL);
+        if (c < 0) continue;
+        char buf[2048] = {0};
+        ssize_t n = recv(c, buf, sizeof(buf) - 1, 0);
+        if (n <= 0) { close(c); continue; }
+        char path[96] = {0};
+        // 只认 GET /<clip>.zip；charset 无 '/'，天然免目录遍历
+        if (sscanf(buf, "GET /%95[a-z0-9.-] HTTP", path) == 1 &&
+            strlen(path) > 4 && strcmp(path + strlen(path) - 4, ".zip") == 0) {
+            NSString *file = [DPYSkinDir() stringByAppendingPathComponent:
+                              [NSString stringWithFormat:@"packages/%s", path]];
+            NSData *data = [NSData dataWithContentsOfFile:file];
+            if (data) {
+                NSMutableString *head = [NSMutableString string];
+                [head appendFormat:@"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\n"
+                                    "Content-Length: %lu\r\nConnection: close\r\n\r\n",
+                          (unsigned long)data.length];
+                send(c, head.UTF8String, head.length, 0);
+                send(c, data.bytes, data.length, 0);
+                close(c);
+                continue;
+            }
+        }
+        send(c, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", 59, 0);
+        close(c);
+    }
+    return NULL;
+}
+
+static void DPYStartSkinServer(void) {
+    NSString *skin = DPYSkinDir();
+    if (!skin) {
+        DPYDiagLine(@"skin server: dir missing, not started");
+        return;
+    }
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) { DPYDiagLine(@"skin server: socket failed"); return; }
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = 0;
+    if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 || listen(fd, 8) != 0) {
+        close(fd);
+        DPYDiagLine(@"skin server: bind/listen failed");
+        return;
+    }
+    socklen_t alen = sizeof(addr);
+    getsockname(fd, (struct sockaddr *)&addr, &alen);
+    g_skinServerPort = ntohs(addr.sin_port);
+    pthread_t tid;
+    pthread_create(&tid, NULL, dsm_skin_server_main, (void *)(intptr_t)fd);
+    pthread_detach(tid);
+    DPYDiagLine([NSString stringWithFormat:@"skin server: 127.0.0.1:%ld root=%@",
+                (long)g_skinServerPort, skin]);
+    dsm_status([NSString stringWithFormat:@"skin server on :%ld", (long)g_skinServerPort]);
+}
+
+static IMP dsm_orig_rootPath = NULL;
+
+static id dsm_hooked_rootPath(id self, SEL _cmd) {
+    if ([DPYPref(@"skin") isEqualToString:@"claude"]) {
+        static NSString *cached;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            NSString *skin = DPYSkinDir();
+            if (skin) {
+                cached = skin;
+                DPYDiagLine([NSString stringWithFormat:@"rootPath -> skin %@", skin]);
+            }
+        });
+        if (cached) return cached;
+    }
+    return ((id (*)(id, SEL))dsm_orig_rootPath)(self, _cmd);
+}
+
+static IMP dsm_orig_importURLString = NULL;
+
+static void dsm_hooked_importURLString(id self, SEL _cmd, NSString *urlString, id action,
+                                       NSString *sha, unsigned long long bytes,
+                                       id progress, id completion) {
+    NSString *rewritten = urlString;
+    if ([urlString hasPrefix:
+             @"https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/"]) {
+        NSString *skin = DPYSkinDir();
+        NSString *tag = [urlString.lastPathComponent stringByDeletingPathExtension];
+        NSRange r = [tag rangeOfString:@"-12fps-" options:NSBackwardsSearch];
+        NSString *clip = (skin && r.location != NSNotFound && r.location > 0)
+            ? [tag substringToIndex:r.location] : nil;
+        NSString *local = clip ? [skin stringByAppendingPathComponent:
+                                 [NSString stringWithFormat:@"packages/%@.zip", clip]] : nil;
+        if (local && [[NSFileManager defaultManager] fileExistsAtPath:local]) {
+            rewritten = [NSString stringWithFormat:@"http://127.0.0.1:%ld/%@.zip",
+                         (long)g_skinServerPort, clip];
+            DPYDiagLine([NSString stringWithFormat:@"importURL rewrite: %@ -> %@ (sha=%@)",
+                        urlString.lastPathComponent, rewritten.lastPathComponent,
+                        sha ? [sha substringToIndex:MIN(12, sha.length)] : @"-"]);
+        }
+    }
+    ((void (*)(id, SEL, NSString *, id, NSString *, unsigned long long, id, id))
+     dsm_orig_importURLString)(self, _cmd, rewritten, action, sha, bytes, progress, completion);
+}
+
+// ============================================================
 #pragma mark - 安装（DFYAI/DFYChatPanel 由主包提供，加载顺序不定 → 重试）
 // ============================================================
 
@@ -830,9 +969,16 @@ static void dsm_install(void) {
     if (storeCls) {
         dsm_swizzle(storeCls, "validatedImports:",
                     (IMP)dsm_hooked_validatedImports, &dsm_orig_validatedImports);
+        dsm_swizzle(storeCls,
+                    "importURLString:forAction:expectedSHA256:expectedBytes:progress:completion:",
+                    (IMP)dsm_hooked_importURLString, &dsm_orig_importURLString);
         DPYDiagLine([NSString stringWithFormat:@"diag on: store hooked (loader=%@, sidecar=%lu)",
                      loaderCls ? @"yes" : @"no",
                      (unsigned long)DPYClaudeCatalogEntries().count]);
+    }
+    Class assetsCls = objc_getClass("DFYAssets");
+    if (assetsCls) {
+        dsm_swizzle(assetsCls, "rootPath", (IMP)dsm_hooked_rootPath, &dsm_orig_rootPath);
     }
 
     // 聊天引擎只在 SpringBoard 侧（App 二进制没有 DFYAI/DFYChatPanel，别在 App 里空转重试）
@@ -874,5 +1020,8 @@ static void dsm_install(void) {
 __attribute__((constructor))
 static void dsm_init(void) {
     dsm_status(@"loaded: DafeiyuPetAI（复原引擎版）");
+    if ([DPYPref(@"skin") isEqualToString:@"claude"]) {
+        DPYStartSkinServer();
+    }
     dsm_install();
 }

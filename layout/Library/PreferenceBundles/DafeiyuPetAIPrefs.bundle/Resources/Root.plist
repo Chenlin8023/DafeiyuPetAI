@@ -50,6 +50,30 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>桌宠皮肤</string>
+			<key>key</key>
+			<string>skin</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<string>off</string>
+			<key>validTitles</key>
+			<array>
+				<string>鲸鱼娘（原版）</string>
+				<string>Claude（本地皮肤）</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>off</string>
+				<string>claude</string>
+			</array>
+			<key>footerText</key>
+			<string>切换后需注销（respring）生效；首次启用会通过本地服务安装 16 个基础动作。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSEditTextCell</string>
 			<key>label</key>
 			<string>最大输出 tokens</string>
