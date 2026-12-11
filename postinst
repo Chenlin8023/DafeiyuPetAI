@@ -1,0 +1,5 @@
+#!/bin/sh
+# 皮肤/侧车文件归属 mobile：官方校验链强制 uid==euid（root 属主会被判"不安全"回退静态吉祥物）
+chown -R mobile:mobile "/Library/MobileSubstrate/DynamicLibraries/DafeiyuPetSkin-claude" 2>/dev/null || true
+chown mobile:mobile "/Library/MobileSubstrate/DynamicLibraries/.dafeiyupetai.claude-catalog.json" 2>/dev/null || true
+exit 0
