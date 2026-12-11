@@ -74,6 +74,30 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>Claude 全量动作</string>
+			<key>key</key>
+			<string>skinActions</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<string>on</string>
+			<key>validTitles</key>
+			<array>
+				<string>自动批量导入（166 条，去重）</string>
+				<string>关闭（手动去动作库导）</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>on</string>
+				<string>off</string>
+			</array>
+			<key>footerText</key>
+			<string>皮肤为 Claude 时生效：从 fork Releases 批量下载已缺的动作，已有条目自动跳过。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSEditTextCell</string>
 			<key>label</key>
 			<string>最大输出 tokens</string>

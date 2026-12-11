@@ -1,5 +1,21 @@
 #!/bin/sh
-# 皮肤/侧车文件归属 mobile：官方校验链强制 uid==euid（root 属主会被判"不安全"回退静态吉祥物）
-chown -R mobile:mobile "/Library/MobileSubstrate/DynamicLibraries/DafeiyuPetSkin-claude" 2>/dev/null || true
-chown mobile:mobile "/Library/MobileSubstrate/DynamicLibraries/.dafeiyupetai.claude-catalog.json" 2>/dev/null || true
+# 皮肤/侧车文件归属 mobile：官方校验链强制 uid==euid（root 属主被判"不安全"→静态吉祥物兜底）。
+# roothide 下 dpkg 维护脚本的根上下文不定 + DynamicLibraries 映射到 usr/lib/TweakInject，多路径兜底。
+for d in \
+  "/var/jb/usr/lib/TweakInject/DafeiyuPetSkin-claude" \
+  "/var/jb/Library/MobileSubstrate/DynamicLibraries/DafeiyuPetSkin-claude" \
+  /var/mobile/.jbroot-*/usr/lib/TweakInject/DafeiyuPetSkin-claude \
+  /var/mobile/.jbroot-*/Library/MobileSubstrate/DynamicLibraries/DafeiyuPetSkin-claude \
+  "/Library/MobileSubstrate/DynamicLibraries/DafeiyuPetSkin-claude"
+do
+  [ -d "$d" ] && chown -R mobile:mobile "$d" 2>/dev/null
+done
+for f in \
+  "/var/jb/usr/lib/TweakInject/.dafeiyupetai.claude-catalog.json" \
+  "/var/jb/Library/MobileSubstrate/DynamicLibraries/.dafeiyupetai.claude-catalog.json" \
+  /var/mobile/.jbroot-*/usr/lib/TweakInject/.dafeiyupetai.claude-catalog.json \
+  "/Library/MobileSubstrate/DynamicLibraries/.dafeiyupetai.claude-catalog.json"
+do
+  [ -f "$f" ] && chown mobile:mobile "$f" 2>/dev/null
+done
 exit 0

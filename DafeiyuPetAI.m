@@ -956,6 +956,82 @@ static void dsm_hooked_importURLString(id self, SEL _cmd, NSString *urlString, i
 }
 
 // ============================================================
+#pragma mark - Claude 全量动作自动导入（skin=claude → 批量补齐 ImportedActions）
+// ============================================================
+//
+// 效仿鲸鱼基础包的批量下载：skin=claude 且 skinActions 未显式关闭时，把侧车 166 条
+// 逐条喂给 -[DFYFrameImportStore importURLString:...]（与动作库多选导入同一管线），
+// 走 fork Releases 直链；对 current.json 已有 clip 去重，一次性补齐后不再重复。
+
+static void DPYBatchStep(NSMutableArray *pending, id store, NSInteger done, NSInteger total) {
+    if (pending.count == 0) {
+        DPYDiagLine([NSString stringWithFormat:@"skin actions batch: done %ld/%ld",
+                    (long)done, (long)total]);
+        dsm_status([NSString stringWithFormat:@"claude 动作批量导入完成 %ld/%ld",
+                    (long)done, (long)total]);
+        return;
+    }
+    NSDictionary *entry = pending.firstObject;
+    [pending removeObjectAtIndex:0];
+    NSString *clip = entry[@"clip"];
+    NSDictionary *pkg = entry[@"package"];
+    unsigned long long bytes = 0;
+    if ([pkg[@"bytes"] isKindOfClass:[NSNumber class]]) {
+        bytes = [pkg[@"bytes"] unsignedLongLongValue];
+    }
+    void (^completion)(NSError *) = ^(NSError *error) {
+        if (error) {
+            DPYDiagLine([NSString stringWithFormat:@"skin batch %@ FAIL: %@",
+                        clip, error.localizedDescription ?: @"?"]);
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            DPYBatchStep(pending, store, done + 1, total);
+        });
+    };
+    ((void (*)(id, SEL, NSString *, id, NSString *, unsigned long long,
+               void (^)(double), void (^)(NSError *)))objc_msgSend)(
+        store,
+        sel_registerName("importURLString:forAction:expectedSHA256:expectedBytes:progress:completion:"),
+        pkg[@"url"], clip, pkg[@"sha256"], bytes, ^(double p){}, completion);
+}
+
+static void DPYStartBatchImport(void) {
+    NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"";
+    if ([bid isEqualToString:@"com.minis.dafeiyupet"]) return;   // 只在 SpringBoard 侧
+    if (![DPYSkinPref() isEqualToString:@"claude"]) return;
+    id toggle = DPYPref(@"skinActions");
+    if ([toggle isKindOfClass:[NSString class]] &&
+        [(NSString *)toggle caseInsensitiveCompare:@"off"] == NSOrderedSame) return;
+    if ([toggle isKindOfClass:[NSNumber class]] && ![toggle boolValue]) return;
+
+    NSString *pointer = @"/var/mobile/Library/Application Support/DafeiyuPet/ImportedActions/current.json";
+    NSDictionary *doc = [NSJSONSerialization JSONObjectWithData:
+                         [NSData dataWithContentsOfFile:pointer] options:0 error:NULL];
+    NSSet *have = [NSSet setWithArray:
+                   [[doc isKindOfClass:[NSDictionary class]] ? doc[@"imports"] : nil] ?: @[]];
+
+    NSMutableArray *pending = [NSMutableArray array];
+    for (NSDictionary *e in DPYClaudeCatalogEntries()) {
+        NSString *clip = e[@"clip"];
+        if (![have containsObject:clip] && e[@"package"][@"url"]) [pending addObject:e];
+    }
+    if (pending.count == 0) {
+        DPYDiagLine(@"skin actions batch: all present, skip");
+        return;
+    }
+    NSInteger total = pending.count;
+    DPYDiagLine([NSString stringWithFormat:@"skin actions batch: %ld to import", (long)total]);
+    dsm_status([NSString stringWithFormat:@"claude 动作批量导入开始 %ld 条", (long)total]);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        id store = ((id (*)(id, SEL))objc_msgSend)(
+            objc_getClass("DFYFrameImportStore"), sel_registerName("shared"));
+        if (store) DPYBatchStep(pending, store, 0, total);
+    });
+}
+
+// ============================================================
 #pragma mark - 安装（DFYAI/DFYChatPanel 由主包提供，加载顺序不定 → 重试）
 // ============================================================
 
@@ -1040,5 +1116,6 @@ static void dsm_init(void) {
     if ([DPYSkinPref() isEqualToString:@"claude"]) {
         DPYStartSkinServer();
     }
+    DPYStartBatchImport();
     dsm_install();
 }
