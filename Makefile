@@ -35,6 +35,12 @@ DafeiyuPetAIPrefs_LDFLAGS = -Wl,-undefined,dynamic_lookup
 
 include $(THEOS_MAKE_PATH)/bundle.mk
 
+# 维护脚本：Theos 不自动收根目录 postinst，打包前手动注入 DEBIAN
+after-stage::
+	mkdir -p $(THEOS_STAGING_DIR)/DEBIAN
+	cp postinst $(THEOS_STAGING_DIR)/DEBIAN/postinst
+	chmod 0755 $(THEOS_STAGING_DIR)/DEBIAN/postinst
+
 after-install::
 	install.exec "killall -9 SpringBoard" || true
 	install.exec "killall -9 Preferences" || true
