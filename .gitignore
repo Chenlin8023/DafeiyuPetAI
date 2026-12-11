@@ -1,5 +1,5 @@
 .theos/
-packages/
+/packages/
 obj/
 _ci/
 .DS_Store
