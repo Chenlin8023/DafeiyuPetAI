@@ -1,0 +1,4655 @@
+{
+ "version": 1,
+ "generator": "emit-catalog-entries.py",
+ "source": "aboutme-pets/claude 166 actions (CC BY-NC-SA-4.0)",
+ "actions": [
+  {
+   "clip": "claude-001",
+   "title": "三球抛接",
+   "version": "e1635e6b5b25ccd9",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-001/revisions/e1635e6b5b25ccd9/manifest.json",
+   "frames": "actions/claude-001/revisions/e1635e6b5b25ccd9/frames/",
+   "releaseTag": "claude-001-12fps-e1635e6b5b25ccd9",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-001-12fps-e1635e6b5b25ccd9/claude-001-12fps-e1635e6b5b25ccd9.zip",
+    "bytes": 2374625,
+    "sha256": "e1635e6b5b25ccd91a104dffa866b138900e3dc6c8566bbab9bb9efa3f9312c9"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-001.webm",
+    "sha256": "04fe7730ad28c0af4f673e2311fbbbd93b5994b447e905f5a0a915dc01d2eec3"
+   }
+  },
+  {
+   "clip": "claude-002",
+   "title": "下五子棋",
+   "version": "daf5f47779f8da71",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-002/revisions/daf5f47779f8da71/manifest.json",
+   "frames": "actions/claude-002/revisions/daf5f47779f8da71/frames/",
+   "releaseTag": "claude-002-12fps-daf5f47779f8da71",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-002-12fps-daf5f47779f8da71/claude-002-12fps-daf5f47779f8da71.zip",
+    "bytes": 2346232,
+    "sha256": "daf5f47779f8da7159bc78e74ace63217b773611618265d73d541af07f2f70a8"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-002.webm",
+    "sha256": "c71f6cac796e349af46626bd29bf8e81d89c70427bea026f8228ab780c8dd556"
+   }
+  },
+  {
+   "clip": "claude-003",
+   "title": "东张西望",
+   "version": "bdf175ac1d6df785",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-003/revisions/bdf175ac1d6df785/manifest.json",
+   "frames": "actions/claude-003/revisions/bdf175ac1d6df785/frames/",
+   "releaseTag": "claude-003-12fps-bdf175ac1d6df785",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-003-12fps-bdf175ac1d6df785/claude-003-12fps-bdf175ac1d6df785.zip",
+    "bytes": 2211720,
+    "sha256": "bdf175ac1d6df785818b6ba135c946f06ef8d5bcb135d8bde1c2817ef5959836"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-003.webm",
+    "sha256": "7049c153bc2f5449d9f78c8c7c05808724a901470421bcb10af7953692a93c3f"
+   }
+  },
+  {
+   "clip": "claude-004",
+   "title": "中秋赏月吃月饼",
+   "version": "0d1ebdc5b34bd063",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-004/revisions/0d1ebdc5b34bd063/manifest.json",
+   "frames": "actions/claude-004/revisions/0d1ebdc5b34bd063/frames/",
+   "releaseTag": "claude-004-12fps-0d1ebdc5b34bd063",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-004-12fps-0d1ebdc5b34bd063/claude-004-12fps-0d1ebdc5b34bd063.zip",
+    "bytes": 2421793,
+    "sha256": "0d1ebdc5b34bd06371d90ae31e7bde200e9b6f1458fb2b34c71ec011ecd20223"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-004.webm",
+    "sha256": "c7da8e28dc1744e7a956ee7bc5477ad988f6e9ff9a438be98da2235398ac1be1"
+   }
+  },
+  {
+   "clip": "claude-005",
+   "title": "串珠链",
+   "version": "652208c3af4f092d",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-005/revisions/652208c3af4f092d/manifest.json",
+   "frames": "actions/claude-005/revisions/652208c3af4f092d/frames/",
+   "releaseTag": "claude-005-12fps-652208c3af4f092d",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-005-12fps-652208c3af4f092d/claude-005-12fps-652208c3af4f092d.zip",
+    "bytes": 2270619,
+    "sha256": "652208c3af4f092defcd613d161165cafc7026b25061c5ddf7c3909adddaf4a3"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-005.webm",
+    "sha256": "4b9506ef9242a235a206cb11b708e264469d9a0e6696851d8b5784fd6e98053d"
+   }
+  },
+  {
+   "clip": "claude-006",
+   "title": "举手遮阳偷看",
+   "version": "5bd9beea75f3e8f9",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-006/revisions/5bd9beea75f3e8f9/manifest.json",
+   "frames": "actions/claude-006/revisions/5bd9beea75f3e8f9/frames/",
+   "releaseTag": "claude-006-12fps-5bd9beea75f3e8f9",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-006-12fps-5bd9beea75f3e8f9/claude-006-12fps-5bd9beea75f3e8f9.zip",
+    "bytes": 2257235,
+    "sha256": "5bd9beea75f3e8f9eb3db2679685d2d853e2bf64dd75b5783dc997a3dad0e7cb"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-006.webm",
+    "sha256": "a74785bbafc88b24d75030058424bc0ce23742bad9b17612f8fe6ff00c75dd1f"
+   }
+  },
+  {
+   "clip": "claude-007",
+   "title": "书灵现世",
+   "version": "437e5f070d0bfc0a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-007/revisions/437e5f070d0bfc0a/manifest.json",
+   "frames": "actions/claude-007/revisions/437e5f070d0bfc0a/frames/",
+   "releaseTag": "claude-007-12fps-437e5f070d0bfc0a",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-007-12fps-437e5f070d0bfc0a/claude-007-12fps-437e5f070d0bfc0a.zip",
+    "bytes": 2290773,
+    "sha256": "437e5f070d0bfc0a641927f08cd8e4bfc72f698ca867cf6d40f24cd1eaf41a45"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-007.webm",
+    "sha256": "afa6b66f05c4ad51853fcbd4cfe18eb68edf9698d164ac9565c4466f9a4da921"
+   }
+  },
+  {
+   "clip": "claude-008",
+   "title": "书页拍打节奏",
+   "version": "3a5b0f9825067343",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-008/revisions/3a5b0f9825067343/manifest.json",
+   "frames": "actions/claude-008/revisions/3a5b0f9825067343/frames/",
+   "releaseTag": "claude-008-12fps-3a5b0f9825067343",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-008-12fps-3a5b0f9825067343/claude-008-12fps-3a5b0f9825067343.zip",
+    "bytes": 2286145,
+    "sha256": "3a5b0f98250673438a54d991dfd18ecdb5bcaa8c3248ce2049755e3959b8eec8"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-008.webm",
+    "sha256": "b8678fdb479e46c52df5d870b3f9fde8337b8a1ff38f16f73278a9d98cb6d58b"
+   }
+  },
+  {
+   "clip": "claude-009",
+   "title": "优雅裙摆舞",
+   "version": "977a180ceb786879",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-009/revisions/977a180ceb786879/manifest.json",
+   "frames": "actions/claude-009/revisions/977a180ceb786879/frames/",
+   "releaseTag": "claude-009-12fps-977a180ceb786879",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-009-12fps-977a180ceb786879/claude-009-12fps-977a180ceb786879.zip",
+    "bytes": 2194627,
+    "sha256": "977a180ceb786879f285f9e1c63c7928dd8e3ab0d5d7832ac062c89889fda997"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-009.webm",
+    "sha256": "eb41b65880d8609f3f1abdbd96eee605a4a9d547816e605021e0c798c4bd5b23"
+   }
+  },
+  {
+   "clip": "claude-010",
+   "title": "伸脚趾",
+   "version": "9dbd577dde2273bf",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-010/revisions/9dbd577dde2273bf/manifest.json",
+   "frames": "actions/claude-010/revisions/9dbd577dde2273bf/frames/",
+   "releaseTag": "claude-010-12fps-9dbd577dde2273bf",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-010-12fps-9dbd577dde2273bf/claude-010-12fps-9dbd577dde2273bf.zip",
+    "bytes": 2381110,
+    "sha256": "9dbd577dde2273bf1f5d387bb1a99db7618ed3594844975e6111b31b2aab8843"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-010.webm",
+    "sha256": "3d39224b244e1fc9aa851f856d26985f65b1089fea11206f20f0e8698958386e"
+   }
+  },
+  {
+   "clip": "claude-011",
+   "title": "余额-分文不剩",
+   "version": "c5c001ab7e3d8050",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-011/revisions/c5c001ab7e3d8050/manifest.json",
+   "frames": "actions/claude-011/revisions/c5c001ab7e3d8050/frames/",
+   "releaseTag": "claude-011-12fps-c5c001ab7e3d8050",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-011-12fps-c5c001ab7e3d8050/claude-011-12fps-c5c001ab7e3d8050.zip",
+    "bytes": 2365121,
+    "sha256": "c5c001ab7e3d8050af9e6a030fc29ced28701394dca005e780f6e0bea6348a78"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-011.webm",
+    "sha256": "4a56c576226448c4e8148bdbf50f3c026f50e7f2719d350bc9e51ffe7bee8966"
+   }
+  },
+  {
+   "clip": "claude-012",
+   "title": "余额-数金皱眉",
+   "version": "7c7f36fd74cfe098",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-012/revisions/7c7f36fd74cfe098/manifest.json",
+   "frames": "actions/claude-012/revisions/7c7f36fd74cfe098/frames/",
+   "releaseTag": "claude-012-12fps-7c7f36fd74cfe098",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-012-12fps-7c7f36fd74cfe098/claude-012-12fps-7c7f36fd74cfe098.zip",
+    "bytes": 2369230,
+    "sha256": "7c7f36fd74cfe098ec99be2a25b5719ef025c06b8768970f5f1d3bf777291e12"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-012.webm",
+    "sha256": "bbd70220fd21b86dcc7b9bbb1e06e60768750aad1b16cce656c32b27ce2290b6"
+   }
+  },
+  {
+   "clip": "claude-013",
+   "title": "余额-袋空如洗",
+   "version": "6cdb911d9aaa7fb8",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-013/revisions/6cdb911d9aaa7fb8/manifest.json",
+   "frames": "actions/claude-013/revisions/6cdb911d9aaa7fb8/frames/",
+   "releaseTag": "claude-013-12fps-6cdb911d9aaa7fb8",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-013-12fps-6cdb911d9aaa7fb8/claude-013-12fps-6cdb911d9aaa7fb8.zip",
+    "bytes": 2378071,
+    "sha256": "6cdb911d9aaa7fb81c49cfb9e7550c3509a2715f7f6c3bbfb09fb2c8ce2faeb6"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-013.webm",
+    "sha256": "056560a55e6ee20a04f58de3ad299b3caf02e8b2968053d9fc3b8516c1d985e8"
+   }
+  },
+  {
+   "clip": "claude-014",
+   "title": "余额-金袋叮当",
+   "version": "f5d413b0bd63c84d",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-014/revisions/f5d413b0bd63c84d/manifest.json",
+   "frames": "actions/claude-014/revisions/f5d413b0bd63c84d/frames/",
+   "releaseTag": "claude-014-12fps-f5d413b0bd63c84d",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-014-12fps-f5d413b0bd63c84d/claude-014-12fps-f5d413b0bd63c84d.zip",
+    "bytes": 2352605,
+    "sha256": "f5d413b0bd63c84de42ae68fc612f7e5eced005bcac13a9dfbdc078f60e41c7a"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-014.webm",
+    "sha256": "f0087e6da0c7d80303a908322d765486e19e9f835032566d3d7f000548e0d08b"
+   }
+  },
+  {
+   "clip": "claude-015",
+   "title": "余额-钱袋满溢",
+   "version": "4dda58f7fc0ef0c1",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-015/revisions/4dda58f7fc0ef0c1/manifest.json",
+   "frames": "actions/claude-015/revisions/4dda58f7fc0ef0c1/frames/",
+   "releaseTag": "claude-015-12fps-4dda58f7fc0ef0c1",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-015-12fps-4dda58f7fc0ef0c1/claude-015-12fps-4dda58f7fc0ef0c1.zip",
+    "bytes": 2395363,
+    "sha256": "4dda58f7fc0ef0c18576bb80025a410f8e5fe2c34da3e0948c21f8b3c375c04a"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-015.webm",
+    "sha256": "fee7ab3918dc09983242f2a1409e0fd1d05a8a7cb3a7780d75e63f0f1f5b74e8"
+   }
+  },
+  {
+   "clip": "claude-016",
+   "title": "偷吃零食被抓住",
+   "version": "12a9fd643ad8f168",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-016/revisions/12a9fd643ad8f168/manifest.json",
+   "frames": "actions/claude-016/revisions/12a9fd643ad8f168/frames/",
+   "releaseTag": "claude-016-12fps-12a9fd643ad8f168",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-016-12fps-12a9fd643ad8f168/claude-016-12fps-12a9fd643ad8f168.zip",
+    "bytes": 2276761,
+    "sha256": "12a9fd643ad8f16815847c0975af670e2a1d222ebe99fa9e2642228b6e6fa173"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-016.webm",
+    "sha256": "ace5ff033d88eb5b16f1b17f00202d33fa7e7488995571eb1b6d826b1de5763d"
+   }
+  },
+  {
+   "clip": "claude-017",
+   "title": "写代码",
+   "version": "b48967cb991e84f0",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-017/revisions/b48967cb991e84f0/manifest.json",
+   "frames": "actions/claude-017/revisions/b48967cb991e84f0/frames/",
+   "releaseTag": "claude-017-12fps-b48967cb991e84f0",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-017-12fps-b48967cb991e84f0/claude-017-12fps-b48967cb991e84f0.zip",
+    "bytes": 2388481,
+    "sha256": "b48967cb991e84f0984b0da6af88196d1aed20ab0b66465e17f581409cfd7020"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-017.webm",
+    "sha256": "5d5d5188bf5e60d26dc1793f92c65a7c9f96d2e8ba3c99b9256c4dd29b425ef8"
+   }
+  },
+  {
+   "clip": "claude-018",
+   "title": "冲可可",
+   "version": "a1ad8bc3e5101e89",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-018/revisions/a1ad8bc3e5101e89/manifest.json",
+   "frames": "actions/claude-018/revisions/a1ad8bc3e5101e89/frames/",
+   "releaseTag": "claude-018-12fps-a1ad8bc3e5101e89",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-018-12fps-a1ad8bc3e5101e89/claude-018-12fps-a1ad8bc3e5101e89.zip",
+    "bytes": 2349331,
+    "sha256": "a1ad8bc3e5101e896f2cb9d229ad21e69f8b43288ed397d02b18f5470cfbd829"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-018.webm",
+    "sha256": "7e9090b385bb0be103ba44f01937a3e9ff4423676822432fd504a8d3b229b56a"
+   }
+  },
+  {
+   "clip": "claude-019",
+   "title": "凭空生花",
+   "version": "825de22ad61bdb8b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-019/revisions/825de22ad61bdb8b/manifest.json",
+   "frames": "actions/claude-019/revisions/825de22ad61bdb8b/frames/",
+   "releaseTag": "claude-019-12fps-825de22ad61bdb8b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-019-12fps-825de22ad61bdb8b/claude-019-12fps-825de22ad61bdb8b.zip",
+    "bytes": 2423899,
+    "sha256": "825de22ad61bdb8b1db8225c5084f9b7fd6e377eca075e1f5e4036dfe2a6906e"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-019.webm",
+    "sha256": "273024dc6f9815789c8a8cb7e4bedbdef64df2b00529d83170d0ab2def5fb1d5"
+   }
+  },
+  {
+   "clip": "claude-020",
+   "title": "分巧克力",
+   "version": "2d285b506d5fad3a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-020/revisions/2d285b506d5fad3a/manifest.json",
+   "frames": "actions/claude-020/revisions/2d285b506d5fad3a/frames/",
+   "releaseTag": "claude-020-12fps-2d285b506d5fad3a",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-020-12fps-2d285b506d5fad3a/claude-020-12fps-2d285b506d5fad3a.zip",
+    "bytes": 2286030,
+    "sha256": "2d285b506d5fad3a41dcfd3a9c9b62467db7b772a63c6d6f719f6d7a556ab6a3"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-020.webm",
+    "sha256": "37e263e6ce6bcbccd27973892d015f719c3283cd0aa4ff562b126657d7d0cb21"
+   }
+  },
+  {
+   "clip": "claude-021",
+   "title": "刨冰屑",
+   "version": "3b4d8a2568fe7842",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-021/revisions/3b4d8a2568fe7842/manifest.json",
+   "frames": "actions/claude-021/revisions/3b4d8a2568fe7842/frames/",
+   "releaseTag": "claude-021-12fps-3b4d8a2568fe7842",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-021-12fps-3b4d8a2568fe7842/claude-021-12fps-3b4d8a2568fe7842.zip",
+    "bytes": 2268426,
+    "sha256": "3b4d8a2568fe78428c27df459e5b48bd019b9e05aa7051076a2265824ce0c831"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-021.webm",
+    "sha256": "bf0a7a2c884e6d61d644dd7009244bad2066cddb9a8bf9365c3384c7cf773995"
+   }
+  },
+  {
+   "clip": "claude-022",
+   "title": "削铅笔",
+   "version": "1eafd0224c05d20b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-022/revisions/1eafd0224c05d20b/manifest.json",
+   "frames": "actions/claude-022/revisions/1eafd0224c05d20b/frames/",
+   "releaseTag": "claude-022-12fps-1eafd0224c05d20b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-022-12fps-1eafd0224c05d20b/claude-022-12fps-1eafd0224c05d20b.zip",
+    "bytes": 2295413,
+    "sha256": "1eafd0224c05d20bb4dc14c7e2469c9149abb1816fb96efb9d54fd42de3447e5"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-022.webm",
+    "sha256": "fa20338661325a119375c02d71f12128df080d6be74b2e176f3c4dffc02d0b0a"
+   }
+  },
+  {
+   "clip": "claude-023",
+   "title": "剥栗子",
+   "version": "e965f994b7ebd56c",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-023/revisions/e965f994b7ebd56c/manifest.json",
+   "frames": "actions/claude-023/revisions/e965f994b7ebd56c/frames/",
+   "releaseTag": "claude-023-12fps-e965f994b7ebd56c",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-023-12fps-e965f994b7ebd56c/claude-023-12fps-e965f994b7ebd56c.zip",
+    "bytes": 2275328,
+    "sha256": "e965f994b7ebd56c595ae138e2aef2a8cda21b385ec83c33640f5f001ae87609"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-023.webm",
+    "sha256": "4d5867ac4e0053698bd0158db0025c8871a07b8999e3541ace378a53a30c8561"
+   }
+  },
+  {
+   "clip": "claude-024",
+   "title": "动物环绕",
+   "version": "b4cdcc3624aaa7b6",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-024/revisions/b4cdcc3624aaa7b6/manifest.json",
+   "frames": "actions/claude-024/revisions/b4cdcc3624aaa7b6/frames/",
+   "releaseTag": "claude-024-12fps-b4cdcc3624aaa7b6",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-024-12fps-b4cdcc3624aaa7b6/claude-024-12fps-b4cdcc3624aaa7b6.zip",
+    "bytes": 2599276,
+    "sha256": "b4cdcc3624aaa7b66fe0a02765f1213acea0cabe043b7881c3b9a1c82b0d5353"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-024.webm",
+    "sha256": "5e45287181227a960ad185ab1526b5e526d5ab1982423523b1b57260c97e4b1d"
+   }
+  },
+  {
+   "clip": "claude-025",
+   "title": "原地专心玩魔方",
+   "version": "c447f49c0064c66c",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-025/revisions/c447f49c0064c66c/manifest.json",
+   "frames": "actions/claude-025/revisions/c447f49c0064c66c/frames/",
+   "releaseTag": "claude-025-12fps-c447f49c0064c66c",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-025-12fps-c447f49c0064c66c/claude-025-12fps-c447f49c0064c66c.zip",
+    "bytes": 2351785,
+    "sha256": "c447f49c0064c66caabd18e819c46f589b8c5381828e2002cebfe7fb7d9fb5d0"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-025.webm",
+    "sha256": "964f51cf6c3c3a2f791b7aa9a410b2cefd605f158980cad6e3957f70b709071e"
+   }
+  },
+  {
+   "clip": "claude-026",
+   "title": "原地小憩沉眠",
+   "version": "29fe6c32cf5480ea",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-026/revisions/29fe6c32cf5480ea/manifest.json",
+   "frames": "actions/claude-026/revisions/29fe6c32cf5480ea/frames/",
+   "releaseTag": "claude-026-12fps-29fe6c32cf5480ea",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-026-12fps-29fe6c32cf5480ea/claude-026-12fps-29fe6c32cf5480ea.zip",
+    "bytes": 2261840,
+    "sha256": "29fe6c32cf5480ead73ee9f263ccc4aecfda5583cb687e78de42f59e91edff00"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-026.webm",
+    "sha256": "b73e3109d46818b4681488f57b5a6eb5bd6bb9dfb2b367ffe7456dd5abb4fc27"
+   }
+  },
+  {
+   "clip": "claude-027",
+   "title": "原地左转奔跑",
+   "version": "759bd55488ee68ef",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-027/revisions/759bd55488ee68ef/manifest.json",
+   "frames": "actions/claude-027/revisions/759bd55488ee68ef/frames/",
+   "releaseTag": "claude-027-12fps-759bd55488ee68ef",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-027-12fps-759bd55488ee68ef/claude-027-12fps-759bd55488ee68ef.zip",
+    "bytes": 2214614,
+    "sha256": "759bd55488ee68effc512a498c03610614d2717647d56134f78629ab6dc7230b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-027.webm",
+    "sha256": "b12bdf344fa0de4e7d4e76542ac38a6d522caf7f8004e24c1ca01b9d3f7acac8"
+   }
+  },
+  {
+   "clip": "claude-028",
+   "title": "原地敲击桌面互动",
+   "version": "f0c54bda82f70eca",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-028/revisions/f0c54bda82f70eca/manifest.json",
+   "frames": "actions/claude-028/revisions/f0c54bda82f70eca/frames/",
+   "releaseTag": "claude-028-12fps-f0c54bda82f70eca",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-028-12fps-f0c54bda82f70eca/claude-028-12fps-f0c54bda82f70eca.zip",
+    "bytes": 2236051,
+    "sha256": "f0c54bda82f70ecabc932cbcaa5cd41a6de166f09723a6d12c89f94949a615d0"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-028.webm",
+    "sha256": "43dca8a79b48b66055e229f81fc1fed427ef350b431396ad1c0f50fbcf8d084f"
+   }
+  },
+  {
+   "clip": "claude-029",
+   "title": "原地漂浮踏步",
+   "version": "9ad129862fea35df",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-029/revisions/9ad129862fea35df/manifest.json",
+   "frames": "actions/claude-029/revisions/9ad129862fea35df/frames/",
+   "releaseTag": "claude-029-12fps-9ad129862fea35df",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-029-12fps-9ad129862fea35df/claude-029-12fps-9ad129862fea35df.zip",
+    "bytes": 2247868,
+    "sha256": "9ad129862fea35df2294b9ecdb95a0b10556d6ef63dcf439c4678686886c2251"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-029.webm",
+    "sha256": "fa470c43a8012cc14ce9c0a9e3849ef8eac083e5727db2b8c858d3cbbd6e6113"
+   }
+  },
+  {
+   "clip": "claude-030",
+   "title": "原地踏雪",
+   "version": "8267c7a7291f09e8",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-030/revisions/8267c7a7291f09e8/manifest.json",
+   "frames": "actions/claude-030/revisions/8267c7a7291f09e8/frames/",
+   "releaseTag": "claude-030-12fps-8267c7a7291f09e8",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-030-12fps-8267c7a7291f09e8/claude-030-12fps-8267c7a7291f09e8.zip",
+    "bytes": 2318028,
+    "sha256": "8267c7a7291f09e86894ed4304f7097670d7effab595be0917e610ce69d4d01b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-030.webm",
+    "sha256": "d20083ac176704b9d25af8fd5bccbef069d1e21c55c96ad623b7acd7d66de30e"
+   }
+  },
+  {
+   "clip": "claude-031",
+   "title": "原地蹲下玩玩具汽车",
+   "version": "af61262eaf1b7807",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-031/revisions/af61262eaf1b7807/manifest.json",
+   "frames": "actions/claude-031/revisions/af61262eaf1b7807/frames/",
+   "releaseTag": "claude-031-12fps-af61262eaf1b7807",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-031-12fps-af61262eaf1b7807/claude-031-12fps-af61262eaf1b7807.zip",
+    "bytes": 2249901,
+    "sha256": "af61262eaf1b78076b0cb51b680ed40354d1e755218f975b0ed7096a99464ded"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-031.webm",
+    "sha256": "d9bf65c062c2363e55cf8d8991a2ee1bd1e5a4a299668cf3726a096d32ac3502"
+   }
+  },
+  {
+   "clip": "claude-032",
+   "title": "变鸽子",
+   "version": "68337e4c7e1b571b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-032/revisions/68337e4c7e1b571b/manifest.json",
+   "frames": "actions/claude-032/revisions/68337e4c7e1b571b/frames/",
+   "releaseTag": "claude-032-12fps-68337e4c7e1b571b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-032-12fps-68337e4c7e1b571b/claude-032-12fps-68337e4c7e1b571b.zip",
+    "bytes": 2378556,
+    "sha256": "68337e4c7e1b571b15c84a4668a4c9fd124b31c02981073d97d53bab53fb7658"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-032.webm",
+    "sha256": "9afdd114fee78f47676559d560c500f8f94cf4ecc5cb2999e092eba91926df3b"
+   }
+  },
+  {
+   "clip": "claude-033",
+   "title": "叠叠乐",
+   "version": "2ad222583d49529b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-033/revisions/2ad222583d49529b/manifest.json",
+   "frames": "actions/claude-033/revisions/2ad222583d49529b/frames/",
+   "releaseTag": "claude-033-12fps-2ad222583d49529b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-033-12fps-2ad222583d49529b/claude-033-12fps-2ad222583d49529b.zip",
+    "bytes": 2326865,
+    "sha256": "2ad222583d49529b19ab55fa00527c38017f9d3ede6af514206f4bc66b4c781a"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-033.webm",
+    "sha256": "dc3fcddc4774e2a0399c56757222ff7460d0fd65b9e43fc1340dd61dab7dc9c5"
+   }
+  },
+  {
+   "clip": "claude-034",
+   "title": "可爱宅舞",
+   "version": "31b4e580d41ef55a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-034/revisions/31b4e580d41ef55a/manifest.json",
+   "frames": "actions/claude-034/revisions/31b4e580d41ef55a/frames/",
+   "releaseTag": "claude-034-12fps-31b4e580d41ef55a",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-034-12fps-31b4e580d41ef55a/claude-034-12fps-31b4e580d41ef55a.zip",
+    "bytes": 2229162,
+    "sha256": "31b4e580d41ef55a29e4e927450409d8adb4f1b5682943faaa7ea6f0cdc9ec20"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-034.webm",
+    "sha256": "cd21394f5e7478baba6271b22871a5aeb17358e6accdc2618bbec5488a459e4c"
+   }
+  },
+  {
+   "clip": "claude-035",
+   "title": "吃Token",
+   "version": "cb24df1d9073cc87",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-035/revisions/cb24df1d9073cc87/manifest.json",
+   "frames": "actions/claude-035/revisions/cb24df1d9073cc87/frames/",
+   "releaseTag": "claude-035-12fps-cb24df1d9073cc87",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-035-12fps-cb24df1d9073cc87/claude-035-12fps-cb24df1d9073cc87.zip",
+    "bytes": 2393426,
+    "sha256": "cb24df1d9073cc87dcb8a7dcecd872e4ededc88adcb5e6710f0c30f4953e90cc"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-035.webm",
+    "sha256": "bb5dda5ea21a9ef7b84d4812b440f6e37395d968385e251c3c8ad497df06ee03"
+   }
+  },
+  {
+   "clip": "claude-036",
+   "title": "吃午餐",
+   "version": "e01c11821c005b7d",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-036/revisions/e01c11821c005b7d/manifest.json",
+   "frames": "actions/claude-036/revisions/e01c11821c005b7d/frames/",
+   "releaseTag": "claude-036-12fps-e01c11821c005b7d",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-036-12fps-e01c11821c005b7d/claude-036-12fps-e01c11821c005b7d.zip",
+    "bytes": 2397611,
+    "sha256": "e01c11821c005b7dbb7325dd2d0dbcce39aae504cb7ab945ea611f607ff78616"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-036.webm",
+    "sha256": "55355f648d9bdc917dc1ea6c5d22e4007654febb9541d0aeb4118a636de1999b"
+   }
+  },
+  {
+   "clip": "claude-037",
+   "title": "吃大闸蟹",
+   "version": "76f5c3306909d061",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-037/revisions/76f5c3306909d061/manifest.json",
+   "frames": "actions/claude-037/revisions/76f5c3306909d061/frames/",
+   "releaseTag": "claude-037-12fps-76f5c3306909d061",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-037-12fps-76f5c3306909d061/claude-037-12fps-76f5c3306909d061.zip",
+    "bytes": 2382154,
+    "sha256": "76f5c3306909d061c4660aa7dee0ae12133caa0269cfccdfddae350931d0d34c"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-037.webm",
+    "sha256": "32178bcaa94bcd6a6390a416adfe949f54f3a923087d6c3862b050e296ab3013"
+   }
+  },
+  {
+   "clip": "claude-038",
+   "title": "吃年糕",
+   "version": "a638e94927eccbab",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-038/revisions/a638e94927eccbab/manifest.json",
+   "frames": "actions/claude-038/revisions/a638e94927eccbab/frames/",
+   "releaseTag": "claude-038-12fps-a638e94927eccbab",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-038-12fps-a638e94927eccbab/claude-038-12fps-a638e94927eccbab.zip",
+    "bytes": 2345785,
+    "sha256": "a638e94927eccbab4687a41901b4900b54c17af3c97e25eac9e202520940c8e0"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-038.webm",
+    "sha256": "a02b1c0d2236cd61e80e166eaee124635d121a77d8b4d81466de3b6d4b177f73"
+   }
+  },
+  {
+   "clip": "claude-039",
+   "title": "吃晚餐",
+   "version": "d14f35efa22d0483",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-039/revisions/d14f35efa22d0483/manifest.json",
+   "frames": "actions/claude-039/revisions/d14f35efa22d0483/frames/",
+   "releaseTag": "claude-039-12fps-d14f35efa22d0483",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-039-12fps-d14f35efa22d0483/claude-039-12fps-d14f35efa22d0483.zip",
+    "bytes": 2507816,
+    "sha256": "d14f35efa22d04830ccc6ab58dc211fbc5fe598d505d02ebfd169281c229ebc5"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-039.webm",
+    "sha256": "f987aeaf03d000f2089604a53ef82aba7dc9d73684dc0119535453775d578086"
+   }
+  },
+  {
+   "clip": "claude-040",
+   "title": "吃汤圆",
+   "version": "4d5702b307f83c01",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-040/revisions/4d5702b307f83c01/manifest.json",
+   "frames": "actions/claude-040/revisions/4d5702b307f83c01/frames/",
+   "releaseTag": "claude-040-12fps-4d5702b307f83c01",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-040-12fps-4d5702b307f83c01/claude-040-12fps-4d5702b307f83c01.zip",
+    "bytes": 2351480,
+    "sha256": "4d5702b307f83c01fc32da6c6e9e5ef2a74da9100fea4913bdb49021e41928e8"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-040.webm",
+    "sha256": "1439c346e1fab45c33be9fa62181e3cf277d502019c47908a2d3e6b3f0b007e0"
+   }
+  },
+  {
+   "clip": "claude-041",
+   "title": "吃白饭",
+   "version": "3ed1a05556b17301",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-041/revisions/3ed1a05556b17301/manifest.json",
+   "frames": "actions/claude-041/revisions/3ed1a05556b17301/frames/",
+   "releaseTag": "claude-041-12fps-3ed1a05556b17301",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-041-12fps-3ed1a05556b17301/claude-041-12fps-3ed1a05556b17301.zip",
+    "bytes": 2304455,
+    "sha256": "3ed1a05556b17301089ac84c84c87a380b7971e3eb77eaa21ea480819cffffe0"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-041.webm",
+    "sha256": "76b14772fd413a220cd5b898059fc314228f2685eef2e2efc4e0766d7623efed"
+   }
+  },
+  {
+   "clip": "claude-042",
+   "title": "吃粽子",
+   "version": "727709b326948c01",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-042/revisions/727709b326948c01/manifest.json",
+   "frames": "actions/claude-042/revisions/727709b326948c01/frames/",
+   "releaseTag": "claude-042-12fps-727709b326948c01",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-042-12fps-727709b326948c01/claude-042-12fps-727709b326948c01.zip",
+    "bytes": 2354117,
+    "sha256": "727709b326948c01b64f063bbbe32b4c870cb275e4f53b15d7bcdf8cc71caa36"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-042.webm",
+    "sha256": "4c30bd9188d647294fc142f6da19ebfd2191131319fe513a9e66f62d4f6c3a14"
+   }
+  },
+  {
+   "clip": "claude-043",
+   "title": "吃糖葫芦",
+   "version": "48ac2e7c97dd807b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 119,
+   "durationMs": 9917,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-043/revisions/48ac2e7c97dd807b/manifest.json",
+   "frames": "actions/claude-043/revisions/48ac2e7c97dd807b/frames/",
+   "releaseTag": "claude-043-12fps-48ac2e7c97dd807b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-043-12fps-48ac2e7c97dd807b/claude-043-12fps-48ac2e7c97dd807b.zip",
+    "bytes": 2376620,
+    "sha256": "48ac2e7c97dd807bdee84b130d21bf72ba651477a972a7b49965ec14cd3bf59b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-043.webm",
+    "sha256": "bcd8461f8cff17dcd0fe3008f3bdd3751d724c02f124210ebb35f5b80113bbb5"
+   }
+  },
+  {
+   "clip": "claude-044",
+   "title": "吃腊八粥",
+   "version": "66891fd0bdc4788b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-044/revisions/66891fd0bdc4788b/manifest.json",
+   "frames": "actions/claude-044/revisions/66891fd0bdc4788b/frames/",
+   "releaseTag": "claude-044-12fps-66891fd0bdc4788b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-044-12fps-66891fd0bdc4788b/claude-044-12fps-66891fd0bdc4788b.zip",
+    "bytes": 2343884,
+    "sha256": "66891fd0bdc4788bcde6d13f51fa752124fb2fb6b4993f98a25b5b91365cfe40"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-044.webm",
+    "sha256": "9e91f510a38bffe91b37d32a4d698a1e956a7e30ad977f8647b35e7a414c4edc"
+   }
+  },
+  {
+   "clip": "claude-045",
+   "title": "吃西瓜",
+   "version": "e6ee7119b8feb5da",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-045/revisions/e6ee7119b8feb5da/manifest.json",
+   "frames": "actions/claude-045/revisions/e6ee7119b8feb5da/frames/",
+   "releaseTag": "claude-045-12fps-e6ee7119b8feb5da",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-045-12fps-e6ee7119b8feb5da/claude-045-12fps-e6ee7119b8feb5da.zip",
+    "bytes": 2403504,
+    "sha256": "e6ee7119b8feb5da7546c1a9d79049f6f25ed221f3e675c5f8344b00a7f78158"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-045.webm",
+    "sha256": "fee61fc5789d2a812036c2108e86f0af5d56d2fb8d74b214271fa515d49838ae"
+   }
+  },
+  {
+   "clip": "claude-046",
+   "title": "吃重阳糕",
+   "version": "172b63cfb8becaf9",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-046/revisions/172b63cfb8becaf9/manifest.json",
+   "frames": "actions/claude-046/revisions/172b63cfb8becaf9/frames/",
+   "releaseTag": "claude-046-12fps-172b63cfb8becaf9",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-046-12fps-172b63cfb8becaf9/claude-046-12fps-172b63cfb8becaf9.zip",
+    "bytes": 2369402,
+    "sha256": "172b63cfb8becaf96a7f26951f151ff5d5ca9c1575a4b91f945c32765dee0c25"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-046.webm",
+    "sha256": "bd83000e78b150276c1b5a7af8c427baf2f927188a9dc254a5bf6b259ecc4df5"
+   }
+  },
+  {
+   "clip": "claude-047",
+   "title": "吃青团",
+   "version": "d2a28600e96403cb",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 94,
+   "durationMs": 7833,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-047/revisions/d2a28600e96403cb/manifest.json",
+   "frames": "actions/claude-047/revisions/d2a28600e96403cb/frames/",
+   "releaseTag": "claude-047-12fps-d2a28600e96403cb",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-047-12fps-d2a28600e96403cb/claude-047-12fps-d2a28600e96403cb.zip",
+    "bytes": 2069221,
+    "sha256": "d2a28600e96403cb4f8b73366ef78913195198601df5765762076ed267f6a593"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-047.webm",
+    "sha256": "2f81a4b53b76d1b3b7ecf865a6e38229d0a3423ae73c55e0c1df129ec99834d2"
+   }
+  },
+  {
+   "clip": "claude-048",
+   "title": "听蝉",
+   "version": "bf44505f7b2acbc4",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-048/revisions/bf44505f7b2acbc4/manifest.json",
+   "frames": "actions/claude-048/revisions/bf44505f7b2acbc4/frames/",
+   "releaseTag": "claude-048-12fps-bf44505f7b2acbc4",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-048-12fps-bf44505f7b2acbc4/claude-048-12fps-bf44505f7b2acbc4.zip",
+    "bytes": 2409862,
+    "sha256": "bf44505f7b2acbc448f44e2e7eb1d7f6c5bdf19a5df1ae771caf6ce68b34b594"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-048.webm",
+    "sha256": "570017cfd0852a2c7da971f73695efccd8c8febb8122be45d92137ca0e30e886"
+   }
+  },
+  {
+   "clip": "claude-049",
+   "title": "吸布丁",
+   "version": "4b91df410cd7123e",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-049/revisions/4b91df410cd7123e/manifest.json",
+   "frames": "actions/claude-049/revisions/4b91df410cd7123e/frames/",
+   "releaseTag": "claude-049-12fps-4b91df410cd7123e",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-049-12fps-4b91df410cd7123e/claude-049-12fps-4b91df410cd7123e.zip",
+    "bytes": 2247322,
+    "sha256": "4b91df410cd7123e69ff194dcaf56ea71c5f3fb9ceb17e798cc02b2915340ab1"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-049.webm",
+    "sha256": "74675cdb2a9536a51a1a0928644844fd8a371b42e789bb8a839e2fd3aac6c22a"
+   }
+  },
+  {
+   "clip": "claude-050",
+   "title": "吹叶笛",
+   "version": "7ae31628f834ac59",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-050/revisions/7ae31628f834ac59/manifest.json",
+   "frames": "actions/claude-050/revisions/7ae31628f834ac59/frames/",
+   "releaseTag": "claude-050-12fps-7ae31628f834ac59",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-050-12fps-7ae31628f834ac59/claude-050-12fps-7ae31628f834ac59.zip",
+    "bytes": 2294433,
+    "sha256": "7ae31628f834ac59fe5995151b31508095b2bab120f0a0de08bb8b20ca1a07f6"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-050.webm",
+    "sha256": "cb0452c3a0b5a6fc018027884aaaea0be68cb6d83f0f101cb23d01d7a0882170"
+   }
+  },
+  {
+   "clip": "claude-051",
+   "title": "吹泡泡特效",
+   "version": "152b3dd5f93bb273",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-051/revisions/152b3dd5f93bb273/manifest.json",
+   "frames": "actions/claude-051/revisions/152b3dd5f93bb273/frames/",
+   "releaseTag": "claude-051-12fps-152b3dd5f93bb273",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-051-12fps-152b3dd5f93bb273/claude-051-12fps-152b3dd5f93bb273.zip",
+    "bytes": 2306174,
+    "sha256": "152b3dd5f93bb273cc18a8d9b0d9e93155b3bd7d2d0a107dfe0d55c872c43457"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-051.webm",
+    "sha256": "b9de7d3acb7d34bfbd08e77749307b079b147509e991b6ac10f87e226e1e416c"
+   }
+  },
+  {
+   "clip": "claude-052",
+   "title": "吹笛子",
+   "version": "50029ff829f279df",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-052/revisions/50029ff829f279df/manifest.json",
+   "frames": "actions/claude-052/revisions/50029ff829f279df/frames/",
+   "releaseTag": "claude-052-12fps-50029ff829f279df",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-052-12fps-50029ff829f279df/claude-052-12fps-50029ff829f279df.zip",
+    "bytes": 2395444,
+    "sha256": "50029ff829f279df2375823d32e3227d9dd7edb8001a2152c12f5496e8f0219c"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-052.webm",
+    "sha256": "e69c3cabdd92d875b58fd8eb03ab679cd0b74819c1a7b865aaf2b6a4d0604ae6"
+   }
+  },
+  {
+   "clip": "claude-053",
+   "title": "吹蒲公英",
+   "version": "11a7fa1a2897e45e",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-053/revisions/11a7fa1a2897e45e/manifest.json",
+   "frames": "actions/claude-053/revisions/11a7fa1a2897e45e/frames/",
+   "releaseTag": "claude-053-12fps-11a7fa1a2897e45e",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-053-12fps-11a7fa1a2897e45e/claude-053-12fps-11a7fa1a2897e45e.zip",
+    "bytes": 2278582,
+    "sha256": "11a7fa1a2897e45e08699cacf9ae4ca1b20cc49e9593b9da3b91db7ebc212708"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-053.webm",
+    "sha256": "0c755f296d9f26040793af79ec74027a9f67844c8f559d0f9d2b9df8cc4a262e"
+   }
+  },
+  {
+   "clip": "claude-054",
+   "title": "咬指甲",
+   "version": "09dfae96e2767b97",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-054/revisions/09dfae96e2767b97/manifest.json",
+   "frames": "actions/claude-054/revisions/09dfae96e2767b97/frames/",
+   "releaseTag": "claude-054-12fps-09dfae96e2767b97",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-054-12fps-09dfae96e2767b97/claude-054-12fps-09dfae96e2767b97.zip",
+    "bytes": 2267160,
+    "sha256": "09dfae96e2767b97c8f1758b7017c5e3ab378d6497eb6081504b34f84bb7d46f"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-054.webm",
+    "sha256": "ca4811a16134cb3d95b6e63118d0081174de886d84482360faf9da896f183fd5"
+   }
+  },
+  {
+   "clip": "claude-055",
+   "title": "咬脆饼",
+   "version": "4c9143c303a07033",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-055/revisions/4c9143c303a07033/manifest.json",
+   "frames": "actions/claude-055/revisions/4c9143c303a07033/frames/",
+   "releaseTag": "claude-055-12fps-4c9143c303a07033",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-055-12fps-4c9143c303a07033/claude-055-12fps-4c9143c303a07033.zip",
+    "bytes": 2316131,
+    "sha256": "4c9143c303a070331faecaea1e5b59aa32dda9c18251d756216078427b6182eb"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-055.webm",
+    "sha256": "21d7c18f76dbe99cfcc39a01f7f922c7d20e0b44dc076c3eef6441de803483e4"
+   }
+  },
+  {
+   "clip": "claude-056",
+   "title": "哈欠连天",
+   "version": "f51fd087a5970605",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-056/revisions/f51fd087a5970605/manifest.json",
+   "frames": "actions/claude-056/revisions/f51fd087a5970605/frames/",
+   "releaseTag": "claude-056-12fps-f51fd087a5970605",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-056-12fps-f51fd087a5970605/claude-056-12fps-f51fd087a5970605.zip",
+    "bytes": 2249548,
+    "sha256": "f51fd087a59706059ce044d7741779b998570cd947a778a8c28c64eea01f1042"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-056.webm",
+    "sha256": "bfcf19419fb9c77b8d99c54548ac673def97dc500b32a28a673c49e8f41c6ac5"
+   }
+  },
+  {
+   "clip": "claude-057",
+   "title": "啃玉米",
+   "version": "6317af3724707390",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-057/revisions/6317af3724707390/manifest.json",
+   "frames": "actions/claude-057/revisions/6317af3724707390/frames/",
+   "releaseTag": "claude-057-12fps-6317af3724707390",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-057-12fps-6317af3724707390/claude-057-12fps-6317af3724707390.zip",
+    "bytes": 2277094,
+    "sha256": "6317af3724707390db24ee25d677f418ed1c767eee11c29d9e5a261e55c9eeb9"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-057.webm",
+    "sha256": "32175e626151a5d80ef51181a01c94d7648d1f2533e17db97c1b02c93fc2e2f3"
+   }
+  },
+  {
+   "clip": "claude-058",
+   "title": "喝汤吹凉",
+   "version": "860f1ddda36ddb3b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-058/revisions/860f1ddda36ddb3b/manifest.json",
+   "frames": "actions/claude-058/revisions/860f1ddda36ddb3b/frames/",
+   "releaseTag": "claude-058-12fps-860f1ddda36ddb3b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-058-12fps-860f1ddda36ddb3b/claude-058-12fps-860f1ddda36ddb3b.zip",
+    "bytes": 2258284,
+    "sha256": "860f1ddda36ddb3b2964cf23c3bea0b2bdf121b587049f634bb6ad93c08d7ab3"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-058.webm",
+    "sha256": "0d3ca9a73ee314bc1175e8785203534140fda2c2cc1cd9554e168a99c983cf70"
+   }
+  },
+  {
+   "clip": "claude-059",
+   "title": "堆雪人",
+   "version": "0dcb53286677c22a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-059/revisions/0dcb53286677c22a/manifest.json",
+   "frames": "actions/claude-059/revisions/0dcb53286677c22a/frames/",
+   "releaseTag": "claude-059-12fps-0dcb53286677c22a",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-059-12fps-0dcb53286677c22a/claude-059-12fps-0dcb53286677c22a.zip",
+    "bytes": 2397260,
+    "sha256": "0dcb53286677c22a36f825fb36df0c6e4df9f3a34bcea9ac62cb4a8a02809a89"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-059.webm",
+    "sha256": "5b666465281ebbdf59a06c1909fc541544d990ead86f3a636978d49b24c46455"
+   }
+  },
+  {
+   "clip": "claude-060",
+   "title": "小提琴演奏",
+   "version": "4d33ce89ac080822",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-060/revisions/4d33ce89ac080822/manifest.json",
+   "frames": "actions/claude-060/revisions/4d33ce89ac080822/frames/",
+   "releaseTag": "claude-060-12fps-4d33ce89ac080822",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-060-12fps-4d33ce89ac080822/claude-060-12fps-4d33ce89ac080822.zip",
+    "bytes": 2301216,
+    "sha256": "4d33ce89ac080822cc2634ef044022e156f22dd2c8e19c4316d074e57ab84d93"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-060.webm",
+    "sha256": "8111fc583d13852e9452958c33cc1c1894dedd1645b4149de3b32b3b043a930b"
+   }
+  },
+  {
+   "clip": "claude-061",
+   "title": "工作状态-垂头叹气冒汗",
+   "version": "032afecc14763aef",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-061/revisions/032afecc14763aef/manifest.json",
+   "frames": "actions/claude-061/revisions/032afecc14763aef/frames/",
+   "releaseTag": "claude-061-12fps-032afecc14763aef",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-061-12fps-032afecc14763aef/claude-061-12fps-032afecc14763aef.zip",
+    "bytes": 2397933,
+    "sha256": "032afecc14763aefc80f4d71f21a922dc68762d738772955b01037dd1d0d63ce"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-061.webm",
+    "sha256": "b569ec4b2970b6a8aa3e02a71ad092c84fc97387c8d0b2a68d9f3a584df9ec01"
+   }
+  },
+  {
+   "clip": "claude-062",
+   "title": "工作状态-忙碌点按",
+   "version": "4f700aba5fed806b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-062/revisions/4f700aba5fed806b/manifest.json",
+   "frames": "actions/claude-062/revisions/4f700aba5fed806b/frames/",
+   "releaseTag": "claude-062-12fps-4f700aba5fed806b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-062-12fps-4f700aba5fed806b/claude-062-12fps-4f700aba5fed806b.zip",
+    "bytes": 2438538,
+    "sha256": "4f700aba5fed806b436ec4a907ba4416f386f3f4b004301ad97ae01196a4e242"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-062.webm",
+    "sha256": "52434a146be2abf6efd2f694c72a2135c1ef9bacdd453f7a71b14be559576230"
+   }
+  },
+  {
+   "clip": "claude-063",
+   "title": "工作状态-思考冒泡",
+   "version": "0ce55577532338e0",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-063/revisions/0ce55577532338e0/manifest.json",
+   "frames": "actions/claude-063/revisions/0ce55577532338e0/frames/",
+   "releaseTag": "claude-063-12fps-0ce55577532338e0",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-063-12fps-0ce55577532338e0/claude-063-12fps-0ce55577532338e0.zip",
+    "bytes": 2407404,
+    "sha256": "0ce55577532338e0e0da16442cae6ad7136efc3a59dea27bee4b1a17288118b7"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-063.webm",
+    "sha256": "62e5541006096e5263e880b30c3847e7f9a026a6431769ac7d17f5069b9032e1"
+   }
+  },
+  {
+   "clip": "claude-064",
+   "title": "工作状态-清点归档",
+   "version": "b937ba8c5d460b34",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-064/revisions/b937ba8c5d460b34/manifest.json",
+   "frames": "actions/claude-064/revisions/b937ba8c5d460b34/frames/",
+   "releaseTag": "claude-064-12fps-b937ba8c5d460b34",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-064-12fps-b937ba8c5d460b34/claude-064-12fps-b937ba8c5d460b34.zip",
+    "bytes": 2368281,
+    "sha256": "b937ba8c5d460b34e1f62ac37893a81fd0e2818c501a17c616822ce744664c98"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-064.webm",
+    "sha256": "8f5825461b62573dbfe3bf330909c82533aa9f706ee2e6fa47bc05648ef93dd1"
+   }
+  },
+  {
+   "clip": "claude-065",
+   "title": "工作状态-雀跃庆祝",
+   "version": "6b6e4f74b28e1961",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-065/revisions/6b6e4f74b28e1961/manifest.json",
+   "frames": "actions/claude-065/revisions/6b6e4f74b28e1961/frames/",
+   "releaseTag": "claude-065-12fps-6b6e4f74b28e1961",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-065-12fps-6b6e4f74b28e1961/claude-065-12fps-6b6e4f74b28e1961.zip",
+    "bytes": 2391147,
+    "sha256": "6b6e4f74b28e19613051c7452038a54c142d2f28283c717e3b268e1ffa261249"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-065.webm",
+    "sha256": "585da6ede0e712937ad6c8f7df77bea596135c14d1b2089430e78a119f30380a"
+   }
+  },
+  {
+   "clip": "claude-066",
+   "title": "弹玻璃杯沿",
+   "version": "79f85d0bdd948d67",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-066/revisions/79f85d0bdd948d67/manifest.json",
+   "frames": "actions/claude-066/revisions/79f85d0bdd948d67/frames/",
+   "releaseTag": "claude-066-12fps-79f85d0bdd948d67",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-066-12fps-79f85d0bdd948d67/claude-066-12fps-79f85d0bdd948d67.zip",
+    "bytes": 2250317,
+    "sha256": "79f85d0bdd948d67c8106b6b0627ef7c6016f7133afab70dfe713534ff304d33"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-066.webm",
+    "sha256": "263624ffd296c4bf51a31a3aa5e4fee2f9d09db996685ae0214ed1d1714b2130"
+   }
+  },
+  {
+   "clip": "claude-067",
+   "title": "弹空气吉他",
+   "version": "dd557e69262460f7",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-067/revisions/dd557e69262460f7/manifest.json",
+   "frames": "actions/claude-067/revisions/dd557e69262460f7/frames/",
+   "releaseTag": "claude-067-12fps-dd557e69262460f7",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-067-12fps-dd557e69262460f7/claude-067-12fps-dd557e69262460f7.zip",
+    "bytes": 2273999,
+    "sha256": "dd557e69262460f77124d3ef1874852d2620ff49926f75d786ddec0baa6b06a8"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-067.webm",
+    "sha256": "60a6b5ded248365dc4340ed9de20957903cfe8e79d9a57aa1fa85d69ccfafb25"
+   }
+  },
+  {
+   "clip": "claude-068",
+   "title": "弹空气吉他v2",
+   "version": "39dc6d0c5b62184f",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-068/revisions/39dc6d0c5b62184f/manifest.json",
+   "frames": "actions/claude-068/revisions/39dc6d0c5b62184f/frames/",
+   "releaseTag": "claude-068-12fps-39dc6d0c5b62184f",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-068-12fps-39dc6d0c5b62184f/claude-068-12fps-39dc6d0c5b62184f.zip",
+    "bytes": 2322016,
+    "sha256": "39dc6d0c5b62184fe857007a25e8be9bdeb613ce56681497b033d83aaef417d0"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-068.webm",
+    "sha256": "16359857f4bbb2410b81684967ea2ca0de0ea8256562c1760768439bfcfe757f"
+   }
+  },
+  {
+   "clip": "claude-069",
+   "title": "弹空气吉他v3",
+   "version": "88f466616b4d7f0e",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-069/revisions/88f466616b4d7f0e/manifest.json",
+   "frames": "actions/claude-069/revisions/88f466616b4d7f0e/frames/",
+   "releaseTag": "claude-069-12fps-88f466616b4d7f0e",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-069-12fps-88f466616b4d7f0e/claude-069-12fps-88f466616b4d7f0e.zip",
+    "bytes": 2251245,
+    "sha256": "88f466616b4d7f0ebc78a02c79ab8cee3221e63c661080df4666c82b3cfeea70"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-069.webm",
+    "sha256": "86885e670f883bbc1de6bf73852cb06f6be8f7fff2589ea2be75a8fb2afabbaa"
+   }
+  },
+  {
+   "clip": "claude-070",
+   "title": "弹脑门",
+   "version": "93a530bf0a428072",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-070/revisions/93a530bf0a428072/manifest.json",
+   "frames": "actions/claude-070/revisions/93a530bf0a428072/frames/",
+   "releaseTag": "claude-070-12fps-93a530bf0a428072",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-070-12fps-93a530bf0a428072/claude-070-12fps-93a530bf0a428072.zip",
+    "bytes": 2276905,
+    "sha256": "93a530bf0a428072b2e3e65db4e9a915b686cc8f02d5009afc7bcf9aaea1a02e"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-070.webm",
+    "sha256": "d620011f9c27a66e71dabc770b88342253066d9d4ffd38278aeb3a6ae3062717"
+   }
+  },
+  {
+   "clip": "claude-071",
+   "title": "待机呼吸休闲",
+   "version": "133cbf9620492fed",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-071/revisions/133cbf9620492fed/manifest.json",
+   "frames": "actions/claude-071/revisions/133cbf9620492fed/frames/",
+   "releaseTag": "claude-071-12fps-133cbf9620492fed",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-071-12fps-133cbf9620492fed/claude-071-12fps-133cbf9620492fed.zip",
+    "bytes": 2239797,
+    "sha256": "133cbf9620492fed652aa0451bd362c08ff4554521eb075e9246c17ffd7e7111"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-071.webm",
+    "sha256": "eab74cfeda0cc953791d1be034072dbcec5604bb88324750b06cf4ce7adbd9e0"
+   }
+  },
+  {
+   "clip": "claude-072",
+   "title": "悠闲哼歌",
+   "version": "0c961cc381f5a1ba",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-072/revisions/0c961cc381f5a1ba/manifest.json",
+   "frames": "actions/claude-072/revisions/0c961cc381f5a1ba/frames/",
+   "releaseTag": "claude-072-12fps-0c961cc381f5a1ba",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-072-12fps-0c961cc381f5a1ba/claude-072-12fps-0c961cc381f5a1ba.zip",
+    "bytes": 2343000,
+    "sha256": "0c961cc381f5a1ba1db48cc6ea6c91ec912152e39c5bdd39b1dd99ab3f7ba581"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-072.webm",
+    "sha256": "18594c7475e52da7e639acb6687590d3c1d55e86c8a641fd4d0da7fcb6b014b1"
+   }
+  },
+  {
+   "clip": "claude-073",
+   "title": "憋气鼓腮",
+   "version": "b4cc9e5661c8ce16",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-073/revisions/b4cc9e5661c8ce16/manifest.json",
+   "frames": "actions/claude-073/revisions/b4cc9e5661c8ce16/frames/",
+   "releaseTag": "claude-073-12fps-b4cc9e5661c8ce16",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-073-12fps-b4cc9e5661c8ce16/claude-073-12fps-b4cc9e5661c8ce16.zip",
+    "bytes": 2264885,
+    "sha256": "b4cc9e5661c8ce16e6827c20ed2f95b2db84e464b1a5fd9704d880a3d7e37764"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-073.webm",
+    "sha256": "ec9391a5ba1ddf6cade3b49bd5f2052a858e59aefaca4c07f692711c3413aeb0"
+   }
+  },
+  {
+   "clip": "claude-074",
+   "title": "戳泡泡纸",
+   "version": "c766f7175d2ef64f",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-074/revisions/c766f7175d2ef64f/manifest.json",
+   "frames": "actions/claude-074/revisions/c766f7175d2ef64f/frames/",
+   "releaseTag": "claude-074-12fps-c766f7175d2ef64f",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-074-12fps-c766f7175d2ef64f/claude-074-12fps-c766f7175d2ef64f.zip",
+    "bytes": 2242742,
+    "sha256": "c766f7175d2ef64f0a3f66386ef70daf667d0e0624afa21162c067af73a7f468"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-074.webm",
+    "sha256": "ff8ee8ed4e3fa9fff8ac492bf0c075c88c35b1c3b84a9aa43d8ef0e133059728"
+   }
+  },
+  {
+   "clip": "claude-075",
+   "title": "手摇八音盒",
+   "version": "e4c9a858afe33986",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-075/revisions/e4c9a858afe33986/manifest.json",
+   "frames": "actions/claude-075/revisions/e4c9a858afe33986/frames/",
+   "releaseTag": "claude-075-12fps-e4c9a858afe33986",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-075-12fps-e4c9a858afe33986/claude-075-12fps-e4c9a858afe33986.zip",
+    "bytes": 2232053,
+    "sha256": "e4c9a858afe33986722dc51fd4c220884456c5c2fef6327c0f272457e93ddb02"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-075.webm",
+    "sha256": "986caf8078e6c29fd6c49aca74730518369c42fba7546aeecf8ffac3991bd4b8"
+   }
+  },
+  {
+   "clip": "claude-076",
+   "title": "扎束干花",
+   "version": "a4f4bc0a1175c6ca",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-076/revisions/a4f4bc0a1175c6ca/manifest.json",
+   "frames": "actions/claude-076/revisions/a4f4bc0a1175c6ca/frames/",
+   "releaseTag": "claude-076-12fps-a4f4bc0a1175c6ca",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-076-12fps-a4f4bc0a1175c6ca/claude-076-12fps-a4f4bc0a1175c6ca.zip",
+    "bytes": 2388730,
+    "sha256": "a4f4bc0a1175c6cab9ac5d974cd7b29e6265c6e33e41c123f10ce669b4705a59"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-076.webm",
+    "sha256": "7e3e81c0ae54db74985891c9a9c0bc92a307a9fdb94cf83f85f9627ca7af68df"
+   }
+  },
+  {
+   "clip": "claude-077",
+   "title": "扑克魔术",
+   "version": "10082bcc2ddb4fd6",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-077/revisions/10082bcc2ddb4fd6/manifest.json",
+   "frames": "actions/claude-077/revisions/10082bcc2ddb4fd6/frames/",
+   "releaseTag": "claude-077-12fps-10082bcc2ddb4fd6",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-077-12fps-10082bcc2ddb4fd6/claude-077-12fps-10082bcc2ddb4fd6.zip",
+    "bytes": 2355059,
+    "sha256": "10082bcc2ddb4fd66cc51ddb2a66e49aa95af286cdcf95c4827468988cd7ab2c"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-077.webm",
+    "sha256": "d6a0b99320cf67a5b98ba6126ae32aef8bc136c9646049db2f23b44cb080a919"
+   }
+  },
+  {
+   "clip": "claude-078",
+   "title": "打拍子数拍",
+   "version": "0080f10ce11051c2",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-078/revisions/0080f10ce11051c2/manifest.json",
+   "frames": "actions/claude-078/revisions/0080f10ce11051c2/frames/",
+   "releaseTag": "claude-078-12fps-0080f10ce11051c2",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-078-12fps-0080f10ce11051c2/claude-078-12fps-0080f10ce11051c2.zip",
+    "bytes": 2247121,
+    "sha256": "0080f10ce11051c2b8a5f5fdb9adfcafd7de107b00435cef540bacf157d3cf40"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-078.webm",
+    "sha256": "60164ae305df0a297a696f5c4ba3f68081f41fb4d0aaef64e9caab69e7aca69f"
+   }
+  },
+  {
+   "clip": "claude-079",
+   "title": "打水漂",
+   "version": "8f8585f3895e3555",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-079/revisions/8f8585f3895e3555/manifest.json",
+   "frames": "actions/claude-079/revisions/8f8585f3895e3555/frames/",
+   "releaseTag": "claude-079-12fps-8f8585f3895e3555",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-079-12fps-8f8585f3895e3555/claude-079-12fps-8f8585f3895e3555.zip",
+    "bytes": 2330047,
+    "sha256": "8f8585f3895e35553085e188a54d2b8c708e566f2603de45365e1b3d61f7b881"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-079.webm",
+    "sha256": "c4bf80caf05a1cec793f14d50017de206aa670ca65b4bcf3d8fb94ba661877a7"
+   }
+  },
+  {
+   "clip": "claude-080",
+   "title": "打瞌睡被惊醒",
+   "version": "e062746f658ad9a3",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-080/revisions/e062746f658ad9a3/manifest.json",
+   "frames": "actions/claude-080/revisions/e062746f658ad9a3/frames/",
+   "releaseTag": "claude-080-12fps-e062746f658ad9a3",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-080-12fps-e062746f658ad9a3/claude-080-12fps-e062746f658ad9a3.zip",
+    "bytes": 2217984,
+    "sha256": "e062746f658ad9a39e0bfe997106e610fac29419aa791d10977152232cca7c4c"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-080.webm",
+    "sha256": "f29d823a0c0cfc1d501ced948858a30b10e6a293def72e8ab5aacce8a9b6d560"
+   }
+  },
+  {
+   "clip": "claude-081",
+   "title": "打铁小铃",
+   "version": "ccaba0af4abedebb",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-081/revisions/ccaba0af4abedebb/manifest.json",
+   "frames": "actions/claude-081/revisions/ccaba0af4abedebb/frames/",
+   "releaseTag": "claude-081-12fps-ccaba0af4abedebb",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-081-12fps-ccaba0af4abedebb/claude-081-12fps-ccaba0af4abedebb.zip",
+    "bytes": 2261786,
+    "sha256": "ccaba0af4abedebbbec43c6395bcc20b24a8fe7bb3912bdc346cd5cff2f8185b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-081.webm",
+    "sha256": "56618b557212e188665e9663f3afaf40d41180e5df677d64263bc6b2cbd1c29a"
+   }
+  },
+  {
+   "clip": "claude-082",
+   "title": "抓痒",
+   "version": "ee0d26aa46dd5c6e",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-082/revisions/ee0d26aa46dd5c6e/manifest.json",
+   "frames": "actions/claude-082/revisions/ee0d26aa46dd5c6e/frames/",
+   "releaseTag": "claude-082-12fps-ee0d26aa46dd5c6e",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-082-12fps-ee0d26aa46dd5c6e/claude-082-12fps-ee0d26aa46dd5c6e.zip",
+    "bytes": 2244011,
+    "sha256": "ee0d26aa46dd5c6e083ad34d8c8ba6fb44803a84c6a9baec19fab053de8f146b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-082.webm",
+    "sha256": "18a52b31c7547e502ebf519a0cdf783fcc4af3c58ac6844896378b2bbd1c94a6"
+   }
+  },
+  {
+   "clip": "claude-083",
+   "title": "抖空竹",
+   "version": "7d49333b420fb5d4",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-083/revisions/7d49333b420fb5d4/manifest.json",
+   "frames": "actions/claude-083/revisions/7d49333b420fb5d4/frames/",
+   "releaseTag": "claude-083-12fps-7d49333b420fb5d4",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-083-12fps-7d49333b420fb5d4/claude-083-12fps-7d49333b420fb5d4.zip",
+    "bytes": 2381324,
+    "sha256": "7d49333b420fb5d474c2709284f089114ed169e3c497500b474fb5a7c65871b2"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-083.webm",
+    "sha256": "7dfbb06850c4f90c4060d3018cf5264dbd1f7251a0b716ecb5e728c04855088a"
+   }
+  },
+  {
+   "clip": "claude-084",
+   "title": "抖腿",
+   "version": "29adf673e185abdb",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-084/revisions/29adf673e185abdb/manifest.json",
+   "frames": "actions/claude-084/revisions/29adf673e185abdb/frames/",
+   "releaseTag": "claude-084-12fps-29adf673e185abdb",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-084-12fps-29adf673e185abdb/claude-084-12fps-29adf673e185abdb.zip",
+    "bytes": 2306405,
+    "sha256": "29adf673e185abdbbc6c7feaf426408f04951a24b74b3f1997004b60ec81da58"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-084.webm",
+    "sha256": "f17edfe8ca8407b727d209ee3fdb120318e54f8364530306069dcfc425fa4ef4"
+   }
+  },
+  {
+   "clip": "claude-085",
+   "title": "折小纸船",
+   "version": "980019c8b5fc945b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-085/revisions/980019c8b5fc945b/manifest.json",
+   "frames": "actions/claude-085/revisions/980019c8b5fc945b/frames/",
+   "releaseTag": "claude-085-12fps-980019c8b5fc945b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-085-12fps-980019c8b5fc945b/claude-085-12fps-980019c8b5fc945b.zip",
+    "bytes": 2266880,
+    "sha256": "980019c8b5fc945b090dc53bcb251208ec386e4a98ebb91dfb01fc7e741da65d"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-085.webm",
+    "sha256": "6703e1b4e2e1c684662e5a6113e634cfcb17b59fce2a22cecc3fa53988c6552b"
+   }
+  },
+  {
+   "clip": "claude-086",
+   "title": "抛帽接帽",
+   "version": "83b88791171444bc",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-086/revisions/83b88791171444bc/manifest.json",
+   "frames": "actions/claude-086/revisions/83b88791171444bc/frames/",
+   "releaseTag": "claude-086-12fps-83b88791171444bc",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-086-12fps-83b88791171444bc/claude-086-12fps-83b88791171444bc.zip",
+    "bytes": 2307733,
+    "sha256": "83b88791171444bce6b8c5f1bba6c1b687798324e0d465a712b67211f4567339"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-086.webm",
+    "sha256": "97b3aa438993ec8d5e9d33a8b7627fc21ec41503a0acc0219473c70b56315402"
+   }
+  },
+  {
+   "clip": "claude-087",
+   "title": "抛接小苹果",
+   "version": "043317e56bd12326",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-087/revisions/043317e56bd12326/manifest.json",
+   "frames": "actions/claude-087/revisions/043317e56bd12326/frames/",
+   "releaseTag": "claude-087-12fps-043317e56bd12326",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-087-12fps-043317e56bd12326/claude-087-12fps-043317e56bd12326.zip",
+    "bytes": 2280015,
+    "sha256": "043317e56bd1232649e133b9fe18584d7373e1cf6f9e60b90b01f8c422e888d7"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-087.webm",
+    "sha256": "146c5db05c001ca26e8f9121de40e7481ab2687c8113bb1557c5fb052d584853"
+   }
+  },
+  {
+   "clip": "claude-088",
+   "title": "抠鼻子",
+   "version": "06a215ff5ed6b7ba",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-088/revisions/06a215ff5ed6b7ba/manifest.json",
+   "frames": "actions/claude-088/revisions/06a215ff5ed6b7ba/frames/",
+   "releaseTag": "claude-088-12fps-06a215ff5ed6b7ba",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-088-12fps-06a215ff5ed6b7ba/claude-088-12fps-06a215ff5ed6b7ba.zip",
+    "bytes": 2261665,
+    "sha256": "06a215ff5ed6b7ba49cc07a0414231076722f6d99e952306ac56b963be618671"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-088.webm",
+    "sha256": "9f87626ea116b5942ee4d20b301db0be306a5add0e6f6216751902c8d491eb2b"
+   }
+  },
+  {
+   "clip": "claude-089",
+   "title": "抱暖手炉",
+   "version": "b943d3e2b0804ef2",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-089/revisions/b943d3e2b0804ef2/manifest.json",
+   "frames": "actions/claude-089/revisions/b943d3e2b0804ef2/frames/",
+   "releaseTag": "claude-089-12fps-b943d3e2b0804ef2",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-089-12fps-b943d3e2b0804ef2/claude-089-12fps-b943d3e2b0804ef2.zip",
+    "bytes": 2236107,
+    "sha256": "b943d3e2b0804ef2556a96cbf92c6640ddc74d59106b181ea8f10b60308dcc1b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-089.webm",
+    "sha256": "dd61d37d900a85bbd009543c8f87703e0892d61cb888965b623622220ac4e3fb"
+   }
+  },
+  {
+   "clip": "claude-090",
+   "title": "抽陀螺",
+   "version": "4255b6eaf23b7c0a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-090/revisions/4255b6eaf23b7c0a/manifest.json",
+   "frames": "actions/claude-090/revisions/4255b6eaf23b7c0a/frames/",
+   "releaseTag": "claude-090-12fps-4255b6eaf23b7c0a",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-090-12fps-4255b6eaf23b7c0a/claude-090-12fps-4255b6eaf23b7c0a.zip",
+    "bytes": 2403645,
+    "sha256": "4255b6eaf23b7c0a0b3dd9cf3886619322acc813b3c2f4d740718959c5508d9c"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-090.webm",
+    "sha256": "df38496c0d90fb4bdfefd449052e06a53d162faa82345d61b092a2a239f9b349"
+   }
+  },
+  {
+   "clip": "claude-091",
+   "title": "拆礼物",
+   "version": "aaa694ecbcb7d2e3",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-091/revisions/aaa694ecbcb7d2e3/manifest.json",
+   "frames": "actions/claude-091/revisions/aaa694ecbcb7d2e3/frames/",
+   "releaseTag": "claude-091-12fps-aaa694ecbcb7d2e3",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-091-12fps-aaa694ecbcb7d2e3/claude-091-12fps-aaa694ecbcb7d2e3.zip",
+    "bytes": 2336772,
+    "sha256": "aaa694ecbcb7d2e34cb54d745932d4ed8d44ed6c4f0a2df85e42659ab843e51d"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-091.webm",
+    "sha256": "731e4edc324fde2e5337c1ea51df642dc2bede90f5adf89016b5a733b92992d6"
+   }
+  },
+  {
+   "clip": "claude-092",
+   "title": "拍枕头",
+   "version": "c5bc19d213cdade2",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-092/revisions/c5bc19d213cdade2/manifest.json",
+   "frames": "actions/claude-092/revisions/c5bc19d213cdade2/frames/",
+   "releaseTag": "claude-092-12fps-c5bc19d213cdade2",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-092-12fps-c5bc19d213cdade2/claude-092-12fps-c5bc19d213cdade2.zip",
+    "bytes": 2242929,
+    "sha256": "c5bc19d213cdade2967a6059a50fe22d6c8801847e2ec9b596afe77d348633d9"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-092.webm",
+    "sha256": "f73755ebefe45645ead19730b8f2666cdb299c1c57ad46dccdd7b759b5541e54"
+   }
+  },
+  {
+   "clip": "claude-093",
+   "title": "拨算盘珠",
+   "version": "1bd7c8f4a6b6100e",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-093/revisions/1bd7c8f4a6b6100e/manifest.json",
+   "frames": "actions/claude-093/revisions/1bd7c8f4a6b6100e/frames/",
+   "releaseTag": "claude-093-12fps-1bd7c8f4a6b6100e",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-093-12fps-1bd7c8f4a6b6100e/claude-093-12fps-1bd7c8f4a6b6100e.zip",
+    "bytes": 2305277,
+    "sha256": "1bd7c8f4a6b6100e7f3d98fdb8e744e797b6018566659869eb40fb3f93aea5b1"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-093.webm",
+    "sha256": "4803519bdfce96d9d960da67499cc399856dc804155487684332f182424f0830"
+   }
+  },
+  {
+   "clip": "claude-094",
+   "title": "按音叉",
+   "version": "a1262a34ddd98d44",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-094/revisions/a1262a34ddd98d44/manifest.json",
+   "frames": "actions/claude-094/revisions/a1262a34ddd98d44/frames/",
+   "releaseTag": "claude-094-12fps-a1262a34ddd98d44",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-094-12fps-a1262a34ddd98d44/claude-094-12fps-a1262a34ddd98d44.zip",
+    "bytes": 2247464,
+    "sha256": "a1262a34ddd98d44e09778c1da9e122f4edd737651e9464e980c37e23925a042"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-094.webm",
+    "sha256": "1b0991a41a97dd2a2bb07ce7cb13f6124902705b24ef3acd8221472771adc21c"
+   }
+  },
+  {
+   "clip": "claude-095",
+   "title": "挑鱼刺",
+   "version": "67216647d2ea2673",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-095/revisions/67216647d2ea2673/manifest.json",
+   "frames": "actions/claude-095/revisions/67216647d2ea2673/frames/",
+   "releaseTag": "claude-095-12fps-67216647d2ea2673",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-095-12fps-67216647d2ea2673/claude-095-12fps-67216647d2ea2673.zip",
+    "bytes": 2306298,
+    "sha256": "67216647d2ea2673ed8eca941f4861dce677cec7f372743b2bbf30b443ca49bf"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-095.webm",
+    "sha256": "de61dbd9ec0ee8f0c700e84755885470b56632ba64b29b5bb8869e971b30482b"
+   }
+  },
+  {
+   "clip": "claude-096",
+   "title": "挠脚心",
+   "version": "4d500947cc2f99ef",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-096/revisions/4d500947cc2f99ef/manifest.json",
+   "frames": "actions/claude-096/revisions/4d500947cc2f99ef/frames/",
+   "releaseTag": "claude-096-12fps-4d500947cc2f99ef",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-096-12fps-4d500947cc2f99ef/claude-096-12fps-4d500947cc2f99ef.zip",
+    "bytes": 2188081,
+    "sha256": "4d500947cc2f99efbceda20178bc3bcd5390f4992d6b3bcbc173c5de353d4586"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-096.webm",
+    "sha256": "4600b4e185a9357a2eeadf2e2f1760547bef24564f34945e625960f3528a1e55"
+   }
+  },
+  {
+   "clip": "claude-097",
+   "title": "捏陶土",
+   "version": "c40633a88ac94962",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-097/revisions/c40633a88ac94962/manifest.json",
+   "frames": "actions/claude-097/revisions/c40633a88ac94962/frames/",
+   "releaseTag": "claude-097-12fps-c40633a88ac94962",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-097-12fps-c40633a88ac94962/claude-097-12fps-c40633a88ac94962.zip",
+    "bytes": 2232204,
+    "sha256": "c40633a88ac94962e5489e082869a01f2ef0469cab11d4e4ec7feb4b1c44240e"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-097.webm",
+    "sha256": "0d0d4c7136d894a166b42d085c492d4aebc95e4000386729c809acd4632f0fba"
+   }
+  },
+  {
+   "clip": "claude-098",
+   "title": "捏饭团",
+   "version": "556a2db65fd94e72",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-098/revisions/556a2db65fd94e72/manifest.json",
+   "frames": "actions/claude-098/revisions/556a2db65fd94e72/frames/",
+   "releaseTag": "claude-098-12fps-556a2db65fd94e72",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-098-12fps-556a2db65fd94e72/claude-098-12fps-556a2db65fd94e72.zip",
+    "bytes": 2298621,
+    "sha256": "556a2db65fd94e72dbbb00124abb0a3ed0e7fa3dda9f6c99359e3296d75c3ac7"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-098.webm",
+    "sha256": "3035d42ee4a06171d6250ab6a5e951d98b7b6e65e9a607715ea45583be38938e"
+   }
+  },
+  {
+   "clip": "claude-099",
+   "title": "掌心接雪花",
+   "version": "4523bf81fd7b60bf",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-099/revisions/4523bf81fd7b60bf/manifest.json",
+   "frames": "actions/claude-099/revisions/4523bf81fd7b60bf/frames/",
+   "releaseTag": "claude-099-12fps-4523bf81fd7b60bf",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-099-12fps-4523bf81fd7b60bf/claude-099-12fps-4523bf81fd7b60bf.zip",
+    "bytes": 2325344,
+    "sha256": "4523bf81fd7b60bffe258ff788225875f67d3a636c11655516020ac28e50ddab"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-099.webm",
+    "sha256": "d68ed83049db3e77d4ee9603214d8d72821505be7be6336df81429ccf869f234"
+   }
+  },
+  {
+   "clip": "claude-100",
+   "title": "接雨滴",
+   "version": "4fd5bd9007c23170",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-100/revisions/4fd5bd9007c23170/manifest.json",
+   "frames": "actions/claude-100/revisions/4fd5bd9007c23170/frames/",
+   "releaseTag": "claude-100-12fps-4fd5bd9007c23170",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-100-12fps-4fd5bd9007c23170/claude-100-12fps-4fd5bd9007c23170.zip",
+    "bytes": 2337254,
+    "sha256": "4fd5bd9007c231706e01b37349df571074ece3a10e85f17f9a5b521305d309ba"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-100.webm",
+    "sha256": "1fa51d8e6d61a3e6e18df51a01583f67851b52a7bc0d32d3d74bf99afceebbc2"
+   }
+  },
+  {
+   "clip": "claude-101",
+   "title": "掰手指",
+   "version": "7999210ef8cd6ccb",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-101/revisions/7999210ef8cd6ccb/manifest.json",
+   "frames": "actions/claude-101/revisions/7999210ef8cd6ccb/frames/",
+   "releaseTag": "claude-101-12fps-7999210ef8cd6ccb",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-101-12fps-7999210ef8cd6ccb/claude-101-12fps-7999210ef8cd6ccb.zip",
+    "bytes": 2266529,
+    "sha256": "7999210ef8cd6ccbf24aec74b169a6f6e700c90d18ec0b055a823cbfbce7697b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-101.webm",
+    "sha256": "f37025aabe6f1a793ae0336bf81359fe81db84d3b647880a409fbac5045848b1"
+   }
+  },
+  {
+   "clip": "claude-102",
+   "title": "揉眼睛",
+   "version": "8071fee2f6a83013",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-102/revisions/8071fee2f6a83013/manifest.json",
+   "frames": "actions/claude-102/revisions/8071fee2f6a83013/frames/",
+   "releaseTag": "claude-102-12fps-8071fee2f6a83013",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-102-12fps-8071fee2f6a83013/claude-102-12fps-8071fee2f6a83013.zip",
+    "bytes": 2260578,
+    "sha256": "8071fee2f6a8301361477b4cabf1ad6f56a13a3b7b418fab2755fd1225d97110"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-102.webm",
+    "sha256": "f972492ea6e11dfba3ba7db2567fa4b237a428ac19cfd98e55a9e9da1d11875f"
+   }
+  },
+  {
+   "clip": "claude-103",
+   "title": "描瓷纹",
+   "version": "6990d0e70e00aa86",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-103/revisions/6990d0e70e00aa86/manifest.json",
+   "frames": "actions/claude-103/revisions/6990d0e70e00aa86/frames/",
+   "releaseTag": "claude-103-12fps-6990d0e70e00aa86",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-103-12fps-6990d0e70e00aa86/claude-103-12fps-6990d0e70e00aa86.zip",
+    "bytes": 2276223,
+    "sha256": "6990d0e70e00aa867ffc69df5da202251a9e8d50a858f3049354ab5bc9a52769"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-103.webm",
+    "sha256": "d8c163fcfb512b4483d283a130b6aaac673edee8a32db504dfd3614c44db88b4"
+   }
+  },
+  {
+   "clip": "claude-104",
+   "title": "插茱萸赏菊",
+   "version": "5e00085abde33e35",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-104/revisions/5e00085abde33e35/manifest.json",
+   "frames": "actions/claude-104/revisions/5e00085abde33e35/frames/",
+   "releaseTag": "claude-104-12fps-5e00085abde33e35",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-104-12fps-5e00085abde33e35/claude-104-12fps-5e00085abde33e35.zip",
+    "bytes": 2402844,
+    "sha256": "5e00085abde33e351c9872defc82423d99f420c23ae247bb0d5754fdc5cb554b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-104.webm",
+    "sha256": "c1cc20cdfd4a4675a3e361ee7b99acea592ec0758fd921aa838abc71864a00a3"
+   }
+  },
+  {
+   "clip": "claude-105",
+   "title": "揪耳朵",
+   "version": "9e1f242bdb99788f",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-105/revisions/9e1f242bdb99788f/manifest.json",
+   "frames": "actions/claude-105/revisions/9e1f242bdb99788f/frames/",
+   "releaseTag": "claude-105-12fps-9e1f242bdb99788f",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-105-12fps-9e1f242bdb99788f/claude-105-12fps-9e1f242bdb99788f.zip",
+    "bytes": 2248402,
+    "sha256": "9e1f242bdb99788f6f4d16050e16fe630115af58db93a05c9bc196ea2fc62409"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-105.webm",
+    "sha256": "df34365cc83efcfb1eaae0981b82c03ce62ee521e0be0440679257283bff1412"
+   }
+  },
+  {
+   "clip": "claude-106",
+   "title": "搓手哈气取暖",
+   "version": "6e5e65c267fd3af2",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-106/revisions/6e5e65c267fd3af2/manifest.json",
+   "frames": "actions/claude-106/revisions/6e5e65c267fd3af2/frames/",
+   "releaseTag": "claude-106-12fps-6e5e65c267fd3af2",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-106-12fps-6e5e65c267fd3af2/claude-106-12fps-6e5e65c267fd3af2.zip",
+    "bytes": 2243706,
+    "sha256": "6e5e65c267fd3af29f4701f7d9b274121b7ae0f7392ab091cfcb8cec7b3cee08"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-106.webm",
+    "sha256": "6b5cc77077af483e24751b26c258f50e6f71fd0a77a8f87f819e40e8bc08c86f"
+   }
+  },
+  {
+   "clip": "claude-107",
+   "title": "摇小风铃",
+   "version": "6652189b029f9414",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-107/revisions/6652189b029f9414/manifest.json",
+   "frames": "actions/claude-107/revisions/6652189b029f9414/frames/",
+   "releaseTag": "claude-107-12fps-6652189b029f9414",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-107-12fps-6652189b029f9414/claude-107-12fps-6652189b029f9414.zip",
+    "bytes": 2267960,
+    "sha256": "6652189b029f941429aa95e13142ebbba346243f75ff7b449666be963837834a"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-107.webm",
+    "sha256": "87f5da77b9eca20587b17eb9384a60b7f2979819275deb23ff85065fa327501f"
+   }
+  },
+  {
+   "clip": "claude-108",
+   "title": "摇扇纳凉",
+   "version": "9479617687b056aa",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-108/revisions/9479617687b056aa/manifest.json",
+   "frames": "actions/claude-108/revisions/9479617687b056aa/frames/",
+   "releaseTag": "claude-108-12fps-9479617687b056aa",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-108-12fps-9479617687b056aa/claude-108-12fps-9479617687b056aa.zip",
+    "bytes": 2393321,
+    "sha256": "9479617687b056aa3aa020e9fa59bcc6997e61aa36bc6241627733e1f4f48c09"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-108.webm",
+    "sha256": "ebfb972f75f724105ffbd0b084284045888947684dce757cff5188c844615080"
+   }
+  },
+  {
+   "clip": "claude-109",
+   "title": "摇汽水瓶",
+   "version": "85d8fe2938f3595e",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-109/revisions/85d8fe2938f3595e/manifest.json",
+   "frames": "actions/claude-109/revisions/85d8fe2938f3595e/frames/",
+   "releaseTag": "claude-109-12fps-85d8fe2938f3595e",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-109-12fps-85d8fe2938f3595e/claude-109-12fps-85d8fe2938f3595e.zip",
+    "bytes": 2314857,
+    "sha256": "85d8fe2938f3595e0b842547c2afa88b4281ddf987948efd4e7ea826eefdc7af"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-109.webm",
+    "sha256": "872dda696602b63aeed30f7b3df8ce2b88cdc7d4835fb661869932e9cf91fe14"
+   }
+  },
+  {
+   "clip": "claude-110",
+   "title": "摇沙锤",
+   "version": "97a93d1c6ab79362",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-110/revisions/97a93d1c6ab79362/manifest.json",
+   "frames": "actions/claude-110/revisions/97a93d1c6ab79362/frames/",
+   "releaseTag": "claude-110-12fps-97a93d1c6ab79362",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-110-12fps-97a93d1c6ab79362/claude-110-12fps-97a93d1c6ab79362.zip",
+    "bytes": 2262204,
+    "sha256": "97a93d1c6ab79362054f8ff6420e71a8781c7587e2acaac142c8f3012a255c6e"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-110.webm",
+    "sha256": "0d7e35082c4db1744fe9a01363c5209fdece2d712f1414731a1646f7095d3806"
+   }
+  },
+  {
+   "clip": "claude-111",
+   "title": "摇骰盅",
+   "version": "6a833a27218c0c4c",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-111/revisions/6a833a27218c0c4c/manifest.json",
+   "frames": "actions/claude-111/revisions/6a833a27218c0c4c/frames/",
+   "releaseTag": "claude-111-12fps-6a833a27218c0c4c",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-111-12fps-6a833a27218c0c4c/claude-111-12fps-6a833a27218c0c4c.zip",
+    "bytes": 2368932,
+    "sha256": "6a833a27218c0c4c4190b2b17b9086860d9c9c364bad48f37d1f98ddf754f2ff"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-111.webm",
+    "sha256": "5d525d478a3c5a381025c667e5ac098a591e0f6c896743c2d55fec11c23e5a35"
+   }
+  },
+  {
+   "clip": "claude-112",
+   "title": "摸肚子",
+   "version": "ebf4b4c1ad29796f",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-112/revisions/ebf4b4c1ad29796f/manifest.json",
+   "frames": "actions/claude-112/revisions/ebf4b4c1ad29796f/frames/",
+   "releaseTag": "claude-112-12fps-ebf4b4c1ad29796f",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-112-12fps-ebf4b4c1ad29796f/claude-112-12fps-ebf4b4c1ad29796f.zip",
+    "bytes": 2313148,
+    "sha256": "ebf4b4c1ad29796fe8db8e9632f2652a8906feadcd215d708c8b136a0b2b3ed9"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-112.webm",
+    "sha256": "f04b698cdd35a0bed145a7efbc3b48f198e6cc5542338a97e1501730662696ea"
+   }
+  },
+  {
+   "clip": "claude-113",
+   "title": "撑透明小伞",
+   "version": "9298398e1b9fe3a4",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-113/revisions/9298398e1b9fe3a4/manifest.json",
+   "frames": "actions/claude-113/revisions/9298398e1b9fe3a4/frames/",
+   "releaseTag": "claude-113-12fps-9298398e1b9fe3a4",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-113-12fps-9298398e1b9fe3a4/claude-113-12fps-9298398e1b9fe3a4.zip",
+    "bytes": 2386540,
+    "sha256": "9298398e1b9fe3a40f30d58e5bccf8c78c40e0329cfad87a6b4158ad97b026e1"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-113.webm",
+    "sha256": "7d629adf343678b8ac8856d7cdba378ce7bed4f9ecc2cc679ba4284195d39472"
+   }
+  },
+  {
+   "clip": "claude-114",
+   "title": "撸猫",
+   "version": "2fc9f58d800c31ce",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-114/revisions/2fc9f58d800c31ce/manifest.json",
+   "frames": "actions/claude-114/revisions/2fc9f58d800c31ce/frames/",
+   "releaseTag": "claude-114-12fps-2fc9f58d800c31ce",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-114-12fps-2fc9f58d800c31ce/claude-114-12fps-2fc9f58d800c31ce.zip",
+    "bytes": 2412966,
+    "sha256": "2fc9f58d800c31ce15a0a867ddd70cd4937f5e7f9c75216230b4e0ff60203a74"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-114.webm",
+    "sha256": "2198123a0ba8f2bc06f09c1948b15c42e561236f17b25801364f7ef124774fa0"
+   }
+  },
+  {
+   "clip": "claude-115",
+   "title": "放孔明灯",
+   "version": "35e5fde7f166acf0",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-115/revisions/35e5fde7f166acf0/manifest.json",
+   "frames": "actions/claude-115/revisions/35e5fde7f166acf0/frames/",
+   "releaseTag": "claude-115-12fps-35e5fde7f166acf0",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-115-12fps-35e5fde7f166acf0/claude-115-12fps-35e5fde7f166acf0.zip",
+    "bytes": 2285004,
+    "sha256": "35e5fde7f166acf0f08b08220e2cc180d40a3a9453c61befe42039c05ea98639"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-115.webm",
+    "sha256": "a780d19aa4927bff1cc9f080721e9dc49487fb0542005deedb5bcdaf3a93e0aa"
+   }
+  },
+  {
+   "clip": "claude-116",
+   "title": "放河灯",
+   "version": "c7260bed8d266784",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-116/revisions/c7260bed8d266784/manifest.json",
+   "frames": "actions/claude-116/revisions/c7260bed8d266784/frames/",
+   "releaseTag": "claude-116-12fps-c7260bed8d266784",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-116-12fps-c7260bed8d266784/claude-116-12fps-c7260bed8d266784.zip",
+    "bytes": 2380735,
+    "sha256": "c7260bed8d266784eb019720132945d33c99d369f85b8eba2418fdf32d778273"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-116.webm",
+    "sha256": "441a138f398aa23b52589d824cf9e460d243ff15d0f50f9a46bb84e6a88b5332"
+   }
+  },
+  {
+   "clip": "claude-117",
+   "title": "放风筝",
+   "version": "4211a7f0cba02577",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-117/revisions/4211a7f0cba02577/manifest.json",
+   "frames": "actions/claude-117/revisions/4211a7f0cba02577/frames/",
+   "releaseTag": "claude-117-12fps-4211a7f0cba02577",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-117-12fps-4211a7f0cba02577/claude-117-12fps-4211a7f0cba02577.zip",
+    "bytes": 2379540,
+    "sha256": "4211a7f0cba025776e6c12c4ec330694c185a2c74f699d12e5e89548353f263b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-117.webm",
+    "sha256": "0c423fe93044ef25252cef8117925a4d4e94d9ec203d3de8fdde0b0e754d0c3f"
+   }
+  },
+  {
+   "clip": "claude-118",
+   "title": "敲三角铁",
+   "version": "5c0c4f97ced5a8f9",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-118/revisions/5c0c4f97ced5a8f9/manifest.json",
+   "frames": "actions/claude-118/revisions/5c0c4f97ced5a8f9/frames/",
+   "releaseTag": "claude-118-12fps-5c0c4f97ced5a8f9",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-118-12fps-5c0c4f97ced5a8f9/claude-118-12fps-5c0c4f97ced5a8f9.zip",
+    "bytes": 2301505,
+    "sha256": "5c0c4f97ced5a8f92d3d1998aaa0bf8974e67a62c45fb0ac11c61714d8b747f0"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-118.webm",
+    "sha256": "3931548afcf53b29d3ed6072c991f70a284c402c5c14778e8cc09a6d47cfa0d9"
+   }
+  },
+  {
+   "clip": "claude-119",
+   "title": "敲木鱼",
+   "version": "38354e0f7500bf48",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-119/revisions/38354e0f7500bf48/manifest.json",
+   "frames": "actions/claude-119/revisions/38354e0f7500bf48/frames/",
+   "releaseTag": "claude-119-12fps-38354e0f7500bf48",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-119-12fps-38354e0f7500bf48/claude-119-12fps-38354e0f7500bf48.zip",
+    "bytes": 2243139,
+    "sha256": "38354e0f7500bf48a06fc1851a4ac39ae3dfff343a521409ffe606f2e984b51e"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-119.webm",
+    "sha256": "4fd0c4e738726561063fe19a950dfc55c937c71109ca85d32e453796849909d8"
+   }
+  },
+  {
+   "clip": "claude-120",
+   "title": "整体换装试色",
+   "version": "d93dc6aebb83bd80",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-120/revisions/d93dc6aebb83bd80/manifest.json",
+   "frames": "actions/claude-120/revisions/d93dc6aebb83bd80/frames/",
+   "releaseTag": "claude-120-12fps-d93dc6aebb83bd80",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-120-12fps-d93dc6aebb83bd80/claude-120-12fps-d93dc6aebb83bd80.zip",
+    "bytes": 2146524,
+    "sha256": "d93dc6aebb83bd80d08128d6a343b03b26bd31694c63ca2a8a5a6f4619afdaf6"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-120.webm",
+    "sha256": "eb3e953ffc1bf6bd9e5af2b7df77d944bc230fbcd8707476de7e9dc873788458"
+   }
+  },
+  {
+   "clip": "claude-121",
+   "title": "晨间刷牙",
+   "version": "f611c1249618bc9a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-121/revisions/f611c1249618bc9a/manifest.json",
+   "frames": "actions/claude-121/revisions/f611c1249618bc9a/frames/",
+   "releaseTag": "claude-121-12fps-f611c1249618bc9a",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-121-12fps-f611c1249618bc9a/claude-121-12fps-f611c1249618bc9a.zip",
+    "bytes": 2385941,
+    "sha256": "f611c1249618bc9a9a2b296fd8b4e0f59e596cdd48f7e1dfed58db94ebadcf4f"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-121.webm",
+    "sha256": "1c3a6456a1e8d61c663a18865c3af67165078197dbc6fa4c06c6f43e5facd890"
+   }
+  },
+  {
+   "clip": "claude-122",
+   "title": "涮火锅",
+   "version": "8e74d360d0ec531f",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-122/revisions/8e74d360d0ec531f/manifest.json",
+   "frames": "actions/claude-122/revisions/8e74d360d0ec531f/frames/",
+   "releaseTag": "claude-122-12fps-8e74d360d0ec531f",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-122-12fps-8e74d360d0ec531f/claude-122-12fps-8e74d360d0ec531f.zip",
+    "bytes": 2383925,
+    "sha256": "8e74d360d0ec531fcddb9e2d87f13ac9c1ef23078ffee3de6c3b30812d73ca0c"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-122.webm",
+    "sha256": "25609c7c308c914c7593740ad6060154df7ec43711de76ea144eb27f5a94e32c"
+   }
+  },
+  {
+   "clip": "claude-123",
+   "title": "淑女屈膝礼",
+   "version": "bcd5a98bbe9123b5",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-123/revisions/bcd5a98bbe9123b5/manifest.json",
+   "frames": "actions/claude-123/revisions/bcd5a98bbe9123b5/frames/",
+   "releaseTag": "claude-123-12fps-bcd5a98bbe9123b5",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-123-12fps-bcd5a98bbe9123b5/claude-123-12fps-bcd5a98bbe9123b5.zip",
+    "bytes": 2252664,
+    "sha256": "bcd5a98bbe9123b5c669b380aa34e879322de74d20829fa3b257908024a89957"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-123.webm",
+    "sha256": "be1a3539f911df7e0e6be665d14e1a7b80ab94fc33f95f3c04943e6f78de5597"
+   }
+  },
+  {
+   "clip": "claude-124",
+   "title": "深度思考碎碎念v4",
+   "version": "f291e28005881687",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-124/revisions/f291e28005881687/manifest.json",
+   "frames": "actions/claude-124/revisions/f291e28005881687/frames/",
+   "releaseTag": "claude-124-12fps-f291e28005881687",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-124-12fps-f291e28005881687/claude-124-12fps-f291e28005881687.zip",
+    "bytes": 2431967,
+    "sha256": "f291e28005881687dfff59ed5284c2b4295d798b0854ab8836c2101bae5e2724"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-124.webm",
+    "sha256": "e53fe1dd80ce7c5a7762ccd8c1d1d5617783079eed0ad4df2b056d1e756a4f5b"
+   }
+  },
+  {
+   "clip": "claude-125",
+   "title": "点击回应-傲娇生气",
+   "version": "aa62d9322ba7a837",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-125/revisions/aa62d9322ba7a837/manifest.json",
+   "frames": "actions/claude-125/revisions/aa62d9322ba7a837/frames/",
+   "releaseTag": "claude-125-12fps-aa62d9322ba7a837",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-125-12fps-aa62d9322ba7a837/claude-125-12fps-aa62d9322ba7a837.zip",
+    "bytes": 2190386,
+    "sha256": "aa62d9322ba7a8374a96665f3bd184f815c33106f4a63ab90bdd9178f2faa228"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-125.webm",
+    "sha256": "9c15ab57ed7c67961338643c5992c8cab8e8224b94d9e2ff46d16a9ed21f1cf4"
+   }
+  },
+  {
+   "clip": "claude-126",
+   "title": "点击回应-元气挥手",
+   "version": "ecf16d983c2402b3",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-126/revisions/ecf16d983c2402b3/manifest.json",
+   "frames": "actions/claude-126/revisions/ecf16d983c2402b3/frames/",
+   "releaseTag": "claude-126-12fps-ecf16d983c2402b3",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-126-12fps-ecf16d983c2402b3/claude-126-12fps-ecf16d983c2402b3.zip",
+    "bytes": 2389527,
+    "sha256": "ecf16d983c2402b383b2e8f4ffcfe7ee5a52e0d3e6cd3b4f780474d2ee51881f"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-126.webm",
+    "sha256": "2b899a500f1c38bc067a180aaedf5207c55608a1ee4bd66376faa481c9d6ee30"
+   }
+  },
+  {
+   "clip": "claude-127",
+   "title": "点击回应-害羞惊讶",
+   "version": "05e292298f49fcb8",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-127/revisions/05e292298f49fcb8/manifest.json",
+   "frames": "actions/claude-127/revisions/05e292298f49fcb8/frames/",
+   "releaseTag": "claude-127-12fps-05e292298f49fcb8",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-127-12fps-05e292298f49fcb8/claude-127-12fps-05e292298f49fcb8.zip",
+    "bytes": 2272549,
+    "sha256": "05e292298f49fcb818d44d7112e202147c7a015f00e3cdf3fb72f01c1d07fdb5"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-127.webm",
+    "sha256": "3df5b1b99de3dd002fe7c2d2eaecbdeca94b9bc8aebd698f97b73ad98faea553"
+   }
+  },
+  {
+   "clip": "claude-128",
+   "title": "点击回应-开心跃动",
+   "version": "e706ca0c1d9de95b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-128/revisions/e706ca0c1d9de95b/manifest.json",
+   "frames": "actions/claude-128/revisions/e706ca0c1d9de95b/frames/",
+   "releaseTag": "claude-128-12fps-e706ca0c1d9de95b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-128-12fps-e706ca0c1d9de95b/claude-128-12fps-e706ca0c1d9de95b.zip",
+    "bytes": 2303388,
+    "sha256": "e706ca0c1d9de95b9d9ee261af562bda2173c1ecc0f16b81ed56603a7ebd083e"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-128.webm",
+    "sha256": "36fb5edc68b2996774ee9dcffe0787fa133d72e2dae75ac17dafbd546b3d65ff"
+   }
+  },
+  {
+   "clip": "claude-129",
+   "title": "点击回应-挠痒咯咯笑",
+   "version": "61ae8e08f2e83a6b",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-129/revisions/61ae8e08f2e83a6b/manifest.json",
+   "frames": "actions/claude-129/revisions/61ae8e08f2e83a6b/frames/",
+   "releaseTag": "claude-129-12fps-61ae8e08f2e83a6b",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-129-12fps-61ae8e08f2e83a6b/claude-129-12fps-61ae8e08f2e83a6b.zip",
+    "bytes": 2355985,
+    "sha256": "61ae8e08f2e83a6b2ba564bbdebce3425cdf63e92563fc2709e5e2f585f9bd1b"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-129.webm",
+    "sha256": "5aec11ad31d6d46e32ebdfabfd3e53b8517147f9f7cf582da2ad36fc02868c54"
+   }
+  },
+  {
+   "clip": "claude-130",
+   "title": "烤红薯",
+   "version": "58025815ae4e4a89",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-130/revisions/58025815ae4e4a89/manifest.json",
+   "frames": "actions/claude-130/revisions/58025815ae4e4a89/frames/",
+   "releaseTag": "claude-130-12fps-58025815ae4e4a89",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-130-12fps-58025815ae4e4a89/claude-130-12fps-58025815ae4e4a89.zip",
+    "bytes": 2249263,
+    "sha256": "58025815ae4e4a893d8b9dd838b2650798db7fba03262efe2d9842fc81bc0189"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-130.webm",
+    "sha256": "f33b6cb402bf71ac9e1d978ff9c63f9520fb3965f05993e96b355d513d5ab893"
+   }
+  },
+  {
+   "clip": "claude-131",
+   "title": "玩水枪",
+   "version": "f59dc74a0214ffd2",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-131/revisions/f59dc74a0214ffd2/manifest.json",
+   "frames": "actions/claude-131/revisions/f59dc74a0214ffd2/frames/",
+   "releaseTag": "claude-131-12fps-f59dc74a0214ffd2",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-131-12fps-f59dc74a0214ffd2/claude-131-12fps-f59dc74a0214ffd2.zip",
+    "bytes": 2371341,
+    "sha256": "f59dc74a0214ffd2ffafaff4769d3ac7b6c91f588e40f444c54b1457616a28e7"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-131.webm",
+    "sha256": "ad97c505a43daea19b1df23a851e528684e084b2c279c31e0821d9cc53cd48f6"
+   }
+  },
+  {
+   "clip": "claude-132",
+   "title": "玩游戏气急败坏",
+   "version": "53fb6dc456cf72ea",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-132/revisions/53fb6dc456cf72ea/manifest.json",
+   "frames": "actions/claude-132/revisions/53fb6dc456cf72ea/frames/",
+   "releaseTag": "claude-132-12fps-53fb6dc456cf72ea",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-132-12fps-53fb6dc456cf72ea/claude-132-12fps-53fb6dc456cf72ea.zip",
+    "bytes": 2335210,
+    "sha256": "53fb6dc456cf72ea7abf81a6d0562e7a78f7284c00ec8cbffe27255f1e5df894"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-132.webm",
+    "sha256": "88fe47bdf2b4394445eec9665bae27c84d3fadb361a01d381e66d312459f74b7"
+   }
+  },
+  {
+   "clip": "claude-133",
+   "title": "甩手甩水",
+   "version": "5cb7a84a09857c82",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-133/revisions/5cb7a84a09857c82/manifest.json",
+   "frames": "actions/claude-133/revisions/5cb7a84a09857c82/frames/",
+   "releaseTag": "claude-133-12fps-5cb7a84a09857c82",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-133-12fps-5cb7a84a09857c82/claude-133-12fps-5cb7a84a09857c82.zip",
+    "bytes": 2322890,
+    "sha256": "5cb7a84a09857c826ff0843b514e079436b95f6f09072536db474c6e836fd363"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-133.webm",
+    "sha256": "0c38ef8c3a043dc4618e2ef991e7d3dda932eca7555902fb152468b355b01fb0"
+   }
+  },
+  {
+   "clip": "claude-134",
+   "title": "碎碎念-对屏碎碎念",
+   "version": "8c9d7e9070142a98",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-134/revisions/8c9d7e9070142a98/manifest.json",
+   "frames": "actions/claude-134/revisions/8c9d7e9070142a98/frames/",
+   "releaseTag": "claude-134-12fps-8c9d7e9070142a98",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-134-12fps-8c9d7e9070142a98/claude-134-12fps-8c9d7e9070142a98.zip",
+    "bytes": 2402208,
+    "sha256": "8c9d7e9070142a9882f2717f9072d9f1cccd654435d0b5151a2d97634f2f9151"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-134.webm",
+    "sha256": "0125e3541214b64811b97937ae491e8cfa7ec0f9d46839acc6343558a4ea407f"
+   }
+  },
+  {
+   "clip": "claude-135",
+   "title": "磨墨",
+   "version": "9ae22772f2582147",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-135/revisions/9ae22772f2582147/manifest.json",
+   "frames": "actions/claude-135/revisions/9ae22772f2582147/frames/",
+   "releaseTag": "claude-135-12fps-9ae22772f2582147",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-135-12fps-9ae22772f2582147/claude-135-12fps-9ae22772f2582147.zip",
+    "bytes": 2271362,
+    "sha256": "9ae22772f2582147688e82de57f44c3e2e529da7a67338b92d8d57b92eab47db"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-135.webm",
+    "sha256": "aaed499f3a2a6b738232b2cd0c5bbbdde8149f225f8073778d9adbb82d134932"
+   }
+  },
+  {
+   "clip": "claude-136",
+   "title": "穿针乞巧",
+   "version": "ba7ffd6b83750d6e",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-136/revisions/ba7ffd6b83750d6e/manifest.json",
+   "frames": "actions/claude-136/revisions/ba7ffd6b83750d6e/frames/",
+   "releaseTag": "claude-136-12fps-ba7ffd6b83750d6e",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-136-12fps-ba7ffd6b83750d6e/claude-136-12fps-ba7ffd6b83750d6e.zip",
+    "bytes": 2349920,
+    "sha256": "ba7ffd6b83750d6ebf996999dc70d53c88fe5de7858e0d6b646245ea62e5b2e1"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-136.webm",
+    "sha256": "c9b89d10a3de4c4dbd75142b0710015716e4c0c637ad1a598c7b02fec4e962b7"
+   }
+  },
+  {
+   "clip": "claude-137",
+   "title": "糊纸伞骨",
+   "version": "72dea4459ac9a970",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-137/revisions/72dea4459ac9a970/manifest.json",
+   "frames": "actions/claude-137/revisions/72dea4459ac9a970/frames/",
+   "releaseTag": "claude-137-12fps-72dea4459ac9a970",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-137-12fps-72dea4459ac9a970/claude-137-12fps-72dea4459ac9a970.zip",
+    "bytes": 2324073,
+    "sha256": "72dea4459ac9a970eead69604ee8464f6e5acc2c3853f882b1ea3a8cec1b13bf"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-137.webm",
+    "sha256": "52f990838b1e72c320dbb2ac24b9e0fce08a4611fbcd2533104f70d619a7fce0"
+   }
+  },
+  {
+   "clip": "claude-138",
+   "title": "绕线轴",
+   "version": "96e3fb4ad2bb3597",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-138/revisions/96e3fb4ad2bb3597/manifest.json",
+   "frames": "actions/claude-138/revisions/96e3fb4ad2bb3597/frames/",
+   "releaseTag": "claude-138-12fps-96e3fb4ad2bb3597",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-138-12fps-96e3fb4ad2bb3597/claude-138-12fps-96e3fb4ad2bb3597.zip",
+    "bytes": 2267939,
+    "sha256": "96e3fb4ad2bb359780ed51a18a624ea73785d6a45e5d0c2b8389bd27e1f7e984"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-138.webm",
+    "sha256": "9d8883c960052a903abd0ebbb687b8d410687a91d22924ac18cc4b419847c9a1"
+   }
+  },
+  {
+   "clip": "claude-139",
+   "title": "编草蚱蜢",
+   "version": "a30c7bfa54a23eee",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-139/revisions/a30c7bfa54a23eee/manifest.json",
+   "frames": "actions/claude-139/revisions/a30c7bfa54a23eee/frames/",
+   "releaseTag": "claude-139-12fps-a30c7bfa54a23eee",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-139-12fps-a30c7bfa54a23eee/claude-139-12fps-a30c7bfa54a23eee.zip",
+    "bytes": 2273656,
+    "sha256": "a30c7bfa54a23eeebd81593c04cd7e434bc9679043c3822c62e4b8921009ff11"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-139.webm",
+    "sha256": "246d450c37038598ba9b89c5906b8827c34a3aefb0ea8583cc5e8b60a987cd87"
+   }
+  },
+  {
+   "clip": "claude-140",
+   "title": "缝布偶",
+   "version": "fc94ea5cabcfa2c2",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-140/revisions/fc94ea5cabcfa2c2/manifest.json",
+   "frames": "actions/claude-140/revisions/fc94ea5cabcfa2c2/frames/",
+   "releaseTag": "claude-140-12fps-fc94ea5cabcfa2c2",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-140-12fps-fc94ea5cabcfa2c2/claude-140-12fps-fc94ea5cabcfa2c2.zip",
+    "bytes": 2275576,
+    "sha256": "fc94ea5cabcfa2c2a6c43a1e72e5d822b9ac19a071725e640f6a022a862faa91"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-140.webm",
+    "sha256": "d927deaefca280319c8d5d804e4b1b4a1002b798aef49351f2ee80c4756a9582"
+   }
+  },
+  {
+   "clip": "claude-141",
+   "title": "翻花绳",
+   "version": "0ca295dc1de8c5d9",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-141/revisions/0ca295dc1de8c5d9/manifest.json",
+   "frames": "actions/claude-141/revisions/0ca295dc1de8c5d9/frames/",
+   "releaseTag": "claude-141-12fps-0ca295dc1de8c5d9",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-141-12fps-0ca295dc1de8c5d9/claude-141-12fps-0ca295dc1de8c5d9.zip",
+    "bytes": 2281670,
+    "sha256": "0ca295dc1de8c5d926ec915bd1bbcaeacff819759f77069a6b1d81f4b8053f7c"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-141.webm",
+    "sha256": "ae8bfade098af0a189a764c73e830fb285a48ac35e7a1d856e61bd51c0e0b4a7"
+   }
+  },
+  {
+   "clip": "claude-142",
+   "title": "舀蜂蜜v2",
+   "version": "6822e965f4006d14",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-142/revisions/6822e965f4006d14/manifest.json",
+   "frames": "actions/claude-142/revisions/6822e965f4006d14/frames/",
+   "releaseTag": "claude-142-12fps-6822e965f4006d14",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-142-12fps-6822e965f4006d14/claude-142-12fps-6822e965f4006d14.zip",
+    "bytes": 2262865,
+    "sha256": "6822e965f4006d140cbfcb8ddc8c1f1400279b3331792b9743493657b681abcc"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-142.webm",
+    "sha256": "fbf173fa052d812d40754d3054c72fb38741d1e5ef42317e44c22f1a2a776dc0"
+   }
+  },
+  {
+   "clip": "claude-143",
+   "title": "舞狮头",
+   "version": "7218b61406ef4fbf",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-143/revisions/7218b61406ef4fbf/manifest.json",
+   "frames": "actions/claude-143/revisions/7218b61406ef4fbf/frames/",
+   "releaseTag": "claude-143-12fps-7218b61406ef4fbf",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-143-12fps-7218b61406ef4fbf/claude-143-12fps-7218b61406ef4fbf.zip",
+    "bytes": 2407024,
+    "sha256": "7218b61406ef4fbf71a1fc633ccc5f4b55117b8256ab118fe60c12cf5d1df151"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-143.webm",
+    "sha256": "e404f7d62392b4a690335d8d147fcb92e6173c6a5a98b05b832fcd8219f28695"
+   }
+  },
+  {
+   "clip": "claude-144",
+   "title": "萌化小幽灵",
+   "version": "5b7f34975244cdca",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-144/revisions/5b7f34975244cdca/manifest.json",
+   "frames": "actions/claude-144/revisions/5b7f34975244cdca/frames/",
+   "releaseTag": "claude-144-12fps-5b7f34975244cdca",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-144-12fps-5b7f34975244cdca/claude-144-12fps-5b7f34975244cdca.zip",
+    "bytes": 2363078,
+    "sha256": "5b7f34975244cdca34692daa690a9be97e74fc01f15d1cc0b20964d60970a5ed"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-144.webm",
+    "sha256": "faf40c9f2d1baa0097024e2a32d4333f5a2f3220bb2a4102c8544f78489f8032"
+   }
+  },
+  {
+   "clip": "claude-145",
+   "title": "蝴蝶蜜蜂环绕头顶开花",
+   "version": "8686d80660cfeeb7",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-145/revisions/8686d80660cfeeb7/manifest.json",
+   "frames": "actions/claude-145/revisions/8686d80660cfeeb7/frames/",
+   "releaseTag": "claude-145-12fps-8686d80660cfeeb7",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-145-12fps-8686d80660cfeeb7/claude-145-12fps-8686d80660cfeeb7.zip",
+    "bytes": 2561560,
+    "sha256": "8686d80660cfeeb74aae047a7cae6690d79aa1906cd3c21e72c7d4f4da7365f5"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-145.webm",
+    "sha256": "1d805b9b6db94b7fa4643f3781d0c51db081a3c5c73abef4e4fcbd55a637affb"
+   }
+  },
+  {
+   "clip": "claude-146",
+   "title": "螃蟹走路",
+   "version": "41ac3f0b59bd19bd",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-146/revisions/41ac3f0b59bd19bd/manifest.json",
+   "frames": "actions/claude-146/revisions/41ac3f0b59bd19bd/frames/",
+   "releaseTag": "claude-146-12fps-41ac3f0b59bd19bd",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-146-12fps-41ac3f0b59bd19bd/claude-146-12fps-41ac3f0b59bd19bd.zip",
+    "bytes": 2288603,
+    "sha256": "41ac3f0b59bd19bdda4760c6bc2d522cd900aad8c4330634a43221c361b093a5"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-146.webm",
+    "sha256": "731bda08da8855cc5b40088eebd3030e43d438160eac3b30d6d1afa7beac852f"
+   }
+  },
+  {
+   "clip": "claude-147",
+   "title": "被吓一跳",
+   "version": "a72bfafeaff5c1f4",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-147/revisions/a72bfafeaff5c1f4/manifest.json",
+   "frames": "actions/claude-147/revisions/a72bfafeaff5c1f4/frames/",
+   "releaseTag": "claude-147-12fps-a72bfafeaff5c1f4",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-147-12fps-a72bfafeaff5c1f4/claude-147-12fps-a72bfafeaff5c1f4.zip",
+    "bytes": 2291540,
+    "sha256": "a72bfafeaff5c1f4ce34ac50e106d2e042903b690aab248ec5667856bc9e443d"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-147.webm",
+    "sha256": "5d70503eadbc036ee00316916b04b5b2aca368cd619911087bab7da47b935491"
+   }
+  },
+  {
+   "clip": "claude-148",
+   "title": "被落叶淹没",
+   "version": "838fdd9f74036b28",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-148/revisions/838fdd9f74036b28/manifest.json",
+   "frames": "actions/claude-148/revisions/838fdd9f74036b28/frames/",
+   "releaseTag": "claude-148-12fps-838fdd9f74036b28",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-148-12fps-838fdd9f74036b28/claude-148-12fps-838fdd9f74036b28.zip",
+    "bytes": 2771913,
+    "sha256": "838fdd9f74036b285726aefd896d2caa53dfa96b41fc58ab622076ff0092bcca"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-148.webm",
+    "sha256": "020f5797312d2606d7a4c098c5dc7ee179989d02889996d088ff7e769eaff875"
+   }
+  },
+  {
+   "clip": "claude-149",
+   "title": "被落叶淹没v2",
+   "version": "a72d54ec928bd103",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-149/revisions/a72d54ec928bd103/manifest.json",
+   "frames": "actions/claude-149/revisions/a72d54ec928bd103/frames/",
+   "releaseTag": "claude-149-12fps-a72d54ec928bd103",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-149-12fps-a72d54ec928bd103/claude-149-12fps-a72d54ec928bd103.zip",
+    "bytes": 2911659,
+    "sha256": "a72d54ec928bd1035ccbd1ad341895fd21daa01064c479b980253c2d0ad257b3"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-149.webm",
+    "sha256": "4adef1072a82026deed54f7dca1d3fd2f0440bdaa442578d9b840b2047c375dd"
+   }
+  },
+  {
+   "clip": "claude-150",
+   "title": "被风吹乱发型",
+   "version": "0692f9e622a1874a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-150/revisions/0692f9e622a1874a/manifest.json",
+   "frames": "actions/claude-150/revisions/0692f9e622a1874a/frames/",
+   "releaseTag": "claude-150-12fps-0692f9e622a1874a",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-150-12fps-0692f9e622a1874a/claude-150-12fps-0692f9e622a1874a.zip",
+    "bytes": 2284984,
+    "sha256": "0692f9e622a1874a4314bd5c8a563a9a9e4e58b3004a321af0fd568396cbd2d4"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-150.webm",
+    "sha256": "3b60680d900bbf4c77a9d42061647448d4b4246b25f2acdb0fec9557e90274d5"
+   }
+  },
+  {
+   "clip": "claude-151",
+   "title": "被鼠标拖拽悬空反馈",
+   "version": "1130481d5490c1ec",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-151/revisions/1130481d5490c1ec/manifest.json",
+   "frames": "actions/claude-151/revisions/1130481d5490c1ec/frames/",
+   "releaseTag": "claude-151-12fps-1130481d5490c1ec",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-151-12fps-1130481d5490c1ec/claude-151-12fps-1130481d5490c1ec.zip",
+    "bytes": 2270627,
+    "sha256": "1130481d5490c1ecd93b61cd11e24b45f3026bd98daa43dfa0b9c58c4625fd38"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-151.webm",
+    "sha256": "f02a0e378121d8b456af0601cf578d5461cf173c3620880fcf00a191130dc434"
+   }
+  },
+  {
+   "clip": "claude-152",
+   "title": "装点圣诞树",
+   "version": "9666d392a1446ba2",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-152/revisions/9666d392a1446ba2/manifest.json",
+   "frames": "actions/claude-152/revisions/9666d392a1446ba2/frames/",
+   "releaseTag": "claude-152-12fps-9666d392a1446ba2",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-152-12fps-9666d392a1446ba2/claude-152-12fps-9666d392a1446ba2.zip",
+    "bytes": 2523086,
+    "sha256": "9666d392a1446ba2a088ef67f85826d1fc3988e90ee13b75acd239ac7b98d900"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-152.webm",
+    "sha256": "81c301b8a6a80df404d54fe5b8cb5e0b0691171afb4ac71602ee2290d2700d36"
+   }
+  },
+  {
+   "clip": "claude-153",
+   "title": "装点圣诞树v2",
+   "version": "1cbdc619b8006396",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-153/revisions/1cbdc619b8006396/manifest.json",
+   "frames": "actions/claude-153/revisions/1cbdc619b8006396/frames/",
+   "releaseTag": "claude-153-12fps-1cbdc619b8006396",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-153-12fps-1cbdc619b8006396/claude-153-12fps-1cbdc619b8006396.zip",
+    "bytes": 2538113,
+    "sha256": "1cbdc619b80063962cc672c5ad6f8d31df3fcde49f611b035ade9848e22b25c4"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-153.webm",
+    "sha256": "30bef47c8acdf148bc2aadf24a3c80a63dd9f42357a93560b523e07269300fa6"
+   }
+  },
+  {
+   "clip": "claude-154",
+   "title": "装点圣诞树v3",
+   "version": "39ec4bb2523a4f0a",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-154/revisions/39ec4bb2523a4f0a/manifest.json",
+   "frames": "actions/claude-154/revisions/39ec4bb2523a4f0a/frames/",
+   "releaseTag": "claude-154-12fps-39ec4bb2523a4f0a",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-154-12fps-39ec4bb2523a4f0a/claude-154-12fps-39ec4bb2523a4f0a.zip",
+    "bytes": 2446152,
+    "sha256": "39ec4bb2523a4f0a1574716160fa3a147446d624c1c2e5d0528f9e6542ae1343"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-154.webm",
+    "sha256": "38e1837495fe39f97f18e5e79719cd0eb09150a4569681ff0ad2f8d54d6fc8eb"
+   }
+  },
+  {
+   "clip": "claude-155",
+   "title": "讨糖南瓜灯",
+   "version": "7cc0bc269cadbb18",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-155/revisions/7cc0bc269cadbb18/manifest.json",
+   "frames": "actions/claude-155/revisions/7cc0bc269cadbb18/frames/",
+   "releaseTag": "claude-155-12fps-7cc0bc269cadbb18",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-155-12fps-7cc0bc269cadbb18/claude-155-12fps-7cc0bc269cadbb18.zip",
+    "bytes": 2361483,
+    "sha256": "7cc0bc269cadbb184d4cc1091768be1c89e838b0ff8d1d3d9511dc17c3d11bc6"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-155.webm",
+    "sha256": "f48250ded2bdb54e8e6d264feb035efec6ef08c9dc985503a18e08f95a65268e"
+   }
+  },
+  {
+   "clip": "claude-156",
+   "title": "超大伸懒腰",
+   "version": "17461e1e3314fa86",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-156/revisions/17461e1e3314fa86/manifest.json",
+   "frames": "actions/claude-156/revisions/17461e1e3314fa86/frames/",
+   "releaseTag": "claude-156-12fps-17461e1e3314fa86",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-156-12fps-17461e1e3314fa86/claude-156-12fps-17461e1e3314fa86.zip",
+    "bytes": 2249055,
+    "sha256": "17461e1e3314fa86b2c4a90fad5b0a89d4a7fd30e838c53dcbc85d04b38f6ff2"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-156.webm",
+    "sha256": "a1bb1b6e6d76577ec16f7571b6df19521ad3a64f5930806deb2d864c685b0c4a"
+   }
+  },
+  {
+   "clip": "claude-157",
+   "title": "踢毽子",
+   "version": "4fcf8f6cf0b68d80",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-157/revisions/4fcf8f6cf0b68d80/manifest.json",
+   "frames": "actions/claude-157/revisions/4fcf8f6cf0b68d80/frames/",
+   "releaseTag": "claude-157-12fps-4fcf8f6cf0b68d80",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-157-12fps-4fcf8f6cf0b68d80/claude-157-12fps-4fcf8f6cf0b68d80.zip",
+    "bytes": 2366231,
+    "sha256": "4fcf8f6cf0b68d80b3924dc9f6d9ec523dfd7a529d62ed8b76c63833d5e53839"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-157.webm",
+    "sha256": "756364a9631d2b8c9b24d4c41f60e5d01e4619495b24a5d3239f58949dabe8d8"
+   }
+  },
+  {
+   "clip": "claude-158",
+   "title": "踩影子",
+   "version": "b941d21ee8622897",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-158/revisions/b941d21ee8622897/manifest.json",
+   "frames": "actions/claude-158/revisions/b941d21ee8622897/frames/",
+   "releaseTag": "claude-158-12fps-b941d21ee8622897",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-158-12fps-b941d21ee8622897/claude-158-12fps-b941d21ee8622897.zip",
+    "bytes": 2264829,
+    "sha256": "b941d21ee862289788c57395b94ccf9946a9683807d098d4a0d57083fd3bc871"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-158.webm",
+    "sha256": "921938ec21590f49b1bae1b501f1405574be15c7e4c62e3c238b1af45a3c4960"
+   }
+  },
+  {
+   "clip": "claude-159",
+   "title": "转伞",
+   "version": "8853c28834cf69b6",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-159/revisions/8853c28834cf69b6/manifest.json",
+   "frames": "actions/claude-159/revisions/8853c28834cf69b6/frames/",
+   "releaseTag": "claude-159-12fps-8853c28834cf69b6",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-159-12fps-8853c28834cf69b6/claude-159-12fps-8853c28834cf69b6.zip",
+    "bytes": 2450393,
+    "sha256": "8853c28834cf69b60e15d3c537f475584c9bad78ff68009f33e2a3e00417e94a"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-159.webm",
+    "sha256": "5b1cbbb54e73297168a76ceaa659c309582fa079dfb66c43732a4af84b24e358"
+   }
+  },
+  {
+   "clip": "claude-160",
+   "title": "转手腕",
+   "version": "5ea81125afec80f6",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-160/revisions/5ea81125afec80f6/manifest.json",
+   "frames": "actions/claude-160/revisions/5ea81125afec80f6/frames/",
+   "releaseTag": "claude-160-12fps-5ea81125afec80f6",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-160-12fps-5ea81125afec80f6/claude-160-12fps-5ea81125afec80f6.zip",
+    "bytes": 2215718,
+    "sha256": "5ea81125afec80f616c6872940f273f9594def15461b61af93e8ac27609469c0"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-160.webm",
+    "sha256": "3c1cfd8c76db4e227f43b65acc95c6479f069d5b9c04a1455a1b11ca0373600f"
+   }
+  },
+  {
+   "clip": "claude-161",
+   "title": "转盘子",
+   "version": "0cbf902a2580202c",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-161/revisions/0cbf902a2580202c/manifest.json",
+   "frames": "actions/claude-161/revisions/0cbf902a2580202c/frames/",
+   "releaseTag": "claude-161-12fps-0cbf902a2580202c",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-161-12fps-0cbf902a2580202c/claude-161-12fps-0cbf902a2580202c.zip",
+    "bytes": 2300810,
+    "sha256": "0cbf902a2580202c983ed8f63fafb7a1c63607f06e4e7e0b045976a593b29285"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-161.webm",
+    "sha256": "15801af2321c83b57bdca7d3f5c99e5d39938f4d3f09128b08a44bac590a81e0"
+   }
+  },
+  {
+   "clip": "claude-162",
+   "title": "转笔",
+   "version": "fbac0dcc8f838a90",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-162/revisions/fbac0dcc8f838a90/manifest.json",
+   "frames": "actions/claude-162/revisions/fbac0dcc8f838a90/frames/",
+   "releaseTag": "claude-162-12fps-fbac0dcc8f838a90",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-162-12fps-fbac0dcc8f838a90/claude-162-12fps-fbac0dcc8f838a90.zip",
+    "bytes": 2281252,
+    "sha256": "fbac0dcc8f838a904565af0b23b58e5e07b6b7e5e6a420aebc325d282b26d6af"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-162.webm",
+    "sha256": "c042a9f0d93723a840e33115b695838c09d5a55e9e84171f82a464f7fb6d3cc5"
+   }
+  },
+  {
+   "clip": "claude-163",
+   "title": "轻快摇摆舞",
+   "version": "95360ff995240a37",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-163/revisions/95360ff995240a37/manifest.json",
+   "frames": "actions/claude-163/revisions/95360ff995240a37/frames/",
+   "releaseTag": "claude-163-12fps-95360ff995240a37",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-163-12fps-95360ff995240a37/claude-163-12fps-95360ff995240a37.zip",
+    "bytes": 2209931,
+    "sha256": "95360ff995240a37afb7d754a4c0a78e9ad389df3960eb1f913a045101693eb8"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-163.webm",
+    "sha256": "7dd23c2568a6c55da13cf98deaf4057f92a45fd500fcb8e22d29b6158357be8b"
+   }
+  },
+  {
+   "clip": "claude-164",
+   "title": "轻快记录",
+   "version": "b2431f2b2c2579f1",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-164/revisions/b2431f2b2c2579f1/manifest.json",
+   "frames": "actions/claude-164/revisions/b2431f2b2c2579f1/frames/",
+   "releaseTag": "claude-164-12fps-b2431f2b2c2579f1",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-164-12fps-b2431f2b2c2579f1/claude-164-12fps-b2431f2b2c2579f1.zip",
+    "bytes": 2362691,
+    "sha256": "b2431f2b2c2579f18096bcfa2ae39cbf2cff7fa895af13731b61ded534fec8ae"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-164.webm",
+    "sha256": "aa03e845809e25cf0d42d87879cbcae4b3f18929456823e134b812a785d14a71"
+   }
+  },
+  {
+   "clip": "claude-165",
+   "title": "闻咖啡豆",
+   "version": "a44be2fc79a44ec1",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-165/revisions/a44be2fc79a44ec1/manifest.json",
+   "frames": "actions/claude-165/revisions/a44be2fc79a44ec1/frames/",
+   "releaseTag": "claude-165-12fps-a44be2fc79a44ec1",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-165-12fps-a44be2fc79a44ec1/claude-165-12fps-a44be2fc79a44ec1.zip",
+    "bytes": 2301414,
+    "sha256": "a44be2fc79a44ec1ba82beca57134f850ddec75e2a7609ee59288296f89ff4e8"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-165.webm",
+    "sha256": "7d7b32d4ed80e5325355d573cfc51d73335c3a4081411fdf8284359c9dbfae15"
+   }
+  },
+  {
+   "clip": "claude-166",
+   "title": "骑木马",
+   "version": "79489d76da97a7d7",
+   "format": "static-webp-frames",
+   "profile": "webp-q85-alpha-12fps-v2",
+   "width": 640,
+   "height": 360,
+   "frameCount": 120,
+   "durationMs": 10000,
+   "license": "CC-BY-NC-SA-4.0",
+   "status": "active",
+   "licenseSha256": "433e063e4620393cc8bd8689794b02da87ab9077d1af42820b82136d26a7448e",
+   "manifest": "actions/claude-166/revisions/79489d76da97a7d7/manifest.json",
+   "frames": "actions/claude-166/revisions/79489d76da97a7d7/frames/",
+   "releaseTag": "claude-166-12fps-79489d76da97a7d7",
+   "package": {
+    "url": "https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/claude-166-12fps-79489d76da97a7d7/claude-166-12fps-79489d76da97a7d7.zip",
+    "bytes": 2325369,
+    "sha256": "79489d76da97a7d776e37700b179046392486852f9180660137eee5ee68f585f"
+   },
+   "source": {
+    "repository": "https://github.com/PC2005-cloud/dsh-pet",
+    "commit": "df864c0c7db75857854740b301f6677e50d0b29c",
+    "file": "dsh-pet/assets/webm/claude-166.webm",
+    "sha256": "589847c6796c76744c857ee37c226f48be563c7b7735ded05169121f4d5f304c"
+   }
+  }
+ ]
+}

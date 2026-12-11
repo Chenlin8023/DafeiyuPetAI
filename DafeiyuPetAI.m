@@ -17,6 +17,9 @@
 //    2. 图片输入：多模态 content（chat: image_url+data URI；responses: input_image）
 //    3. 选项气泡：回复里的 JSON options → 气泡按钮 → 点击 -[DFYChatPanel sendMessage:value]
 //    4. 图片持久化：图片与用户文本绑定落盘，后续回合按历史文本回填（最多 2 张/请求）
+//    5. 素材 catalog 注入：动作库 loader completion 追加 sidecar 的 166 个 claude 包
+//       （App 自己下载→store 落盘，免 Filza 手工放置；filter 增列 com.minis.dafeiyupet）
+//    6. store diag：validatedImports in/out 计数落盘（.dafeiyupetai.diag-app / .diag-sb）
 //
 
 #import <Foundation/Foundation.h>
@@ -691,6 +694,97 @@ static void dsm_hooked_sendMessage(id self, SEL _cmd, id message) {
 }
 
 // ============================================================
+#pragma mark - 动作库 catalog 注入（路线②：loader completion 包装）
+// ============================================================
+//
+// 动作库/导入管线（DFYActionCatalogLoader + DFYFrameImportStore）在 App 与 SpringBoard
+// 两个二进制里都有；本 dylib 靠 filter 追加 com.minis.dafeiyupet 进 App 进程。
+// 官方 catalog 的 parse 是全或无且 repository/package.url 双 pin（taikulayyds 硬编码），
+// 自家 entry 没法走正门 —— 在官方数据解析完成、送达 UI 之前把 sidecar entry 追加进返回
+// 数组（校验只跑官方数据，追加内容免检）；下载层 importURLString: 无 host pin，zip 落盘
+// 由 store 自己写（euid=mobile），从根上避开 Filza 手工放置的属主坑。
+
+/// sidecar：layout/var/mobile/Library/Preferences/.dafeiyupetai.claude-catalog.json
+/// 由 skins-pipeline/emit-catalog-entries.py 生成（166 个 claude 包的 App catalog entry）。
+static NSArray *DPYClaudeCatalogEntries(void) {
+    static NSArray *cached;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.claude-catalog.json";
+        NSDictionary *doc = nil;
+        NSData *data = [NSData dataWithContentsOfFile:path];
+        if (data) doc = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+        NSArray *actions = [doc isKindOfClass:[NSDictionary class]] ? doc[@"actions"] : nil;
+        NSMutableArray *valid = [NSMutableArray array];
+        for (NSDictionary *e in actions) {
+            if ([e isKindOfClass:[NSDictionary class]] && e[@"clip"] && e[@"package"][@"url"]) {
+                [valid addObject:e];
+            }
+        }
+        cached = valid;
+        dsm_status([NSString stringWithFormat:@"claude sidecar: %lu entries (%@)",
+                    (unsigned long)valid.count, valid.count ? @"loaded" : @"empty/missing"]);
+    });
+    return cached;
+}
+
+static IMP dsm_orig_loaderInit = NULL;
+
+typedef void (^DPYCatalogCompletion)(NSArray *actions, NSError *error);
+
+static id dsm_hooked_loaderInit(id self, SEL _cmd, id completion) {
+    id block = [completion copy];   // 栈块显式 copy（0.2.0 崩溃定案）
+    DPYCatalogCompletion orig = (DPYCatalogCompletion)block;
+    DPYCatalogCompletion wrapped = ^(NSArray *actions, NSError *error) {
+        if (orig) {
+            if (!error && actions.count) {
+                NSArray *extra = DPYClaudeCatalogEntries();
+                if (extra.count) {
+                    NSMutableArray *merged = [actions mutableCopy];
+                    [merged addObjectsFromArray:extra];
+                    dsm_status([NSString stringWithFormat:@"catalog merged: official=%lu + claude=%lu",
+                                (unsigned long)actions.count, (unsigned long)extra.count]);
+                    actions = merged;
+                }
+            }
+            orig(actions, error);
+        }
+    };
+    return ((id (*)(id, SEL, id))dsm_orig_loaderInit)(self, _cmd, [wrapped copy]);
+}
+
+// ============================================================
+#pragma mark - store diag（validatedImports in/out 计数 —— 两次实机盲飞的教训）
+// ============================================================
+
+static void DPYDiagLine(NSString *s) {
+    NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"";
+    NSString *tag = [bid isEqualToString:@"com.minis.dafeiyupet"] ? @"app" : @"sb";
+    NSString *path = [NSString stringWithFormat:@"/var/mobile/Library/Preferences/.dafeiyupetai.diag-%@", tag];
+    NSDateFormatter *df = [[NSDateFormatter alloc] init];
+    df.dateFormat = @"yyyy-MM-dd HH:mm:ss";
+    NSString *line = [NSString stringWithFormat:@"[%@] %@\n", [df stringFromDate:[NSDate date]], s];
+    NSString *old = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
+    NSString *all = old ? [old stringByAppendingString:line] : line;
+    if (all.length > 64 * 1024) {
+        all = [all substringFromIndex:(all.length - 64 * 1024)];
+    }
+    [all writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+}
+
+static IMP dsm_orig_validatedImports = NULL;
+
+static id dsm_hooked_validatedImports(id self, SEL _cmd, id candidates) {
+    id result = ((id (*)(id, SEL, id))dsm_orig_validatedImports)(self, _cmd, candidates);
+    NSUInteger inC = 0, outC = 0;
+    if ([candidates respondsToSelector:@selector(count)]) inC = [(id)candidates count];
+    if ([result respondsToSelector:@selector(count)]) outC = [(id)result count];
+    DPYDiagLine([NSString stringWithFormat:@"validatedImports in=%lu out=%lu",
+                (unsigned long)inC, (unsigned long)outC]);
+    return result;
+}
+
+// ============================================================
 #pragma mark - 安装（DFYAI/DFYChatPanel 由主包提供，加载顺序不定 → 重试）
 // ============================================================
 
@@ -709,6 +803,29 @@ static BOOL dsm_swizzle(Class cls, const char *selector, IMP replacement, IMP *s
 
 static void dsm_install(void) {
     BOOL pending = NO;
+
+    // catalog 管线钩子：App / SpringBoard 谁有类装谁（dsm_swizzle 已挂钩时自动跳过，
+    // 重试轮里重复调用无害）
+    Class loaderCls = objc_getClass("DFYActionCatalogLoader");
+    if (loaderCls) {
+        dsm_swizzle(loaderCls, "initWithCompletion:",
+                    (IMP)dsm_hooked_loaderInit, &dsm_orig_loaderInit);
+    }
+    Class storeCls = objc_getClass("DFYFrameImportStore");
+    if (storeCls) {
+        dsm_swizzle(storeCls, "validatedImports:",
+                    (IMP)dsm_hooked_validatedImports, &dsm_orig_validatedImports);
+        DPYDiagLine([NSString stringWithFormat:@"diag on: store hooked (loader=%@, sidecar=%lu)",
+                     loaderCls ? @"yes" : @"no",
+                     (unsigned long)DPYClaudeCatalogEntries().count]);
+    }
+
+    // 聊天引擎只在 SpringBoard 侧（App 二进制没有 DFYAI/DFYChatPanel，别在 App 里空转重试）
+    NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"";
+    if ([bid isEqualToString:@"com.minis.dafeiyupet"]) {
+        dsm_status(@"app side: catalog hooks installed");
+        return;
+    }
 
     Class aiCls = objc_getClass("DFYAI");
     if (!dsm_swizzle(aiCls, "request:history:complete:", (IMP)dsm_hooked_request, &dsm_orig_request)) {
