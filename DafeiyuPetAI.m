@@ -447,7 +447,9 @@ static NSDictionary *DPYParseOptionsJSON(NSString *text) {
     }
 
     for (NSString *candidate in candidates) {
-        id json = [NSJSONSerialization JSONObjectWithData:[candidate dataUsingEncoding:NSUTF8StringEncoding]
+        NSData *cd = [candidate length] ? [candidate dataUsingEncoding:NSUTF8StringEncoding] : nil;
+        if (!cd.length) continue;
+        id json = [NSJSONSerialization JSONObjectWithData:cd
                                                   options:0
                                                     error:NULL];
         if ([json isKindOfClass:[NSDictionary class]] &&
@@ -997,42 +999,50 @@ static void DPYBatchStep(NSMutableArray *pending, id store, NSInteger done, NSIn
 }
 
 static void DPYStartBatchImport(void) {
-    NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"";
-    if ([bid isEqualToString:@"com.minis.dafeiyupet"]) return;   // 只在 SpringBoard 侧
-    if (![DPYSkinPref() isEqualToString:@"claude"]) return;
-    id toggle = DPYPref(@"skinActions");
-    if ([toggle isKindOfClass:[NSString class]] &&
-        [(NSString *)toggle caseInsensitiveCompare:@"off"] == NSOrderedSame) return;
-    if ([toggle isKindOfClass:[NSNumber class]] && ![toggle boolValue]) return;
-
-    NSString *pointer = @"/var/mobile/Library/Application Support/DafeiyuPet/ImportedActions/current.json";
-    NSDictionary *doc = [NSJSONSerialization JSONObjectWithData:
-                         [NSData dataWithContentsOfFile:pointer] options:0 error:NULL];
-    NSSet *have = [NSSet set];
-    if ([doc isKindOfClass:[NSDictionary class]]) {
-        NSDictionary *imports = doc[@"imports"];
-        if ([imports isKindOfClass:[NSDictionary class]]) {
-            have = [NSSet setWithArray:[imports allKeys]];
-        }
-    }
-
-    NSMutableArray *pending = [NSMutableArray array];
-    for (NSDictionary *e in DPYClaudeCatalogEntries()) {
-        NSString *clip = e[@"clip"];
-        if (![have containsObject:clip] && e[@"package"][@"url"]) [pending addObject:e];
-    }
-    if (pending.count == 0) {
-        DPYDiagLine(@"skin actions batch: all present, skip");
-        return;
-    }
-    NSInteger total = pending.count;
-    DPYDiagLine([NSString stringWithFormat:@"skin actions batch: %ld to import", (long)total]);
-    dsm_status([NSString stringWithFormat:@"claude 动作批量导入开始 %ld 条", (long)total]);
+    // 全部准备/读取延迟到主队列 + @try：constructor 里任何异常都是开机安全模式
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        id store = ((id (*)(id, SEL))objc_msgSend)(
-            objc_getClass("DFYFrameImportStore"), sel_registerName("shared"));
-        if (store) DPYBatchStep(pending, store, 0, total);
+        @try {
+            NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"";
+            if ([bid isEqualToString:@"com.minis.dafeiyupet"]) return;   // 只在 SpringBoard 侧
+            if (![DPYSkinPref() isEqualToString:@"claude"]) return;
+            id toggle = DPYPref(@"skinActions");
+            if ([toggle isKindOfClass:[NSString class]] &&
+                [(NSString *)toggle caseInsensitiveCompare:@"off"] == NSOrderedSame) return;
+            if ([toggle isKindOfClass:[NSNumber class]] && ![toggle boolValue]) return;
+
+            NSString *pointer = @"/var/mobile/Library/Application Support/DafeiyuPet/ImportedActions/current.json";
+            NSDictionary *doc = nil;
+            NSData *pdata = [NSData dataWithContentsOfFile:pointer];
+            if (pdata.length) {
+                doc = [NSJSONSerialization JSONObjectWithData:pdata options:0 error:NULL];
+            }
+            NSSet *have = [NSSet set];
+            if ([doc isKindOfClass:[NSDictionary class]]) {
+                NSDictionary *imports = doc[@"imports"];
+                if ([imports isKindOfClass:[NSDictionary class]]) {
+                    have = [NSSet setWithArray:[imports allKeys]];
+                }
+            }
+
+            NSMutableArray *pending = [NSMutableArray array];
+            for (NSDictionary *e in DPYClaudeCatalogEntries()) {
+                NSString *clip = e[@"clip"];
+                if (![have containsObject:clip] && e[@"package"][@"url"]) [pending addObject:e];
+            }
+            if (pending.count == 0) {
+                DPYDiagLine(@"skin actions batch: all present, skip");
+                return;
+            }
+            NSInteger total = pending.count;
+            DPYDiagLine([NSString stringWithFormat:@"skin actions batch: %ld to import", (long)total]);
+            dsm_status([NSString stringWithFormat:@"claude 动作批量导入开始 %ld 条", (long)total]);
+            id store = ((id (*)(id, SEL))objc_msgSend)(
+                objc_getClass("DFYFrameImportStore"), sel_registerName("shared"));
+            if (store) DPYBatchStep(pending, store, 0, total);
+        } @catch (NSException *e) {
+            DPYDiagLine([NSString stringWithFormat:@"skin batch exception: %@", e]);
+        }
     });
 }
 
@@ -1118,9 +1128,14 @@ static void dsm_install(void) {
 __attribute__((constructor))
 static void dsm_init(void) {
     dsm_status(@"loaded: DafeiyuPetAI（复原引擎版）");
-    if ([DPYSkinPref() isEqualToString:@"claude"]) {
-        DPYStartSkinServer();
+    // constructor 里任何异常 = 开机安全模式，全部兜 @try
+    @try {
+        if ([DPYSkinPref() isEqualToString:@"claude"]) {
+            DPYStartSkinServer();
+        }
+        DPYStartBatchImport();
+    } @catch (NSException *e) {
+        dsm_status([NSString stringWithFormat:@"ctor exception: %@", e]);
     }
-    DPYStartBatchImport();
     dsm_install();
 }

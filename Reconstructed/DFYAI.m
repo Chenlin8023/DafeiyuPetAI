@@ -353,7 +353,10 @@ didCompleteWithError:(NSError * _Nullable)error {
 
     if (!outError) {
         NSError *jsonError = nil;
-        json = [NSJSONSerialization JSONObjectWithData:self.buffer options:0 error:&jsonError];
+        NSData *buf = self.buffer;
+        if (buf.length) {
+            json = [NSJSONSerialization JSONObjectWithData:buf options:0 error:&jsonError];
+        }
         if (![json isKindOfClass:[NSDictionary class]]) {
             json = nil;
             outError = DFYAIError(DFYAIErrorBadJSON, @"响应不是合法 JSON 对象");
