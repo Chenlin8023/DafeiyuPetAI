@@ -20,16 +20,21 @@
 //    5. 素材 catalog 注入：动作库 loader completion 追加 sidecar 的 166 个 claude 包
 //       （App 自己下载→store 落盘，免 Filza 手工放置；filter 增列 com.minis.dafeiyupet）
 //    6. store diag：validatedImports in/out 计数落盘（.dafeiyupetai.diag-app / .diag-sb）
+//    7. 皮肤（Claude）：rootPath 重定向 + 基础包自动安装（代点官方安装按钮）+ 回环包源
+//    8. 桌宠长按菜单「AI 增强」节：桌宠皮肤 / 协议 / 引擎（设置.app 的入口在这台设备上不显示）
 //
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <arpa/inet.h>
 #import <dlfcn.h>
+#import <errno.h>
 #import <netinet/in.h>
 #import <pthread.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
+#import <stdlib.h>
+#import <string.h>
 
 #import "Reconstructed/DFYAI.h"
 #import "Reconstructed/DFYBubbleView.h"
@@ -38,6 +43,7 @@
 typedef void (^AICompletion)(id content, NSError *error);
 
 static NSString * const kStatusPath    = @"/var/mobile/Library/Preferences/.dafeiyupetai.status";
+static NSString * const kLegacySkin    = @"/var/mobile/Library/Preferences/.dafeiyupetai.skin";
 static NSString * const kLegacyProto   = @"/var/mobile/Library/Preferences/.dafeiyupetai.protocol";
 static NSString * const kLegacyImage   = @"/var/mobile/Library/Preferences/.dafeiyupetai.image";
 static NSString * const kPrefsDomain   = @"com.chenlin8023.dafeiyupetai";
@@ -48,17 +54,32 @@ static NSString * const kMediaIndex    = @"/var/mobile/Library/Preferences/.dafe
 #pragma mark - 自证日志（64 KiB 追加式，超限只留尾部）
 // ============================================================
 
+/// 日志写入串行化：回环服务器线程 / store 回调线程 / 主线程都会追加同一个文件
+static NSObject *DPYLogToken(void) {
+    static NSObject *token = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        token = [[NSObject alloc] init];
+    });
+    return token;
+}
+
+/// 64 KiB 追加式，超限只留尾部
+static void DPYAppendLine(NSString *path, NSString *line) {
+    @synchronized (DPYLogToken()) {
+        NSString *old = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
+        NSString *all = old ? [old stringByAppendingString:line] : line;
+        if (all.length > 64 * 1024) {
+            all = [all substringFromIndex:(all.length - 64 * 1024)];
+        }
+        [all writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    }
+}
+
 static void dsm_status(NSString *s) {
     NSDateFormatter *df = [[NSDateFormatter alloc] init];
     df.dateFormat = @"yyyy-MM-dd HH:mm:ss";
-    NSString *line = [NSString stringWithFormat:@"[%@] %@\n", [df stringFromDate:[NSDate date]], s];
-
-    NSString *old = [NSString stringWithContentsOfFile:kStatusPath encoding:NSUTF8StringEncoding error:NULL];
-    NSString *all = old ? [old stringByAppendingString:line] : line;
-    if (all.length > 64 * 1024) {
-        all = [all substringFromIndex:(all.length - 64 * 1024)];
-    }
-    [all writeToFile:kStatusPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    DPYAppendLine(kStatusPath, [NSString stringWithFormat:@"[%@] %@\n", [df stringFromDate:[NSDate date]], s]);
     NSLog(@"[DafeiyuPetAI] %@", s);
 }
 
@@ -77,12 +98,16 @@ static NSString *DPYProtocolPref(void) {
         if ([(NSString *)value caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
         if ([(NSString *)value caseInsensitiveCompare:@"chat"] == NSOrderedSame) return @"chat";
     }
-    // 兼容旧机制：独立文本文件
+    // 兼容旧机制：独立文本文件。文件不存在时 content 为 nil，而给 nil 发
+    // caseInsensitiveCompare: 返回 0（恰好 == NSOrderedSame）——必须先判 length，否则默认值翻车
     NSString *content = [NSString stringWithContentsOfFile:kLegacyProto
                                                  encoding:NSUTF8StringEncoding
                                                     error:NULL];
-    NSString *trimmed = [content stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if ([trimmed caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
+    if (content.length) {
+        NSString *trimmed = [content stringByTrimmingCharactersInSet:
+                             [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if ([trimmed caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
+    }
     return @"chat";
 }
 
@@ -783,13 +808,7 @@ static void DPYDiagLine(NSString *s) {
     NSString *path = [NSString stringWithFormat:@"/var/mobile/Library/Preferences/.dafeiyupetai.diag-%@", tag];
     NSDateFormatter *df = [[NSDateFormatter alloc] init];
     df.dateFormat = @"yyyy-MM-dd HH:mm:ss";
-    NSString *line = [NSString stringWithFormat:@"[%@] %@\n", [df stringFromDate:[NSDate date]], s];
-    NSString *old = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
-    NSString *all = old ? [old stringByAppendingString:line] : line;
-    if (all.length > 64 * 1024) {
-        all = [all substringFromIndex:(all.length - 64 * 1024)];
-    }
-    [all writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    DPYAppendLine(path, [NSString stringWithFormat:@"[%@] %@\n", [df stringFromDate:[NSDate date]], s]);
 }
 
 static IMP dsm_orig_validatedImports = NULL;
@@ -805,19 +824,22 @@ static id dsm_hooked_validatedImports(id self, SEL _cmd, id candidates) {
 }
 
 // ============================================================
-#pragma mark - 皮肤（b 方案：rootPath 重定向 + 回环 HTTP 包源）
+#pragma mark - 皮肤（b 方案：rootPath 重定向 + 基础包自动安装）
 // ============================================================
 //
-// 基础包链路：-[DFYAssets rootPath]（缓存 ivar+0x10，resolveRoot 按候选目录找
-// basic.webp.plist）→ clips() 读 <root>/basic-webp.plist + 用 <root>/basic-webp-catalog.json
-// configure DFYBaseActions → parseCatalogData（全或无，repository/package.url 双 pin）→
-// DFYBaseActions::next_ 按 receipt.sha256/bytes 对账，缺则走
-// -[DFYFrameImportStore importURLString:forAction:expectedSHA256:expectedBytes:...] 下载
-// → store 落盘 generations/<rev>（快照 directory=绝对路径，_DFYCopyImportedWebPFrame
-// 直读目录+全量 manifest/帧校验）。
-// 皮肤策略：catalog 填 taikulayyds 假形状 URL 过校验、sha256/bytes 用真 claude 包；
-// 下载时 hook 重写到 http://127.0.0.1:<port>/<clip>.zip（store 下载器拒 file:// 但收
-// 任意 HTTP 200；loopback 免 ATS）；首次安装后 receipt 对账通过=永久免下载。
+// 基础包链路（decompiled.c 逐函数核对，2026-12-12 修正）：
+//   -[DFYAssets clips] → rootPath → <root>/basic-webp.plist（纯结构校验，与文件属主无关）
+//   → -[DFYBaseActions configureWithCatalogPath:<root>/basic-webp-catalog.json]（parseCatalogData
+//   全或无 + 恰 16 条 / profile / 640×360 / alias 帧数）→ refresh：已装快照的
+//   manifest.clip、frameCount 必须与 catalog 条目一致才计入 ready。
+//   **官方没有自动安装**：安装只由 DFYBaseActionsSetup 的按钮触发
+//   -[DFYBaseActions installWithProgress:completion:]（validateAndStart: → next: 逐条
+//   importURLString → activateBaseActions: 写 BaseActions 指针）。鲸鱼娘是首装时点过按钮；
+//   换肤后没人再点 → 皮肤基础包永远装不上 → ready=NO → idle has no frames → 静态吉祥物。
+// 皮肤策略：hook configureWithCatalogPath: 起一条主队列重试链，未 ready 就替用户按这个按钮；
+//   catalog 用 taikulayyds 假形状 URL 过 parseCatalogData 的 URL pin、sha256/bytes 用真值，
+//   下载层只对皮肤 catalog 登记过的 tag 做重写：deb 内置 zip → 回环 HTTP，否则 → fork Releases
+//   （store 下载器拒 file:// 但收任意 HTTP 200；loopback 免 ATS）。
 
 static NSInteger g_skinServerPort = 0;
 
@@ -834,34 +856,124 @@ static NSString *DPYSkinDir(void) {
     return nil;
 }
 
+/// BOOL getter 统一调用：对象/方法缺失时返回 NO，而不是 unrecognized selector 崩 SpringBoard
+static BOOL DPYFlag(id obj, const char *name) {
+    if (!obj) return NO;
+    SEL sel = sel_registerName(name);
+    if (![obj respondsToSelector:sel]) return NO;
+    return ((BOOL (*)(id, SEL))objc_msgSend)(obj, sel);
+}
+
+static id DPYSharedStore(void) {
+    Class cls = objc_getClass("DFYFrameImportStore");
+    return cls ? ((id (*)(id, SEL))objc_msgSend)(cls, sel_registerName("shared")) : nil;
+}
+
+static id DPYBaseStore(void) {
+    Class cls = objc_getClass("DFYFrameImportStore");
+    return cls ? ((id (*)(id, SEL))objc_msgSend)(cls, sel_registerName("baseActionsStore")) : nil;
+}
+
+static void DPYSetPref(NSString *key, NSString *value) {
+    CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFTypeRef)value,
+                             (__bridge CFStringRef)kPrefsDomain);
+    CFPreferencesAppSynchronize((__bridge CFStringRef)kPrefsDomain);
+}
+
+// skin 读取顺序：CFPreferences（设置面板 / 长按菜单）→ legacy 文件（Filza 手工切换，同 protocol 约定）
+static NSString *DPYSkinPref(void) {
+    id value = DPYPref(@"skin");
+    if ([value isKindOfClass:[NSString class]]) {
+        if ([(NSString *)value caseInsensitiveCompare:@"claude"] == NSOrderedSame) return @"claude";
+        if ([(NSString *)value caseInsensitiveCompare:@"off"] == NSOrderedSame) return @"off";
+    }
+    // 文件不存在时 content 为 nil，给 nil 发 caseInsensitiveCompare: 返回 0（恰好 == NSOrderedSame）
+    // ——不先判 length 就会把"没有皮肤文件"判成 claude（build.35 及之前的安全模式触发器之一）
+    NSString *content = [NSString stringWithContentsOfFile:kLegacySkin
+                                                 encoding:NSUTF8StringEncoding
+                                                    error:NULL];
+    if (content.length) {
+        NSString *trimmed = [content stringByTrimmingCharactersInSet:
+                             [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if ([trimmed caseInsensitiveCompare:@"claude"] == NSOrderedSame) return @"claude";
+        if ([trimmed caseInsensitiveCompare:@"off"] == NSOrderedSame) return @"off";
+    }
+    return @"off";
+}
+
+/// 本次 SpringBoard 生命周期里实际生效的皮肤：pref 运行期可改，但注销才换。
+/// rootPath / 基础包安装 / URL 重写全都认这个值，避免跑着跑着一半鲸鱼娘一半 Claude。
+static NSString *DPYBootSkin(void) {
+    static NSString *skin = nil;
+    if (!skin) skin = DPYSkinPref();
+    return skin;
+}
+
+// 2 MiB 级响应 send() 可能短写，必须循环发完
+static BOOL dsm_send_all(int c, const void *bytes, size_t length) {
+    const char *p = (const char *)bytes;
+    while (length > 0) {
+        ssize_t n = send(c, p, length, 0);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return NO;
+        }
+        if (n == 0) return NO;
+        p += n;
+        length -= (size_t)n;
+    }
+    return YES;
+}
+
 static void *dsm_skin_server_main(void *arg) {
     int fd = (int)(intptr_t)arg;
     for (;;) {
         int c = accept(fd, NULL, NULL);
         if (c < 0) continue;
-        char buf[2048] = {0};
-        ssize_t n = recv(c, buf, sizeof(buf) - 1, 0);
-        if (n <= 0) { close(c); continue; }
-        char path[96] = {0};
-        // 只认 GET /<clip>.zip；charset 无 '/'，天然免目录遍历
-        if (sscanf(buf, "GET /%95[a-z0-9.-] HTTP", path) == 1 &&
-            strlen(path) > 4 && strcmp(path + strlen(path) - 4, ".zip") == 0) {
-            NSString *file = [DPYSkinDir() stringByAppendingPathComponent:
-                              [NSString stringWithFormat:@"packages/%s", path]];
-            NSData *data = [NSData dataWithContentsOfFile:file];
-            if (data) {
-                NSMutableString *head = [NSMutableString string];
-                [head appendFormat:@"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\n"
-                                    "Content-Length: %lu\r\nConnection: close\r\n\r\n",
-                          (unsigned long)data.length];
-                send(c, head.UTF8String, head.length, 0);
-                send(c, data.bytes, data.length, 0);
-                close(c);
-                continue;
+        @autoreleasepool {
+            // 请求头可能分片，收到空行为止
+            char buf[4096];
+            size_t used = 0;
+            BOOL complete = NO;
+            while (used < sizeof(buf) - 1) {
+                ssize_t n = recv(c, buf + used, sizeof(buf) - 1 - used, 0);
+                if (n <= 0) break;
+                used += (size_t)n;
+                buf[used] = '\0';
+                if (memmem(buf, used, "\r\n\r\n", 4) || memmem(buf, used, "\n\n", 2)) {
+                    complete = YES;
+                    break;
+                }
             }
+            // 只认 GET /<clip>.zip；charset 无 '/'，天然免目录遍历
+            char path[128] = {0};
+            NSData *data = nil;
+            if (complete &&
+                sscanf(buf, "GET /%127[a-z0-9.-] HTTP", path) == 1 &&
+                strlen(path) > 4 && strcmp(path + strlen(path) - 4, ".zip") == 0) {
+                NSString *file = [DPYSkinDir() stringByAppendingPathComponent:
+                                  [NSString stringWithFormat:@"packages/%s", path]];
+                data = [NSData dataWithContentsOfFile:file];
+            }
+            if (data) {
+                NSString *head = [NSString stringWithFormat:
+                                  @"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\n"
+                                  "Content-Length: %lu\r\nConnection: close\r\n\r\n",
+                                  (unsigned long)data.length];
+                const char *headBytes = head.UTF8String;
+                BOOL ok = dsm_send_all(c, headBytes, strlen(headBytes)) &&
+                          dsm_send_all(c, data.bytes, data.length);
+                DPYDiagLine([NSString stringWithFormat:@"skin server: GET %s -> %@ (%lu bytes)",
+                             path, ok ? @"200" : @"send failed", (unsigned long)data.length]);
+            } else {
+                static const char kNotFound[] =
+                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                dsm_send_all(c, kNotFound, sizeof(kNotFound) - 1);
+                DPYDiagLine([NSString stringWithFormat:@"skin server: GET %s -> 404",
+                             path[0] ? path : "?"]);
+            }
+            close(c);
         }
-        send(c, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", 59, 0);
-        close(c);
     }
     return NULL;
 }
@@ -888,34 +1000,22 @@ static void DPYStartSkinServer(void) {
     getsockname(fd, (struct sockaddr *)&addr, &alen);
     g_skinServerPort = ntohs(addr.sin_port);
     pthread_t tid;
-    pthread_create(&tid, NULL, dsm_skin_server_main, (void *)(intptr_t)fd);
+    if (pthread_create(&tid, NULL, dsm_skin_server_main, (void *)(intptr_t)fd) != 0) {
+        close(fd);
+        g_skinServerPort = 0;
+        DPYDiagLine(@"skin server: pthread_create failed");
+        return;
+    }
     pthread_detach(tid);
     DPYDiagLine([NSString stringWithFormat:@"skin server: 127.0.0.1:%ld root=%@",
                 (long)g_skinServerPort, skin]);
     dsm_status([NSString stringWithFormat:@"skin server on :%ld", (long)g_skinServerPort]);
 }
 
-// skin 读取顺序：CFPreferences（设置面板）→ legacy 文件（Filza 手工切换，同 protocol 约定）
-static NSString *DPYSkinPref(void) {
-    id value = DPYPref(@"skin");
-    if ([value isKindOfClass:[NSString class]]) {
-        if ([(NSString *)value caseInsensitiveCompare:@"claude"] == NSOrderedSame) return @"claude";
-        if ([(NSString *)value caseInsensitiveCompare:@"off"] == NSOrderedSame) return @"off";
-    }
-    NSString *content = [NSString stringWithContentsOfFile:
-                         @"/var/mobile/Library/Preferences/.dafeiyupetai.skin"
-                         encoding:NSUTF8StringEncoding error:NULL];
-    NSString *trimmed = [content stringByTrimmingCharactersInSet:
-                         [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if ([trimmed caseInsensitiveCompare:@"claude"] == NSOrderedSame) return @"claude";
-    if ([trimmed caseInsensitiveCompare:@"off"] == NSOrderedSame) return @"off";
-    return @"off";
-}
-
 static IMP dsm_orig_rootPath = NULL;
 
 static id dsm_hooked_rootPath(id self, SEL _cmd) {
-    if ([DPYSkinPref() isEqualToString:@"claude"]) {
+    if ([DPYBootSkin() isEqualToString:@"claude"]) {
         static NSString *cached;
         static dispatch_once_t once;
         dispatch_once(&once, ^{
@@ -930,31 +1030,326 @@ static id dsm_hooked_rootPath(id self, SEL _cmd) {
     return ((id (*)(id, SEL))dsm_orig_rootPath)(self, _cmd);
 }
 
+/// 皮肤 catalog 登记：releaseTag → clip。只重写这里登记过的 tag——官方鲸鱼娘基础包的 URL
+/// host 前缀相同、14 个 clip 同名，靠 tag（zip 哈希）区分才不会误伤。
+static NSDictionary *DPYSkinBaseTags(void) {
+    static NSDictionary *cached;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableDictionary *map = [NSMutableDictionary dictionary];
+        NSString *path = [DPYSkinDir() stringByAppendingPathComponent:@"basic-webp-catalog.json"];
+        NSData *data = [NSData dataWithContentsOfFile:path];
+        id doc = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+        id actions = [doc isKindOfClass:[NSDictionary class]] ? doc[@"actions"] : nil;
+        if ([actions isKindOfClass:[NSArray class]]) {
+            for (id item in (NSArray *)actions) {
+                if (![item isKindOfClass:[NSDictionary class]]) continue;
+                NSString *tag = item[@"releaseTag"];
+                if ([tag isKindOfClass:[NSString class]] && tag.length) map[tag] = item[@"clip"];
+            }
+        }
+        cached = map;
+        DPYDiagLine([NSString stringWithFormat:@"skin base tags: %lu from %@",
+                     (unsigned long)map.count, path.lastPathComponent]);
+    });
+    return cached;
+}
+
+static NSString *DPYRewriteSkinURL(NSString *urlString) {
+    if (![urlString isKindOfClass:[NSString class]] ||
+        ![DPYBootSkin() isEqualToString:@"claude"]) {
+        return nil;
+    }
+    NSString *tag = urlString.lastPathComponent.stringByDeletingPathExtension;
+    NSString *clip = DPYSkinBaseTags()[tag];
+    if (![clip isKindOfClass:[NSString class]]) return nil;
+    if (g_skinServerPort > 0) {
+        NSString *local = [DPYSkinDir() stringByAppendingPathComponent:
+                           [NSString stringWithFormat:@"packages/%@.zip", clip]];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:local]) {
+            return [NSString stringWithFormat:@"http://127.0.0.1:%ld/%@.zip",
+                    (long)g_skinServerPort, clip];
+        }
+    }
+    return [NSString stringWithFormat:
+            @"https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/%@/%@.zip",
+            tag, tag];
+}
+
 static IMP dsm_orig_importURLString = NULL;
 
 static void dsm_hooked_importURLString(id self, SEL _cmd, NSString *urlString, id action,
                                        NSString *sha, unsigned long long bytes,
                                        id progress, id completion) {
-    NSString *rewritten = urlString;
-    if ([urlString hasPrefix:
-             @"https://github.com/taikulayyds/Dafeiyu-Pet-actions/releases/download/"]) {
-        NSString *skin = DPYSkinDir();
-        NSString *tag = [urlString.lastPathComponent stringByDeletingPathExtension];
-        NSRange r = [tag rangeOfString:@"-12fps-" options:NSBackwardsSearch];
-        NSString *clip = (skin && r.location != NSNotFound && r.location > 0)
-            ? [tag substringToIndex:r.location] : nil;
-        NSString *local = clip ? [skin stringByAppendingPathComponent:
-                                 [NSString stringWithFormat:@"packages/%@.zip", clip]] : nil;
-        if (local && [[NSFileManager defaultManager] fileExistsAtPath:local]) {
-            rewritten = [NSString stringWithFormat:@"http://127.0.0.1:%ld/%@.zip",
-                         (long)g_skinServerPort, clip];
-            DPYDiagLine([NSString stringWithFormat:@"importURL rewrite: %@ -> %@ (sha=%@)",
-                        urlString.lastPathComponent, rewritten.lastPathComponent,
-                        sha ? [sha substringToIndex:MIN(12, sha.length)] : @"-"]);
-        }
+    NSString *rewritten = DPYRewriteSkinURL(urlString);
+    if (rewritten) {
+        DPYDiagLine([NSString stringWithFormat:@"base import %@: %@ -> %@",
+                     action, urlString.lastPathComponent, rewritten.lastPathComponent]);
+        urlString = rewritten;
     }
     ((void (*)(id, SEL, NSString *, id, NSString *, unsigned long long, id, id))
-     dsm_orig_importURLString)(self, _cmd, rewritten, action, sha, bytes, progress, completion);
+     dsm_orig_importURLString)(self, _cmd, urlString, action, sha, bytes, progress, completion);
+}
+
+// ------------------------------------------------------------
+// 基础包自动安装：configureWithCatalogPath: 之后未 ready 就代点官方安装按钮
+// ------------------------------------------------------------
+
+static BOOL g_baseChainOn = NO;
+static NSInteger g_baseAttempts = 0;
+static NSInteger g_baseWaits = 0;
+static NSString *g_baseLastStatus = nil;
+static NSString *g_baseCatalogRequest = nil;   // 最近一次 configureWithCatalogPath: 的入参
+
+static void DPYBaseTick(id base) {
+    if (!base) { g_baseChainOn = NO; return; }
+    if (DPYFlag(base, "ready")) {
+        DPYDiagLine([NSString stringWithFormat:@"base actions ready (skin=%@, attempts=%ld)",
+                     DPYBootSkin(), (long)g_baseAttempts]);
+        // 记号：当前皮肤的基础包已激活。切回鲸鱼娘时据此代点官方安装（Claude 的基础包顶掉过它）；
+        // 纯官方安装从不写这个记号，也就永远不会被我们代点。
+        BOOL claudeNow = [DPYBootSkin() isEqualToString:@"claude"];
+        if (claudeNow || [DPYPref(@"skinBaseActive") isEqualToString:@"claude"]) {
+            DPYSetPref(@"skinBaseActive", claudeNow ? @"claude" : @"off");
+        }
+        g_baseChainOn = NO;
+        return;
+    }
+
+    // 鲸鱼娘形态下只在「Claude 基础包曾顶掉过它」时才代点安装
+    BOOL claudeNow = [DPYBootSkin() isEqualToString:@"claude"];
+    BOOL wanted = claudeNow || [DPYPref(@"skinBaseActive") isEqualToString:@"claude"];
+    if (!wanted || g_baseAttempts >= 12) {
+        DPYDiagLine([NSString stringWithFormat:@"base install: %@ (attempts=%ld, waits=%ld, skin=%@, catalog=%@)",
+                     (wanted && g_baseAttempts >= 12) ? @"gave up" : @"not needed",
+                     (long)g_baseAttempts, (long)g_baseWaits, DPYBootSkin(),
+                     g_baseCatalogRequest.lastPathComponent ?: @"-"]);
+        g_baseChainOn = NO;
+        return;
+    }
+    // Claude 形态必须等皮肤 catalog 顶掉官方 catalog：DFYBaseActions init 先用官方路径 configure，
+    // 紧接着 -[DFYAssets clips] 才用当前 root 的路径再 configure 一次
+    NSString *skinCatalog = [DPYSkinDir() stringByAppendingPathComponent:@"basic-webp-catalog.json"];
+    BOOL catalogRight = claudeNow ? [g_baseCatalogRequest isEqualToString:skinCatalog]
+                                  : (g_baseCatalogRequest.length > 0);
+    if (!catalogRight || DPYFlag(base, "installing") || !DPYFlag(DPYBaseStore(), "restored")) {
+        // catalog 还没换过来 / store 还没扫完指针 / 用户正在安装页里操作：等，但最多约 5 分钟
+        if (++g_baseWaits > 100) {
+            DPYDiagLine(@"base install: waited too long, stop");
+            g_baseChainOn = NO;
+            return;
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            @try { DPYBaseTick(base); } @catch (NSException *e) {
+                g_baseChainOn = NO;
+                DPYDiagLine([NSString stringWithFormat:@"base install exception: %@", e]);
+            }
+        });
+        return;
+    }
+    g_baseAttempts++;
+    DPYDiagLine([NSString stringWithFormat:@"base install: attempt %ld (skin=%@)",
+                 (long)g_baseAttempts, DPYBootSkin()]);
+    // 官方进度块签名 void (^)(NSString *status)；store 回调可能不在主线程，只落日志
+    void (^progress)(NSString *) = ^(NSString *status) {
+        if (![status isKindOfClass:[NSString class]]) return;
+        @synchronized (DPYLogToken()) {
+            if ([status isEqualToString:g_baseLastStatus]) return;
+            g_baseLastStatus = [status copy];
+        }
+        DPYDiagLine([NSString stringWithFormat:@"base install: %@", status]);
+    };
+    // installWithProgress:completion: 的出口（反汇编 0x4b074–0x4b15c 核对）：成功 nil；
+    // catalog 解析失败传 catalogError；正在安装 / 已装齐分别传 code 2 / 1 —— 都是 NSError
+    void (^completion)(NSError *) = ^(NSError *error) {
+        if ([error isKindOfClass:[NSError class]]) {
+            DPYDiagLine([NSString stringWithFormat:@"base install #%ld failed: %@ (code %ld)",
+                         (long)g_baseAttempts, error.localizedDescription ?: @"?", (long)error.code]);
+        } else {
+            DPYDiagLine(@"base install: finished");
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                     (int64_t)((error ? 8.0 : 0.5) * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            @try { DPYBaseTick(base); } @catch (NSException *e) {
+                g_baseChainOn = NO;
+                DPYDiagLine([NSString stringWithFormat:@"base install exception: %@", e]);
+            }
+        });
+    };
+    ((void (*)(id, SEL, id, id))objc_msgSend)(base,
+                                              sel_registerName("installWithProgress:completion:"),
+                                              [progress copy], [completion copy]);
+}
+
+static IMP dsm_orig_baseConfigure = NULL;
+
+static void DPYBaseStart(id base) {
+    // init 用官方 catalog、clips 用当前 root 的 catalog 会连调两次；延迟到主队列只留一条链
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        @try {
+            if (g_baseChainOn) return;
+            g_baseChainOn = YES;
+            g_baseAttempts = 0;
+            g_baseWaits = 0;
+            g_baseLastStatus = nil;
+            DPYBaseTick(base);
+        } @catch (NSException *e) {
+            g_baseChainOn = NO;
+            DPYDiagLine([NSString stringWithFormat:@"base install exception: %@", e]);
+        }
+    });
+}
+
+static void dsm_hooked_baseConfigure(id self, SEL _cmd, id path) {
+    g_baseCatalogRequest = [path copy];
+    ((void (*)(id, SEL, id))dsm_orig_baseConfigure)(self, _cmd, path);
+    DPYBaseStart(self);
+}
+
+// ------------------------------------------------------------
+// 桌宠长按菜单：「AI 增强」节（皮肤 / 协议 / 引擎）
+// ------------------------------------------------------------
+//
+// 设置.app 的 PreferenceLoader 入口在这台设备上从没显示过。官方长按菜单 DFYPetMenu 是
+// UIScrollView + UIStackView：按钮统一由 dfy_button:tag: 造、dfy_rebuild 每次整列重建、
+// dfy_place 按内容算高。hook dfy_rebuild，官方建完后在主页面尾部追加一节——样式复用
+// dfy_button:tag:，再把 target 从菜单自己的 dfy_choose: 换成我们的对象。
+
+typedef NS_ENUM(NSInteger, DPYMenuTag) {
+    DPYMenuTagSkin = 0x9001,
+    DPYMenuTagProtocol = 0x9002,
+    DPYMenuTagEngine = 0x9003,
+};
+
+@interface DPYMenuTarget : NSObject
++ (instancetype)shared;
+- (void)dpy_menuTap:(UIButton *)sender;
+@end
+
+@implementation DPYMenuTarget
+
++ (instancetype)shared {
+    static DPYMenuTarget *target = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        target = [[self alloc] init];
+    });
+    return target;
+}
+
+/// 已有待生效的皮肤切换 → 问要不要现在注销
+- (void)dpy_confirmRespring:(NSString *)skin fromMenu:(id)menu {
+    NSString *name = [skin isEqualToString:@"claude"] ? @"Claude" : @"鲸鱼娘";
+    Class hostCls = objc_getClass("DFYHost");
+    id host = hostCls ? ((id (*)(id, SEL))objc_msgSend)((id)hostCls, sel_registerName("shared")) : nil;
+    id window = host ? ((id (*)(id, SEL))objc_msgSend)(host, sel_registerName("window")) : nil;
+    UIViewController *root = [window isKindOfClass:[UIWindow class]]
+        ? ((UIWindow *)window).rootViewController : nil;
+    while (root.presentedViewController) root = root.presentedViewController;
+    if (!root) {
+        dsm_status(@"菜单：找不到可弹窗的控制器，无法确认注销");
+        return;
+    }
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:@"切换桌宠皮肤"
+                         message:[NSString stringWithFormat:@"注销后切换为 %@。", name]
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"稍后注销"
+                                               style:UIAlertActionStyleCancel
+                                             handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"现在注销"
+                                               style:UIAlertActionStyleDestructive
+                                             handler:^(UIAlertAction *action) {
+        // 等弹窗收场动画走完再退；exit(0) 不是崩溃，launchd 直接拉起 SpringBoard
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            exit(0);
+        });
+    }]];
+    ((void (*)(id, SEL))objc_msgSend)(menu, sel_registerName("dfy_close"));
+    [root presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)dpy_menuTap:(UIButton *)sender {
+    @try {
+        if (sender.tag == DPYMenuTagSkin) {
+            NSString *boot = DPYBootSkin();
+            NSString *skin = DPYSkinPref();
+            if (![skin isEqualToString:boot]) {
+                [self dpy_confirmRespring:skin fromMenu:sender.superview.superview];
+                return;
+            }
+            NSString *next = [boot isEqualToString:@"claude"] ? @"off" : @"claude";
+            DPYSetPref(@"skin", next);
+            dsm_status([NSString stringWithFormat:@"菜单：桌宠皮肤 → %@（注销后生效）", next]);
+        } else if (sender.tag == DPYMenuTagProtocol) {
+            NSString *next = [DPYProtocolPref() isEqualToString:@"responses"] ? @"chat" : @"responses";
+            DPYSetPref(@"protocol", next);
+            dsm_status([NSString stringWithFormat:@"菜单：协议 → %@", next]);
+        } else if (sender.tag == DPYMenuTagEngine) {
+            NSString *next = [DPYEnginePref() isEqualToString:@"original"] ? @"mirror" : @"original";
+            DPYSetPref(@"engine", next);
+            dsm_status([NSString stringWithFormat:@"菜单：实现引擎 → %@", next]);
+        } else {
+            return;
+        }
+        // 按钮在 dfyStack（UIStackView）里，stack 的 superview 即菜单；重建后标题即新状态
+        id menu = sender.superview.superview;
+        ((void (*)(id, SEL))objc_msgSend)(menu, sel_registerName("dfy_rebuild"));
+    } @catch (NSException *e) {
+        dsm_status([NSString stringWithFormat:@"菜单异常: %@", e]);
+    }
+}
+
+@end
+
+static void dsm_menu_row(id menu, NSString *title, NSInteger tag) {
+    ((void (*)(id, SEL, id, NSInteger))objc_msgSend)(menu, sel_registerName("dfy_button:tag:"),
+                                                     title, tag);
+    id stack = ((id (*)(id, SEL))objc_msgSend)(menu, sel_registerName("dfyStack"));
+    UIView *last = [stack isKindOfClass:[UIStackView class]]
+        ? ((UIStackView *)stack).arrangedSubviews.lastObject : nil;
+    if ([last isKindOfClass:[UIButton class]]) {
+        UIButton *button = (UIButton *)last;
+        [button removeTarget:menu action:sel_registerName("dfy_choose:")
+             forControlEvents:UIControlEventAllEvents];
+        [button addTarget:[DPYMenuTarget shared] action:@selector(dpy_menuTap:)
+             forControlEvents:UIControlEventTouchUpInside];
+    }
+}
+
+static IMP dsm_orig_menuRebuild = NULL;
+
+static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
+    ((void (*)(id, SEL))dsm_orig_menuRebuild)(menu, _cmd);
+    @try {
+        // 子页面（间隔 / 心情 / 返回）不追加
+        if (DPYFlag(menu, "dfyIntervals") || DPYFlag(menu, "dfyMoods")) return;
+        ((void (*)(id, SEL, id))objc_msgSend)(menu, sel_registerName("dfy_heading:"), @"AI 增强");
+        if (DPYSkinDir()) {
+            BOOL claudeNow = [DPYBootSkin() isEqualToString:@"claude"];
+            BOOL claudeNext = [DPYSkinPref() isEqualToString:@"claude"];
+            NSString *skinTitle = nil;
+            if (claudeNow == claudeNext) {
+                skinTitle = [NSString stringWithFormat:@"桌宠皮肤：%@", claudeNow ? @"Claude" : @"鲸鱼娘"];
+            } else {
+                skinTitle = [NSString stringWithFormat:@"注销以切换为 %@", claudeNext ? @"Claude" : @"鲸鱼娘"];
+            }
+            dsm_menu_row(menu, skinTitle, DPYMenuTagSkin);
+        }
+        dsm_menu_row(menu, [NSString stringWithFormat:@"协议：%@",
+                            [DPYProtocolPref() isEqualToString:@"responses"] ? @"Responses" : @"Chat Completions"],
+                     DPYMenuTagProtocol);
+        dsm_menu_row(menu, [NSString stringWithFormat:@"实现引擎：%@",
+                            [DPYEnginePref() isEqualToString:@"original"] ? @"原版 DFYAI" : @"复原引擎"],
+                     DPYMenuTagEngine);
+        ((void (*)(id, SEL))objc_msgSend)(menu, sel_registerName("dfy_place"));
+    } @catch (NSException *e) {
+        DPYDiagLine([NSString stringWithFormat:@"menu append exception: %@", e]);
+    }
 }
 
 // ============================================================
@@ -963,83 +1358,131 @@ static void dsm_hooked_importURLString(id self, SEL _cmd, NSString *urlString, i
 //
 // 效仿鲸鱼基础包的批量下载：skin=claude 且 skinActions 未显式关闭时，把侧车 166 条
 // 逐条喂给 -[DFYFrameImportStore importURLString:...]（与动作库多选导入同一管线），
-// 走 fork Releases 直链；对 current.json 已有 clip 去重，一次性补齐后不再重复。
+// 走 fork Releases 直链。去重直接问 store（installedActionIdentifiers）——不要读
+// current.json：那个根路径在 roothide 下过 jbroot()，字面量路径永远读不到（build.35
+// 每次都"166 to import"的根因）。失败的条目本轮最多重试 3 次，断网时等 30 秒。
 
-static void DPYBatchStep(NSMutableArray *pending, id store, NSInteger done, NSInteger total) {
+static void DPYBatchStep(NSMutableArray *pending, NSInteger total, NSMutableDictionary *attempts,
+                          NSInteger done, NSInteger failed) {
     if (pending.count == 0) {
-        DPYDiagLine([NSString stringWithFormat:@"skin actions batch: done %ld/%ld",
-                    (long)done, (long)total]);
+        DPYDiagLine([NSString stringWithFormat:@"skin actions batch: done ok=%ld failed=%ld of %ld",
+                     (long)done, (long)failed, (long)total]);
         dsm_status([NSString stringWithFormat:@"claude 动作批量导入完成 %ld/%ld",
                     (long)done, (long)total]);
         return;
     }
+    id store = DPYSharedStore();
+    if (!store) { DPYDiagLine(@"skin actions batch: no store"); return; }
+
+    // 让路：store 还在事务里时不插队。上一条的 completion 可能先于 cleanJob: 到达，
+    // 所以前几下密轮询（不拖慢批量节奏），之后按 2 秒等用户在动作库里的手动导入，约 10 分钟放弃
+    static NSInteger busyWaits = 0;
+    if (DPYFlag(store, "importing")) {
+        busyWaits++;
+        if (busyWaits > 300) {
+            DPYDiagLine(@"skin actions batch: store busy too long, abort");
+            return;
+        }
+        double delay = busyWaits <= 10 ? 0.3 : 2.0;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            @try { DPYBatchStep(pending, total, attempts, done, failed); } @catch (NSException *e) {
+                DPYDiagLine([NSString stringWithFormat:@"skin batch exception: %@", e]);
+            }
+        });
+        return;
+    }
+    busyWaits = 0;
+
     NSDictionary *entry = pending.firstObject;
     [pending removeObjectAtIndex:0];
     NSString *clip = entry[@"clip"];
     NSDictionary *pkg = entry[@"package"];
-    unsigned long long bytes = 0;
-    if ([pkg[@"bytes"] isKindOfClass:[NSNumber class]]) {
-        bytes = [pkg[@"bytes"] unsignedLongLongValue];
-    }
+    unsigned long long bytes = [pkg[@"bytes"] isKindOfClass:[NSNumber class]]
+        ? [pkg[@"bytes"] unsignedLongLongValue] : 0;
     void (^completion)(NSError *) = ^(NSError *error) {
+        NSInteger ok = done, bad = failed;
+        double delay = 0.1;
         if (error) {
-            DPYDiagLine([NSString stringWithFormat:@"skin batch %@ FAIL: %@",
-                        clip, error.localizedDescription ?: @"?"]);
+            NSInteger tries = [attempts[clip] unsignedIntegerValue] + 1;
+            attempts[clip] = @(tries);
+            DPYDiagLine([NSString stringWithFormat:@"skin batch %@ FAIL(%ld): %@ (code %ld)",
+                         clip, (long)tries, error.localizedDescription ?: @"?", (long)error.code]);
+            if (tries <= 3) {
+                [pending addObject:entry];
+            } else {
+                bad++;
+            }
+            delay = (error.code == NSURLErrorNotConnectedToInternet) ? 30.0 : (tries >= 2 ? 15.0 : 3.0);
+        } else {
+            ok++;
+            if (ok % 10 == 0 || ok == total) {
+                DPYDiagLine([NSString stringWithFormat:@"skin actions batch: %ld/%ld", (long)ok, (long)total]);
+            }
         }
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)),
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
-            DPYBatchStep(pending, store, done + 1, total);
+            @try { DPYBatchStep(pending, total, attempts, ok, bad); } @catch (NSException *e) {
+                DPYDiagLine([NSString stringWithFormat:@"skin batch exception: %@", e]);
+            }
         });
     };
     ((void (*)(id, SEL, NSString *, id, NSString *, unsigned long long,
                void (^)(double), void (^)(NSError *)))objc_msgSend)(
         store,
         sel_registerName("importURLString:forAction:expectedSHA256:expectedBytes:progress:completion:"),
-        pkg[@"url"], clip, pkg[@"sha256"], bytes, ^(double p){}, completion);
+        pkg[@"url"], clip, pkg[@"sha256"], bytes, ^(double progress){}, [completion copy]);
+}
+
+/// 等 store 扫完指针（restored）再读已装清单，否则会把已装的当缺的全量重导
+static void DPYBatchWhenRestored(NSInteger waits) {
+    id store = DPYSharedStore();
+    if (!store) return;
+    if (!DPYFlag(store, "restored")) {
+        if (waits >= 30) {
+            DPYDiagLine(@"skin actions batch: store not restored, skip");
+            return;
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            @try { DPYBatchWhenRestored(waits + 1); } @catch (NSException *e) {
+                DPYDiagLine([NSString stringWithFormat:@"skin batch exception: %@", e]);
+            }
+        });
+        return;
+    }
+    NSMutableArray *pending = [NSMutableArray array];
+    NSSet *have = [NSSet set];
+    id installed = ((id (*)(id, SEL))objc_msgSend)(store, sel_registerName("installedActionIdentifiers"));
+    if ([installed isKindOfClass:[NSArray class]]) have = [NSSet setWithArray:installed];
+    for (NSDictionary *e in DPYClaudeCatalogEntries()) {
+        NSString *clip = e[@"clip"];
+        if (![have containsObject:clip] && [e[@"package"][@"url"] isKindOfClass:[NSString class]]) {
+            [pending addObject:e];
+        }
+    }
+    NSInteger total = (NSInteger)pending.count;
+    DPYDiagLine([NSString stringWithFormat:@"skin actions batch: %ld to import (installed=%lu)",
+                 (long)total, (unsigned long)have.count]);
+    if (total == 0) return;
+    dsm_status([NSString stringWithFormat:@"claude 动作批量导入开始 %ld 条", (long)total]);
+    DPYBatchStep(pending, total, [NSMutableDictionary dictionary], 0, 0);
 }
 
 static void DPYStartBatchImport(void) {
     // 全部准备/读取延迟到主队列 + @try：constructor 里任何异常都是开机安全模式
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)),
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         @try {
             NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"";
             if ([bid isEqualToString:@"com.minis.dafeiyupet"]) return;   // 只在 SpringBoard 侧
-            if (![DPYSkinPref() isEqualToString:@"claude"]) return;
+            if (![DPYBootSkin() isEqualToString:@"claude"]) return;
             id toggle = DPYPref(@"skinActions");
             if ([toggle isKindOfClass:[NSString class]] &&
                 [(NSString *)toggle caseInsensitiveCompare:@"off"] == NSOrderedSame) return;
             if ([toggle isKindOfClass:[NSNumber class]] && ![toggle boolValue]) return;
-
-            NSString *pointer = @"/var/mobile/Library/Application Support/DafeiyuPet/ImportedActions/current.json";
-            NSDictionary *doc = nil;
-            NSData *pdata = [NSData dataWithContentsOfFile:pointer];
-            if (pdata.length) {
-                doc = [NSJSONSerialization JSONObjectWithData:pdata options:0 error:NULL];
-            }
-            NSSet *have = [NSSet set];
-            if ([doc isKindOfClass:[NSDictionary class]]) {
-                NSDictionary *imports = doc[@"imports"];
-                if ([imports isKindOfClass:[NSDictionary class]]) {
-                    have = [NSSet setWithArray:[imports allKeys]];
-                }
-            }
-
-            NSMutableArray *pending = [NSMutableArray array];
-            for (NSDictionary *e in DPYClaudeCatalogEntries()) {
-                NSString *clip = e[@"clip"];
-                if (![have containsObject:clip] && e[@"package"][@"url"]) [pending addObject:e];
-            }
-            if (pending.count == 0) {
-                DPYDiagLine(@"skin actions batch: all present, skip");
-                return;
-            }
-            NSInteger total = pending.count;
-            DPYDiagLine([NSString stringWithFormat:@"skin actions batch: %ld to import", (long)total]);
-            dsm_status([NSString stringWithFormat:@"claude 动作批量导入开始 %ld 条", (long)total]);
-            id store = ((id (*)(id, SEL))objc_msgSend)(
-                objc_getClass("DFYFrameImportStore"), sel_registerName("shared"));
-            if (store) DPYBatchStep(pending, store, 0, total);
+            if (DPYClaudeCatalogEntries().count == 0) return;
+            DPYBatchWhenRestored(0);
         } @catch (NSException *e) {
             DPYDiagLine([NSString stringWithFormat:@"skin batch exception: %@", e]);
         }
@@ -1064,38 +1507,68 @@ static BOOL dsm_swizzle(Class cls, const char *selector, IMP replacement, IMP *s
 }
 
 static void dsm_install(void) {
+    static NSInteger rounds = 0;
+    static BOOL diagLogged = NO;
     BOOL pending = NO;
 
-    // catalog 管线钩子：App / SpringBoard 谁有类装谁（dsm_swizzle 已挂钩时自动跳过，
-    // 重试轮里重复调用无害）
-    Class loaderCls = objc_getClass("DFYActionCatalogLoader");
-    if (loaderCls) {
-        dsm_swizzle(loaderCls, "initWithCompletion:",
-                    (IMP)dsm_hooked_loaderInit, &dsm_orig_loaderInit);
-    }
+    // catalog / 皮肤管线钩子：类在官方 dylib 里，加载顺序不定 → 没到齐就半秒后重试
+    // （dsm_swizzle 已挂钩时自动跳过，重试轮里重复调用无害）
+    pending |= !dsm_swizzle(objc_getClass("DFYActionCatalogLoader"), "initWithCompletion:",
+                            (IMP)dsm_hooked_loaderInit, &dsm_orig_loaderInit);
     Class storeCls = objc_getClass("DFYFrameImportStore");
-    if (storeCls) {
-        dsm_swizzle(storeCls, "validatedImports:",
-                    (IMP)dsm_hooked_validatedImports, &dsm_orig_validatedImports);
-        dsm_swizzle(storeCls,
-                    "importURLString:forAction:expectedSHA256:expectedBytes:progress:completion:",
-                    (IMP)dsm_hooked_importURLString, &dsm_orig_importURLString);
-        DPYDiagLine([NSString stringWithFormat:@"diag on: store hooked (loader=%@, sidecar=%lu)",
-                     loaderCls ? @"yes" : @"no",
-                     (unsigned long)DPYClaudeCatalogEntries().count]);
-    }
-    Class assetsCls = objc_getClass("DFYAssets");
-    if (assetsCls) {
-        dsm_swizzle(assetsCls, "rootPath", (IMP)dsm_hooked_rootPath, &dsm_orig_rootPath);
+    pending |= !dsm_swizzle(storeCls, "validatedImports:",
+                            (IMP)dsm_hooked_validatedImports, &dsm_orig_validatedImports);
+    pending |= !dsm_swizzle(storeCls,
+                            "importURLString:forAction:expectedSHA256:expectedBytes:progress:completion:",
+                            (IMP)dsm_hooked_importURLString, &dsm_orig_importURLString);
+    pending |= !dsm_swizzle(objc_getClass("DFYAssets"), "rootPath",
+                            (IMP)dsm_hooked_rootPath, &dsm_orig_rootPath);
+
+    // 聊天引擎、基础包安装、长按菜单只在 SpringBoard 侧（App 二进制没有这些类，别在 App 里空转重试）
+    NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"";
+    BOOL appSide = [bid isEqualToString:@"com.minis.dafeiyupet"];
+    if (!appSide) {
+        pending |= !dsm_swizzle(objc_getClass("DFYBaseActions"), "configureWithCatalogPath:",
+                                (IMP)dsm_hooked_baseConfigure, &dsm_orig_baseConfigure);
+        pending |= !dsm_swizzle(objc_getClass("DFYPetMenu"), "dfy_rebuild",
+                                (IMP)dsm_hooked_menuRebuild, &dsm_orig_menuRebuild);
+        // 官方 dylib 晚到时，configure 可能发生在挂钩之前 → 兜一次起点。
+        // 延迟 5 秒再碰 shared：constructor 里提前初始化官方单例的时序风险不值得冒
+        static BOOL baseKick = NO;
+        if (dsm_orig_baseConfigure && !baseKick) {
+            baseKick = YES;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), ^{
+                @try {
+                    id base = ((id (*)(id, SEL))objc_msgSend)(objc_getClass("DFYBaseActions"),
+                                                              sel_registerName("shared"));
+                    DPYBaseStart(base);
+                } @catch (NSException *e) {
+                    DPYDiagLine([NSString stringWithFormat:@"base kick exception: %@", e]);
+                }
+            });
+        }
     }
 
-    // 聊天引擎只在 SpringBoard 侧（App 二进制没有 DFYAI/DFYChatPanel，别在 App 里空转重试）
-    NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"";
-    if ([bid isEqualToString:@"com.minis.dafeiyupet"]) {
-        dsm_status(@"app side: catalog hooks installed");
+    if (storeCls && !diagLogged) {
+        diagLogged = YES;
+        DPYDiagLine([NSString stringWithFormat:@"diag on: store hooked (sidecar=%lu, skinDir=%@)",
+                     (unsigned long)DPYClaudeCatalogEntries().count,
+                     DPYSkinDir() ? @"yes" : @"no"]);
+    }
+
+    // 20 秒还没到齐就不再等（官方包没装时不至于每半秒空转一次）
+    rounds++;
+    if (pending && rounds < 40) {
+        dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
+                         dispatch_get_main_queue(), NULL, (dispatch_function_t)dsm_install);
         return;
     }
-
+    if (appSide) {
+        dsm_status([NSString stringWithFormat:@"app side: catalog hooks installed (%@)",
+                    pending ? @"partial" : @"ok"]);
+        return;
+    }
     Class aiCls = objc_getClass("DFYAI");
     if (!dsm_swizzle(aiCls, "request:history:complete:", (IMP)dsm_hooked_request, &dsm_orig_request)) {
         pending = YES;
@@ -1116,8 +1589,9 @@ static void dsm_install(void) {
     }
 
     if (!pending) {
-        dsm_status([NSString stringWithFormat:@"hooked: DFYAI + DFYChatPanel (engine=%@, protocol=%@)",
-                    DPYEnginePref(), DPYProtocolPref()]);
+        dsm_status([NSString stringWithFormat:
+                    @"hooked: DFYAI + DFYChatPanel + 皮肤管线 (engine=%@, protocol=%@, skin=%@)",
+                    DPYEnginePref(), DPYProtocolPref(), DPYBootSkin()]);
         return;
     }
 
@@ -1130,7 +1604,8 @@ static void dsm_init(void) {
     dsm_status(@"loaded: DafeiyuPetAI（复原引擎版）");
     // constructor 里任何异常 = 开机安全模式，全部兜 @try
     @try {
-        if ([DPYSkinPref() isEqualToString:@"claude"]) {
+        // 皮肤目录在就起回环服务（不看 pref：pref 现在能在长按菜单里改）
+        if (DPYSkinDir()) {
             DPYStartSkinServer();
         }
         DPYStartBatchImport();
