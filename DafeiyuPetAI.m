@@ -35,6 +35,7 @@
 #import <objc/message.h>
 #import <stdlib.h>
 #import <string.h>
+#import <unistd.h>
 
 #import "Reconstructed/DFYAI.h"
 #import "Reconstructed/DFYBubbleView.h"
@@ -1091,13 +1092,13 @@ static NSString *DPYRewriteSkinURL(NSString *urlString) {
     NSString *tag = urlString.lastPathComponent.stringByDeletingPathExtension;
     NSString *clip = DPYSkinBaseTags()[tag];
     if (![clip isKindOfClass:[NSString class]]) return nil;
-    if (g_skinServerPort > 0) {
-        NSString *local = [DPYSkinDir() stringByAppendingPathComponent:
-                           [NSString stringWithFormat:@"packages/%@.zip", clip]];
-        if ([[NSFileManager defaultManager] fileExistsAtPath:local]) {
-            return [NSString stringWithFormat:@"http://127.0.0.1:%ld/%@.zip",
-                    (long)g_skinServerPort, clip];
-        }
+    // 本地直喂（build.40）：官方下载器只收 https（FUN_00053600 校验 scheme，静态 C 函数挂不了），
+    // 所以不再给回环 http；返回本地 zip 路径，由 importURLString 钩子换成一个必拒的 https 地址，
+    // 任务秒报连接错误时经 didCompleteWithError 钩子把本地 zip 喂进官方校验/提交管线
+    NSString *local = [DPYSkinDir() stringByAppendingPathComponent:
+                       [NSString stringWithFormat:@"packages/%@.zip", clip]];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:local]) {
+        return local;
     }
     return [NSString stringWithFormat:
             @"https://github.com/Chenlin8023/Dafeiyu-Pet-actions/releases/download/%@/%@.zip",
@@ -1105,18 +1106,173 @@ static NSString *DPYRewriteSkinURL(NSString *urlString) {
 }
 
 static IMP dsm_orig_importURLString = NULL;
+static NSMutableDictionary *g_loopbackZips = nil;   // action -> 本地 zip 路径（本地直喂登记）
 
 static void dsm_hooked_importURLString(id self, SEL _cmd, NSString *urlString, id action,
                                        NSString *sha, unsigned long long bytes,
                                        id progress, id completion) {
     NSString *rewritten = DPYRewriteSkinURL(urlString);
     if (rewritten) {
-        DPYDiagLine([NSString stringWithFormat:@"base import %@: %@ -> %@",
-                     action, urlString.lastPathComponent, rewritten.lastPathComponent]);
-        urlString = rewritten;
+        if ([rewritten hasPrefix:@"/"]) {
+            // 本地 zip 在盘上：给官方一个必拒的 https 地址（连接秒拒），真数据走
+            // didCompleteWithError 钩子直喂 validateAndCommitJob（校验/提交全走官方代码）
+            NSString *clip = rewritten.lastPathComponent.stringByDeletingPathExtension;
+            @synchronized (DPYLogToken()) {
+                if (!g_loopbackZips) g_loopbackZips = [NSMutableDictionary dictionary];
+                g_loopbackZips[action] = rewritten;
+            }
+            DPYDiagLine([NSString stringWithFormat:@"base import %@: 本地直喂 %@",
+                         action, rewritten.lastPathComponent]);
+            urlString = [NSString stringWithFormat:@"https://127.0.0.1:1/%@.zip", clip];
+        } else {
+            DPYDiagLine([NSString stringWithFormat:@"base import %@: %@ -> %@",
+                         action, urlString.lastPathComponent, rewritten.lastPathComponent]);
+            urlString = rewritten;
+        }
     }
     ((void (*)(id, SEL, NSString *, id, NSString *, unsigned long long, id, id))
      dsm_orig_importURLString)(self, _cmd, urlString, action, sha, bytes, progress, completion);
+}
+
+// ------------------------------------------------------------
+// 本地直喂：官方下载器只收 https（URL 校验 FUN_00053600 是静态 C 函数挂不了钩），
+// 所以给它的 import URL 是 127.0.0.1:1 的必拒 https 地址。任务秒报连接错误时，
+// 在这里把本地 zip 写进 job 的 payload fd，标记 responseAccepted/expected/received，
+// 然后调官方 validateAndCommitJob:——uid/sha256/bytes/manifest/逐帧校验和提交
+// （generations、staged.json→激活）全部走官方代码，我们只替它"下载"。
+// （逆向依据：didComplete 要求 responseAccepted && (expected<0 || received==expected)
+//   才进 validateAndCommit；payload 由 didReceiveData 写 archiveFD。）
+// ------------------------------------------------------------
+
+static IMP dsm_orig_storeDidComplete = NULL;
+
+static id DPYStoreObject(id store, const char *name);   // 定义在皮肤独立仓库一节
+
+static id DPYJobIvar(id job, const char *name) {
+    Ivar ivar = class_getInstanceVariable(object_getClass(job), name);
+    return ivar ? object_getIvar(job, ivar) : nil;
+}
+
+static BOOL DPYJobSetNumber(id job, const char *name, long long value) {
+    Ivar ivar = class_getInstanceVariable(object_getClass(job), name);
+    if (!ivar) return NO;
+    const char *type = ivar_getTypeEncoding(ivar);
+    if (!type) return NO;
+    uint8_t *p = (uint8_t *)(__bridge void *)job + ivar_getOffset(ivar);
+    switch (type[0]) {
+        case 'B': case 'c': *(BOOL *)p = (BOOL)value; return YES;
+        case 'i':           *(int *)p = (int)value; return YES;
+        case 'q':           *(long long *)p = value; return YES;
+        case 'Q':           *(unsigned long long *)p = (unsigned long long)value; return YES;
+        default: return NO;
+    }
+}
+
+static long long DPYJobGetNumber(id job, const char *name) {
+    Ivar ivar = class_getInstanceVariable(object_getClass(job), name);
+    if (!ivar) return -1;
+    const char *type = ivar_getTypeEncoding(ivar);
+    if (!type) return -1;
+    uint8_t *p = (uint8_t *)(__bridge void *)job + ivar_getOffset(ivar);
+    switch (type[0]) {
+        case 'B': case 'c': return *(BOOL *)p;
+        case 'i':           return *(int *)p;
+        case 'q':           return *(long long *)p;
+        case 'Q':           return (long long)(*(unsigned long long *)p);
+        default: return -1;
+    }
+}
+
+static void dsm_hooked_storeDidComplete(id self, SEL _cmd, id session, id task, NSError *error) {
+    @try {
+        id job = DPYStoreObject(self, "_active");
+        NSString *action = job ? DPYJobIvar(job, "_action") : nil;
+        NSString *zipPath = nil;
+        if ([action isKindOfClass:[NSString class]] && DPYJobIvar(job, "_task") == task &&
+            DPYJobGetNumber(job, "_finished") == 0) {
+            @synchronized (DPYLogToken()) {
+                zipPath = g_loopbackZips[action];
+            }
+        }
+        NSData *zip = zipPath ? [NSData dataWithContentsOfFile:zipPath] : nil;
+        long long fd = zip ? DPYJobGetNumber(job, "_archiveFD") : -1;
+        BOOL fed = NO;
+        if (zip.length && fd >= 0) {
+            const uint8_t *p = zip.bytes;
+            NSUInteger left = zip.length;
+            fed = YES;
+            while (left > 0) {
+                ssize_t n = write((int)fd, p, left);
+                if (n <= 0) {
+                    if (errno == EINTR) continue;
+                    fed = NO;
+                    break;
+                }
+                p += n;
+                left -= (NSUInteger)n;
+            }
+            if (fed) fsync((int)fd);
+        }
+        if (fed) {
+            DPYJobSetNumber(job, "_responseAccepted", 1);
+            DPYJobSetNumber(job, "_expected", (long long)zip.length);
+            DPYJobSetNumber(job, "_received", (long long)zip.length);
+            ((void (*)(id, SEL, id, double, id))objc_msgSend)
+                (self, sel_registerName("reportJob:fraction:status:"), job, 0.9,
+                 @"本地包已就位，走官方校验");
+            ((void (*)(id, SEL, id))objc_msgSend)
+                (self, sel_registerName("validateAndCommitJob:"), job);
+            DPYDiagLine([NSString stringWithFormat:@"base feed %@: %lu bytes -> 官方校验/提交",
+                         action, (unsigned long)zip.length]);
+            return;   // 不调 orig：官方 didComplete 会因没有响应体再 finishJob 一次
+        }
+        if (zipPath) {
+            DPYDiagLine([NSString stringWithFormat:
+                         @"base feed %@ failed (zip=%@ fd=%lld err=%@)",
+                         action, zip ? @"ok" : @"unreadable", fd, error.localizedDescription ?: @"-"]);
+        }
+    } @catch (NSException *e) {
+        DPYDiagLine([NSString stringWithFormat:@"base feed exception: %@", e]);
+    }
+    ((void (*)(id, SEL, id, id, id))dsm_orig_storeDidComplete)(self, _cmd, session, task, error);
+}
+
+// ------------------------------------------------------------
+// Claude 生效时，把解析器喂入的已导入快照里那 16 个鲸鱼娘基础包过滤掉：
+// 否则自动抽选（基础行为 + 全部有效导入动作）还会随机蹦出鲸鱼娘（build.39 实机现象）。
+// 只动解析器的数据源，不动公共仓库本身；skin=off 时不过滤，鲸鱼娘原样可用。
+// ------------------------------------------------------------
+
+static IMP dsm_orig_resolverUpdateSnapshots = NULL;
+
+static void dsm_hooked_resolverUpdateSnapshots(id self, SEL _cmd, id snapshots) {
+    id filtered = snapshots;
+    if ([DPYBootSkin() isEqualToString:@"claude"] && [snapshots isKindOfClass:[NSDictionary class]]) {
+        // 过滤集 = 皮肤 catalog 的 16 个 clip id ∪ plist 的 17 个行为短 id：
+        // 鲸鱼娘包无论以 clip id 还是短 id 为键进过公共仓库，都不再进解析器
+        NSMutableSet *drop = [NSMutableSet setWithArray:DPYSkinBaseTags().allValues];
+        NSDictionary *plist = [NSDictionary dictionaryWithContentsOfFile:
+                               [DPYSkinDir() stringByAppendingPathComponent:@"basic-webp.plist"]];
+        if ([plist isKindOfClass:[NSDictionary class]]) {
+            [drop addObjectsFromArray:plist.allKeys];
+        }
+        if (drop.count) {
+            NSMutableDictionary *kept = [(NSDictionary *)snapshots mutableCopy] ?: [NSMutableDictionary dictionary];
+            NSUInteger removed = 0;
+            for (NSString *key in [(NSDictionary *)snapshots allKeys]) {
+                if ([drop containsObject:key]) {
+                    [kept removeObjectForKey:key];
+                    removed++;
+                }
+            }
+            if (removed) {
+                DPYDiagLine([NSString stringWithFormat:@"resolver feed: 过滤 %lu 个鲸鱼娘条目（Claude 生效）",
+                             (unsigned long)removed]);
+            }
+            filtered = kept;
+        }
+    }
+    ((void (*)(id, SEL, id))dsm_orig_resolverUpdateSnapshots)(self, _cmd, filtered);
 }
 
 // ------------------------------------------------------------
@@ -1673,6 +1829,11 @@ static void dsm_install(void) {
     pending |= !dsm_swizzle(storeCls,
                             "importURLString:forAction:expectedSHA256:expectedBytes:progress:completion:",
                             (IMP)dsm_hooked_importURLString, &dsm_orig_importURLString);
+    // 本地直喂与解析器过滤（两侧都挂：App 侧地图为空时钩子只是直通）
+    pending |= !dsm_swizzle(storeCls, "URLSession:task:didCompleteWithError:",
+                            (IMP)dsm_hooked_storeDidComplete, &dsm_orig_storeDidComplete);
+    pending |= !dsm_swizzle(objc_getClass("DFYActionSourceResolver"), "updateSnapshots:",
+                            (IMP)dsm_hooked_resolverUpdateSnapshots, &dsm_orig_resolverUpdateSnapshots);
     pending |= !dsm_swizzle(objc_getClass("DFYAssets"), "rootPath",
                             (IMP)dsm_hooked_rootPath, &dsm_orig_rootPath);
     // 皮肤独立基础包仓库是类方法 → 挂在 metaclass 的方法表上（class_getInstanceMethod 拿不到）。
