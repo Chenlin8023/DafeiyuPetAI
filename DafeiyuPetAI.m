@@ -1919,6 +1919,11 @@ static void dsm_install(void) {
         return;
     }
 
+    // 兜底重试也要有上限（发热排查定案：这条尾巴原先无上限，官方 dylib 缺类时会 0.5s 空转到底）
+    if (rounds >= 80) {
+        dsm_status(@"hooked: 40s 内仍有类缺失，停止重试（剩余钩子本次不生效）");
+        return;
+    }
     dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
                      dispatch_get_main_queue(), NULL, (dispatch_function_t)dsm_install);
 }

@@ -1,0 +1,100 @@
+# DEV-NOTES — DafeiyuPetAI 开发经验沉淀
+
+> 换肤（b 方案）+ AI 引擎战役的坑与定案。逆向依据：`analysis/minis-dafeiyupet-172/work/decompiled.c`
+> （DafeiyuPet 1.7.2，地址对应 arm64 切片）。配合记忆库 `dafeiyupet-skin-b-route` /
+> `dafeiyupet-asset-store-layout` / `dafeiyupet-decompile-toolkit` 使用。
+
+## 1. 构建与协作
+
+- **含自有 ObjC 类/捕获块的插件必须走仓库 CI（Apple 工具链）**；本地 tc19 缺 PAC 指令级生成。
+  CI：`.github/workflows/build.yml`（macos-15-intel + Theos，`FINALPACKAGE=1`，产物进 artifact）。
+- **产物终审**：`_ci/audit-isa.py <dylib>` 断言 `__cfstring` isa `auth>0 plain=0`；
+  `_ci/verify-deb.sh` 验版本/postinst CR/执行位/皮肤 plist 字节；`_ci/validate-packs.py` 离线复刻 store 校验。
+- **本地语法自检**：`_ci/syntax-check.sh`（tc19 clang -fsyntax-only，不产码、不违反硬规则 8）。
+- **CI 网络加固**（2026-12-13 两次失败教训）：theos 克隆、`brew install` 都可能静默失败——
+  步骤必须带重试且**不要用 `2>/dev/null || true` 吞错**；ldid 失败时直连下载 Procursus 二进制兜底。
+- 分支与 main 隔离（并行窗口），版本号 `+build.$run_number` 由 CI 写入 control。
+
+## 2. 换肤管线：四道坎
+
+1. **`.gitattributes` 的显式 text 规则会压坏二进制资源**。`*.plist text eol=lf` 把皮肤目录的二进制
+   `basic-webp.plist`（bplist）归一化，内部 0D 0A 被压成 0A → 官方日志「basic-webp.plist 缺失或不安全，
+   使用静态吉祥物」→ 行为目录恒空 → 待机静态。修法：二进制资源逐路径 `-text`，入库后
+   `git show :<path> | cmp - <源文件>` 核字节。`* text=auto` 本身能识别二进制，出事的都是显式规则。
+2. **官方「已就绪」判定很松**：`-[DFYBaseActions refresh]` 只比 `manifest.clip`/`frameCount`，不比 sha256。
+   皮肤 catalog 沿用官方 clip/帧数过校验 → 鲸鱼娘旧包被判成已装 → 自动安装永不触发。
+   对策：`DPYBaseAudit` 按 `activateBaseActions:` 同款规则严格对 `receipt.sha256/bytes`，不过才代点
+   `installWithProgress:completion:`，装完补发 `DFYFrameImportDidChangeNotification` 刷桌宠。
+3. **store 根目录名是硬约束**：`prepareRoot → FUN_00050128` 要求 root **字面等于**
+   `platformVarPath + "/mobile/Library/Application Support/DafeiyuPet/{BaseActions|ImportedActions}"`，
+   且实际走 `realpath(platformVarPath) + 同一后缀`（全二进制唯一一处 realpath）。**改目录名必死**
+   （`platform-var-layout`，EINVAL 22）。要独立仓库只能换 platformVarPath：现行做法借官方根的上一级
+   `…/DafeiyuPet`（mobile 属主、必然存在）当皮肤仓库的平台 var，后缀从官方根反解，不写路径字面量。
+4. **官方下载器只收 HTTPS**：`FUN_00053600`（静态 C 函数，挂不了钩）校验 scheme==https、host 非空、
+   无 user/password/fragment。回环 `http://127.0.0.1` 直接被拒（「链接必须为 HTTPS…」）。
+   **本地直喂**绕法（`bfd16d0`）：`importURLString` 钩子登记 `action → 本地 zip` 并把 URL 换成必拒的
+   `https://127.0.0.1:1/…`；新钩子 `-[DFYFrameImportStore URLSession:task:didCompleteWithError:]` 拦截
+   连接错误，把 zip `write()` 进 job 的 `_archiveFD`，置 `_responseAccepted/_expected/_received`，
+   再调官方 `validateAndCommitJob:`——uid/sha256/manifest/逐帧校验与提交**全走官方代码**，只替它"下载"。
+   实测 16 包 ≈15 秒。
+
+## 3. 官方仓库 / 解析器关键事实
+
+- `+[DFYFrameImportStore baseActionsStore]` 是 base 层唯一入口，三处消费者全走它
+  （DFYBaseActions init / base 层读帧 / base 层隔离）→ hook 这个**类方法**（挂 metaclass）即可整体换仓库。
+- 快照字典以**行为短 id**（dragging/idle/roam_walk…）为键；`DFYBaseActions.refresh` 的 `_validated`
+  也以 `runtimeTargetForSourceID(entry.clip)`（=行为 id）为键；`ready` = restored && 16 条目 && 16 有效。
+- 解析器 `rebuild`：clip-id 键**先查 imported（公共仓库）**，base 只在 builtin 行为 id 且 imported 失败时
+  兜底 → 用户导入过的鲸鱼娘包会继续出现在动作库和随机抽选里。对策：Claude 生效时 hook
+  `-[DFYActionSourceResolver updateSnapshots:]` 过滤键 ∈ {16 个皮肤 catalog clip id} ∪ {plist 17 个行为短 id}；
+  公共仓库本身不动，skin=off 全量放行。
+- `restoreAtEpoch:` 结尾无条件置 `restored=YES`（空仓库/建目录失败都算）；每次注销对全部代次重校验
+  （逐帧 sha256）——166 代次约 80 秒，这是注销后最热的时段，官方固有行为。
+- `DFYFrameImportJob` ivars：`_finished/_committed/_responseAccepted(B)`、`_archiveFD/_workFD(i)`、
+  `_received/_expectedBytes(Q)`、`_expected(q)`、`_revision/_workPath/_payloadPath/_action/_expectedSHA`。
+- 给官方类写 `@interface X : NSObject` 只声明不实现是安全的（不进 classlist）；消息发给 `Class` 型接收者
+  时 `[cls alloc]` 的结果是 Class 型，要先落到 `id` 再调实例方法；BOOL ivar 不能走 `object_getIvar`
+  （要 `ivar_getOffset` 按字节读）。ivar 清单用 `analysis/minis-dafeiyupet-172/tools/objc_ivars.py`。
+
+## 4. AI 引擎（mirror = DFYAICompat）
+
+- **用户中转站（openminds.one）只收 Responses + 流式**（Codex CLI 线格式）。Chat Completions → 404；
+  非流式 Responses → 400「请开启 "stream": true」。
+- Codex 线格式：`stream:true` + `store:false`，系统提示放顶层 `instructions`、`input` 只留
+  user/assistant 的 `type:message` 条目（`input_text`/`input_image`），不带 `temperature` 与
+  `max_output_tokens`（推理 token 计入会把正文挤没）。
+- SSE 解析按 `Content-Type: text/event-stream` 进入（没标类型的看正文 `data:` 开头再认一次）；
+  事件按空行切（LF/CRLF 都认、跨包留缓冲）；只消费 `response.output_text.delta`，`done/completed`
+  仅在没收到 delta 时兜底，`incomplete/failed/error` 取 `error.message`；收场把正文还原成非流式
+  JSON 形状，调用方解析不用改。上限：4 MiB / 65536 字符；包间空闲 90 s、总时长 150 s。
+- **排障日志一轮定位**：非 2xx 读完响应体报 `HTTP <code>: <error.message 或页面标题>`；
+  失败请求多一行 `mirror request: METHOD URL | 脱敏请求体`（图片换占位），流式再附
+  `stream events=N first=… bytes=… text=… err=…`。挂点 `error.userInfo[DFYAIErrorRequestInfoKey]`。
+- 崩溃定案（build.22）：从主包拿到的 block 参数只要异步使用，先显式 `copy`（栈 block 的 retain 是 no-op）。
+
+## 5. UI / 菜单约束
+
+- **SpringBoard 里弹的 UIAlertController 点不动**（build.36/37 实机）→ 桌宠菜单不提供注销，
+  点皮肤行只翻 pref，标题写「桌宠皮肤：注销后切换为 X」，再点可取消。
+- 官方长按菜单 `DFYPetMenu` = UIScrollView+UIStackView，`dfy_button:tag:` 造按钮、`dfy_rebuild`
+  整列重建、`dfy_place` 算高、60 s 自动关；hook `dfy_rebuild` 在主页面尾部追加「AI 增强」节。
+- 对可能为 nil 的字符串做 `caseInsensitiveCompare:` 前必须先判 length（返回 0 恰好 == NSOrderedSame）。
+- 生效皮肤按 SpringBoard 生命周期锁定（`DPYBootSkin`），rootPath/安装链/URL 重写/过滤全认它。
+
+## 6. 排障手段（每步自证）
+
+- 两份日志：`.dafeiyupetai.diag-sb`（诊断，DPYDiagLine）+ `.dafeiyupetai.status`（状态，dsm_status），
+  都在 `/var/mobile/Library/Preferences/`，追加式。
+- 关键自证行：`diag on: store hooked (…, baseStore=hooked)`、`skin base store: var=… ok=1`、
+  `basic-webp.plist parsed (17 clips)`、`base check: N/16 match`、`base import …: 本地直喂 …`、
+  `base feed <action>: N bytes -> 官方校验/提交`、`base actions current (audit=sha256)`、
+  `resolver feed: 过滤 N 个鲸鱼娘条目`、`mirror request: … || stream events=…`。
+- 没有日志的失败等于永远查不出来：每个钩子的每个分支都要落一行。
+
+## 7. 发热 / CPU 排查结论（2026-12-14）
+
+- 插件无常驻定时器/轮询；所有 `dispatch_after` 重试链都有上限并在完成后停止；唯一线程是皮肤回环
+  服务（阻塞 accept，闲置 0% CPU；本地直喂后已无流量）。
+- `dsm_install` 的兜底重试尾巴原先无上限（官方 dylib 缺类时会 0.5 s 空转到底），已加 40 s 上限。
+- 设备发热的大头是**官方固有行为**：每次注销后 store 对全部代次重校验（166 代次约 80 s 的磁盘+CPU）、
+  桌宠常驻动画渲染、对话时的流式请求。插件自身没有持续占用 CPU 的路径。
