@@ -26,11 +26,37 @@ jobs:
         run: |
           set -euo pipefail
           export THEOS="$HOME/theos"
-          git clone --depth 1 --recursive https://github.com/theos/theos.git "$THEOS"
+          # runner 到 github.com 偶发连不上（2026-12-13 build.38 首跑 fishhook 子模块两连败）→ 克隆重试
+          for i in 1 2 3; do
+            if git clone --depth 1 --recursive https://github.com/theos/theos.git "$THEOS"; then break; fi
+            rm -rf "$THEOS"
+            echo "theos clone attempt $i failed; retrying in 30s"
+            sleep 30
+            [ "$i" = 3 ] && exit 1
+          done
+          test -x "$THEOS/bin/logos.pl"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
       - name: Install ldid
-        run: brew install ldid dpkg xz 2>/dev/null || true
+        run: |
+          set -u
+          # brew 这步曾静默失败（stderr 被吞 → 签名时 ldid: command not found）→ 重试且不再吞错
+          for i in 1 2 3; do
+            if brew install ldid dpkg xz; then break; fi
+            echo "brew attempt $i failed; retrying in 30s"
+            sleep 30
+          done
+          # 兜底：brew 一直失败就直连下载 Procursus 官方二进制（单文件，网络面小）
+          if ! command -v ldid >/dev/null 2>&1; then
+            echo "brew did not provide ldid; downloading Procursus binary"
+            sudo curl -fL --retry 5 --retry-delay 10 \
+              -o /usr/local/bin/ldid \
+              https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_macosx_x86_64
+            sudo chmod +x /usr/local/bin/ldid
+          fi
+          command -v ldid >/dev/null || { echo "ldid still missing"; exit 1; }
+          ldid -V || true
+          command -v dpkg-deb >/dev/null || { echo "dpkg-deb missing"; exit 1; }
 
       - name: Bump version
         run: |
