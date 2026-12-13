@@ -34,6 +34,11 @@ static const NSUInteger kDFYAIMaxModelLength      = 0x80;     // 128
 static const NSInteger  kDFYAIMaxTokens           = 420;      // 0x1a4
 static const NSTimeInterval kDFYAIChatTimeout     = 45.0;
 static const NSTimeInterval kDFYAIModelsTimeout   = 20.0;
+// DPYEXT：流式（SSE）——每个增量各带一层 JSON 包装，completed 事件再带一遍全文，字节量远大于正文
+static const NSTimeInterval kDFYAIStreamTimeout   = 150.0;   // 总时长
+static const NSTimeInterval kDFYAIStreamIdleTimeout = 90.0;  // 包间空闲
+static const unsigned long long kDFYAIMaxStreamBytes = 0x400000;        // 4 MiB
+static const NSUInteger kDFYAIMaxStreamText       = 0x10000;            // 65536 字符（调用方再按 8192 截判）
 
 static NSString * const kDFYAIErrorDomain = @"DafeiyuPet.AI";
 
@@ -313,6 +318,17 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
 @property (nonatomic, copy, nullable) DFYAITransportBlock completion;
 @property (nonatomic, assign) BOOL finished;
 @property (nonatomic, assign) NSInteger httpStatus;   // DPYEXT：≥300 时留着读完响应体再报错
+// DPYEXT：流式（SSE）。Codex 型中转站只收 "stream": true（实机 openminds.one 的 400 原文）。
+// 传输层只负责把增量拼成完整正文，收场时还原成非流式响应的 JSON 形状，调用方解析不用改。
+@property (nonatomic, assign) BOOL streamExpected;   // 请求侧声明了要流式 → 放宽总时长
+@property (nonatomic, assign) BOOL streaming;        // 响应真是 text/event-stream
+@property (nonatomic, copy) NSString *protocolName;  // responses / chat：决定还原成哪种 JSON
+@property (nonatomic, strong, nullable) NSMutableData *pending;      // 还没切出完整事件的 SSE 字节
+@property (nonatomic, strong, nullable) NSMutableString *streamText; // 累积的正文
+@property (nonatomic, copy, nullable) NSString *streamError;         // 流内错误事件带的原因
+@property (nonatomic, assign) unsigned long long streamBytes;
+@property (nonatomic, assign) NSUInteger streamEvents;               // 排障：处理过的事件数
+@property (nonatomic, copy, nullable) NSString *streamFirstEvent;    // 排障：首个事件类型
 - (NSURLSessionDataTask *)startRequest:(NSURLRequest *)request
                               identity:(NSString *)identity
                               complete:(DFYAITransportBlock)complete;
@@ -328,8 +344,10 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
     self.buffer = [NSMutableData data];
 
     NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-    config.timeoutIntervalForRequest = kDFYAIChatTimeout;
-    config.timeoutIntervalForResource = 75.0;
+    // 流式：包间空闲放宽到 90 秒（推理模型可能先闷头想一阵才吐第一个字），总时长另放宽——
+    // 卡在哪一步由排障日志的 stream events=/first= 给出
+    config.timeoutIntervalForRequest = self.streamExpected ? kDFYAIStreamIdleTimeout : kDFYAIChatTimeout;
+    config.timeoutIntervalForResource = self.streamExpected ? kDFYAIStreamTimeout : 75.0;
     config.URLCache = nil;
     config.HTTPCookieStorage = nil;
     config.HTTPShouldSetCookies = NO;
@@ -341,6 +359,164 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
     self.task = [self.session dataTaskWithRequest:request];
     [self.task resume];
     return self.task;
+}
+
+#pragma mark DPYEXT：SSE 流式解析
+
+- (void)dfyai_failStream:(NSString *)message {
+    if (!self.failure) self.failure = DFYAIError(DFYAIErrorResponseTooLarge, message);
+    [self.task cancel];
+}
+
+- (void)dfyai_streamConsume:(NSData *)data {
+    self.streamBytes += data.length;
+    if (self.streamBytes > kDFYAIMaxStreamBytes) {
+        [self dfyai_failStream:@"流式响应体超过 4 MiB 上限"];
+        return;
+    }
+    [self.pending appendData:data];
+    // 事件以空行结尾：LF 版 "\n\n" 或 CRLF 版 "\r\n\r\n"，取先出现的；分隔符可能跨包，留着下次再切
+    NSData *lf2 = [NSData dataWithBytes:"\n\n" length:2];
+    NSData *crlf2 = [NSData dataWithBytes:"\r\n\r\n" length:4];
+    for (;;) {
+        NSRange whole = NSMakeRange(0, self.pending.length);
+        NSRange a = [self.pending rangeOfData:lf2 options:0 range:whole];
+        NSRange b = [self.pending rangeOfData:crlf2 options:0 range:whole];
+        NSRange sep = a;
+        if (a.location == NSNotFound || (b.location != NSNotFound && b.location < a.location)) sep = b;
+        if (sep.location == NSNotFound) break;
+        NSData *chunk = [self.pending subdataWithRange:NSMakeRange(0, sep.location)];
+        [self.pending replaceBytesInRange:NSMakeRange(0, sep.location + sep.length) withBytes:NULL length:0];
+        [self dfyai_streamEvent:chunk];
+        if (self.failure) return;
+    }
+}
+
+- (void)dfyai_streamEvent:(NSData *)chunk {
+    NSString *block = [[NSString alloc] initWithData:chunk encoding:NSUTF8StringEncoding];
+    if (!block) return;
+    NSMutableString *data = [NSMutableString string];
+    NSString *eventType = nil;
+    for (NSString *raw in [block componentsSeparatedByString:@"\n"]) {
+        NSString *line = [raw stringByReplacingOccurrencesOfString:@"\r" withString:@""];
+        if ([line hasPrefix:@"event:"]) {
+            eventType = [[line substringFromIndex:6]
+                         stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        } else if ([line hasPrefix:@"data:"]) {
+            NSString *value = [line substringFromIndex:5];
+            if ([value hasPrefix:@" "]) value = [value substringFromIndex:1];
+            if (data.length) [data appendString:@"\n"];
+            [data appendString:value];
+        }
+        // 其余（注释行 ": keep-alive"、id:、retry:）忽略
+    }
+    if (!data.length) return;
+    if ([data isEqualToString:@"[DONE]"]) return;
+    id json = [NSJSONSerialization JSONObjectWithData:[data dataUsingEncoding:NSUTF8StringEncoding]
+                                               options:0 error:NULL];
+    [self dfyai_streamJSON:json type:eventType];
+}
+
+- (void)dfyai_appendStreamText:(NSString *)text {
+    if (![text isKindOfClass:[NSString class]] || !text.length) return;
+    if (self.streamText.length + text.length > kDFYAIMaxStreamText) {
+        [self dfyai_failStream:@"流式回复超过长度上限"];
+        return;
+    }
+    [self.streamText appendString:text];
+}
+
+- (void)dfyai_streamJSON:(id)json type:(NSString *)eventType {
+    if (![json isKindOfClass:[NSDictionary class]]) return;
+    NSDictionary *event = (NSDictionary *)json;
+    id typeValue = event[@"type"];
+    NSString *type = [typeValue isKindOfClass:[NSString class]] ? typeValue : eventType;
+    self.streamEvents++;
+    if (!self.streamFirstEvent.length && type.length) self.streamFirstEvent = type;
+
+    // ---- OpenAI Responses 事件 ----
+    if ([type isEqualToString:@"response.output_text.delta"]) {
+        [self dfyai_appendStreamText:event[@"delta"]];
+        return;
+    }
+    if ([type isEqualToString:@"response.output_text.done"]) {
+        // 平时靠 delta 已经拼齐；只在实现不发 delta 时兜底
+        if (self.streamText.length == 0) [self dfyai_appendStreamText:event[@"text"]];
+        return;
+    }
+    if ([type isEqualToString:@"response.completed"]) {
+        // 兜底：个别实现只发 completed 不发 delta，从完整响应对象里取 output_text
+        if (self.streamText.length == 0) {
+            id response = event[@"response"];
+            id output = [response isKindOfClass:[NSDictionary class]] ? ((NSDictionary *)response)[@"output"] : nil;
+            if ([output isKindOfClass:[NSArray class]]) {
+                for (id item in (NSArray *)output) {
+                    id parts = [item isKindOfClass:[NSDictionary class]] ? ((NSDictionary *)item)[@"content"] : nil;
+                    if (![parts isKindOfClass:[NSArray class]]) continue;
+                    for (id part in (NSArray *)parts) {
+                        if ([part isKindOfClass:[NSDictionary class]] &&
+                            [((NSDictionary *)part)[@"type"] isEqual:@"output_text"]) {
+                            [self dfyai_appendStreamText:((NSDictionary *)part)[@"text"]];
+                        }
+                    }
+                }
+            }
+        }
+        return;
+    }
+    if ([type isEqualToString:@"response.incomplete"]) {
+        id response = event[@"response"];
+        id details = [response isKindOfClass:[NSDictionary class]]
+            ? ((NSDictionary *)response)[@"incomplete_details"] : nil;
+        id reason = [details isKindOfClass:[NSDictionary class]] ? ((NSDictionary *)details)[@"reason"] : nil;
+        // 已有正文就按截断处理交给调用方；一个字没有才报错，并带上原因（多半是输出上限）
+        if (self.streamText.length == 0) {
+            self.streamError = [NSString stringWithFormat:@"响应未完成（%@）",
+                                [reason isKindOfClass:[NSString class]] ? reason : @"response.incomplete"];
+        }
+        return;
+    }
+    if ([type isEqualToString:@"response.failed"]) {
+        NSString *message = nil;
+        id response = event[@"response"];
+        if ([response isKindOfClass:[NSDictionary class]]) message = DFYAIAPIErrorText(response);
+        if (!message.length) message = DFYAIAPIErrorText(event);
+        self.streamError = message.length ? message : @"响应失败（response.failed）";
+        return;
+    }
+    if ([type isEqualToString:@"error"]) {
+        NSString *message = DFYAIAPIErrorText(event);
+        self.streamError = message.length ? message : @"服务端返回流内错误";
+        return;
+    }
+    if ([type hasPrefix:@"response."]) return;   // created / in_progress / output_item.* / reasoning 等过程事件
+
+    // ---- chat completions 流：choices[0].delta.content ----
+    id choices = event[@"choices"];
+    if ([choices isKindOfClass:[NSArray class]] && [(NSArray *)choices count]) {
+        id first = ((NSArray *)choices)[0];
+        if ([first isKindOfClass:[NSDictionary class]]) {
+            id delta = ((NSDictionary *)first)[@"delta"];
+            if ([delta isKindOfClass:[NSDictionary class]]) {
+                [self dfyai_appendStreamText:((NSDictionary *)delta)[@"content"]];
+            }
+        }
+        return;
+    }
+
+    // 既不是已知事件、又带 error / message 字段的，当错误
+    NSString *apiError = DFYAIAPIErrorText(event);
+    if (apiError.length) self.streamError = apiError;
+}
+
+/// 流式收场：把累积正文还原成调用方已经会解析的非流式 JSON
+- (id)dfyai_streamResult {
+    NSString *text = self.streamText ?: @"";
+    if ([self.protocolName isEqualToString:@"responses"]) {
+        return @{ @"output": @[ @{ @"type": @"message", @"role": @"assistant",
+                                  @"content": @[ @{ @"type": @"output_text", @"text": text } ] } ] };
+    }
+    return @{ @"choices": @[ @{ @"message": @{ @"role": @"assistant", @"content": text } } ] };
 }
 
 - (void)URLSession:(NSURLSession *)session
@@ -368,13 +544,19 @@ didReceiveChallenge:(NSURLAuthenticationChallenge *)challenge
     didReceiveResponse:(NSURLResponse *)response
      completionHandler:(void (^)(NSURLSessionResponseDisposition))completionHandler {
     if (!self.failure && [response isKindOfClass:[NSHTTPURLResponse class]]) {
-        NSInteger status = ((NSHTTPURLResponse *)response).statusCode;
+        NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+        NSInteger status = http.statusCode;
         if (status == 401 || status == 403) {
             self.failure = DFYAIError(status, @"API Key 无效、已过期或无权限");
         } else if (status >= 300) {
             // DPYEXT：其余错误码不在这里取消——响应体里有服务端的拒绝原因
             // （参数不支持 / 路径不对 / 模型不存在…），读完再报，否则只能看到一个裸状态码。
             self.httpStatus = status;
+        } else if ([http.MIMEType.lowercaseString isEqualToString:@"text/event-stream"]) {
+            // DPYEXT：以响应的 Content-Type 为准进入流式，不认请求里声没声明
+            self.streaming = YES;
+            self.pending = [NSMutableData data];
+            self.streamText = [NSMutableString string];
         }
     }
     if (response.expectedContentLength > (long long)kDFYAIMaxResponseBytes) {
@@ -386,6 +568,12 @@ didReceiveChallenge:(NSURLAuthenticationChallenge *)challenge
 - (void)URLSession:(NSURLSession *)session
               dataTask:(NSURLSessionDataTask *)dataTask
     didReceiveData:(NSData *)data {
+    if (self.failure) return;
+    if (self.streaming) {
+        // 流式逐事件消化，不在 buffer 里囤整包
+        [self dfyai_streamConsume:data];
+        return;
+    }
     if (self.buffer.length + data.length > kDFYAIMaxResponseBytes) {
         self.failure = DFYAIError(DFYAIErrorResponseTooLarge, @"响应体超过 64 KiB 上限");
         [dataTask cancel];
@@ -422,23 +610,53 @@ didCompleteWithError:(NSError * _Nullable)error {
     }
 
     if (!outError) {
-        NSError *jsonError = nil;
-        NSData *buf = self.buffer;
-        if (buf.length) {
-            json = [NSJSONSerialization JSONObjectWithData:buf options:0 error:&jsonError];
+        // DPYEXT：声明了流式、响应是 2xx 却没标 text/event-stream 的，看正文开头再认一次
+        //（有的中转站流式响应标成 text/plain 或 application/json）
+        if (self.streamExpected && !self.streaming && self.buffer.length >= 5 &&
+            memcmp(self.buffer.bytes, "data:", 5) == 0) {
+            self.streaming = YES;
+            self.pending = [NSMutableData data];
+            self.streamText = [NSMutableString string];
+            [self dfyai_streamConsume:self.buffer];
+            self.buffer = [NSMutableData data];
+            if (self.failure) outError = self.failure;
         }
-        if (self.httpStatus >= 300) {
-            // DPYEXT：把服务端错误原文（error.message / message，非 JSON 则取页面标题）带出来，最多 240 字
-            NSString *detail = DFYAIAPIErrorText(json);
-            if (!detail.length) detail = DFYAIRawErrorText(buf);
-            if (detail.length > 240) detail = [[detail substringToIndex:240] stringByAppendingString:@"…"];
-            NSString *text = [NSString stringWithFormat:@"HTTP %ld", (long)self.httpStatus];
-            if (detail.length) text = [text stringByAppendingFormat:@": %@", detail];
-            outError = DFYAIError(self.httpStatus, text);
-            json = nil;
-        } else if (![json isKindOfClass:[NSDictionary class]]) {
-            json = nil;
-            outError = DFYAIError(DFYAIErrorBadJSON, @"响应不是合法 JSON 对象");
+        if (self.streaming && !outError && self.pending.length) {
+            // 最后一个事件后面没跟空行就断流：把尾巴当完整事件收掉
+            NSData *tail = [self.pending copy];
+            self.pending = [NSMutableData data];
+            [self dfyai_streamEvent:tail];
+        }
+    }
+
+    if (!outError) {
+        if (self.streaming) {
+            // DPYEXT：流内错误事件 → 直接成错；否则把拼好的正文还原成非流式 JSON 交给调用方。
+            // 流被掐断且没收到正文时 json 里正文为空，由调用方按"响应内容为空"报错
+            if (self.streamError.length) {
+                outError = DFYAIError(DFYAIErrorBadContent, self.streamError);
+            } else {
+                json = [self dfyai_streamResult];
+            }
+        } else {
+            NSError *jsonError = nil;
+            NSData *buf = self.buffer;
+            if (buf.length) {
+                json = [NSJSONSerialization JSONObjectWithData:buf options:0 error:&jsonError];
+            }
+            if (self.httpStatus >= 300) {
+                // DPYEXT：把服务端错误原文（error.message / message，非 JSON 则取页面标题）带出来，最多 240 字
+                NSString *detail = DFYAIAPIErrorText(json);
+                if (!detail.length) detail = DFYAIRawErrorText(buf);
+                if (detail.length > 240) detail = [[detail substringToIndex:240] stringByAppendingString:@"…"];
+                NSString *text = [NSString stringWithFormat:@"HTTP %ld", (long)self.httpStatus];
+                if (detail.length) text = [text stringByAppendingFormat:@": %@", detail];
+                outError = DFYAIError(self.httpStatus, text);
+                json = nil;
+            } else if (![json isKindOfClass:[NSDictionary class]]) {
+                json = nil;
+                outError = DFYAIError(DFYAIErrorBadJSON, @"响应不是合法 JSON 对象");
+            }
         }
     }
 
@@ -615,8 +833,12 @@ didCompleteWithError:(NSError * _Nullable)error {
 
     // ---- messages 组装（system + 最近 12 条历史 + 本条 user） ----
     NSMutableArray *messages = [NSMutableArray array];
-    NSString *prompt = DFYAIGet(config, "prompt");
-    [messages addObject:DFYAIMessageObject(@"system", prompt ?: @"", nil, responses)];
+    id promptValue = DFYAIGet(config, "prompt");
+    NSString *prompt = [promptValue isKindOfClass:[NSString class]] ? promptValue : @"";
+    if (!responses) {
+        // Responses 的系统提示走顶层 instructions（见下方请求体），不进 input
+        [messages addObject:DFYAIMessageObject(@"system", prompt, nil, NO)];
+    }
 
     NSUInteger attachedImages = 0;
     if ([history isKindOfClass:[NSArray class]]) {
@@ -656,13 +878,18 @@ didCompleteWithError:(NSError * _Nullable)error {
 
     NSMutableDictionary *body = [NSMutableDictionary dictionary];
     body[@"model"] = model ?: @"";
-    body[@"stream"] = @NO;
     if (responses) {
-        // DPYEXT：Responses 不带 temperature —— 推理模型（o 系 / gpt-5 等）收到就 400
-        // 「Unsupported parameter」，普通模型用服务端默认值即可。
+        // DPYEXT：Codex 线格式——实机中转站原文「本站只支持流式请求，请开启 "stream": true」，
+        // 且点名只收 Codex CLI / Codex Desktop 那一套。照 Codex 的发法：
+        //   流式 + store:false；系统提示放顶层 instructions，input 里只留 user / assistant；
+        //   不带 temperature（推理模型 400「Unsupported parameter」）；
+        //   不带 max_output_tokens（推理 token 计入其中，420 会把正文挤没；长度由调用方按字符截判）。
         body[@"input"] = messages;
-        body[@"max_output_tokens"] = @(maxTokens);
+        if (prompt.length) body[@"instructions"] = prompt;
+        body[@"stream"] = @YES;
+        body[@"store"] = @NO;
     } else {
+        body[@"stream"] = @NO;
         body[@"messages"] = messages;
         if (ollama) {
             body[@"options"] = @{ @"num_predict": @(maxTokens), @"temperature": @(temperature) };
@@ -670,6 +897,9 @@ didCompleteWithError:(NSError * _Nullable)error {
             body[@"max_tokens"] = @(maxTokens);
             body[@"temperature"] = @(temperature);
         }
+    }
+    if (responses) {
+        [request setValue:@"text/event-stream" forHTTPHeaderField:@"Accept"];
     }
 
     NSError *serializeError = nil;
@@ -695,6 +925,8 @@ didCompleteWithError:(NSError * _Nullable)error {
     // ---- 发送 + 解析 ----
     NSString *identity = DFYAIGet(config, "identity");
     DFYAITransportCompat *transport = [[DFYAITransportCompat alloc] init];
+    transport.streamExpected = responses;
+    transport.protocolName = responses ? @"responses" : @"chat";
     self.activeTransport = transport; // 保活到 completion（session 结束后由 ARC 释放）
 
     NSURLSessionDataTask *task = [transport startRequest:request
@@ -721,11 +953,24 @@ didCompleteWithError:(NSError * _Nullable)error {
             content = clean;
         }
 
-        // DPYEXT：HTTP 失败把「方法 + URL + 脱敏请求体」挂到 userInfo，给排障日志用
-        if (outError && [outError.domain isEqualToString:kDFYAIErrorDomain] &&
-            outError.code >= 300 && outError.code < 1000) {
+        // DPYEXT：HTTP 失败、或流式请求没拿到正文时，把「方法 + URL + 脱敏请求体」挂到 userInfo，
+        // 给排障日志用；流式再附事件数 / 首个事件 / 字节数，一眼看出卡在服务端哪一步
+        BOOL httpFailure = outError && [outError.domain isEqualToString:kDFYAIErrorDomain] &&
+                           outError.code >= 300 && outError.code < 1000;
+        BOOL streamFailure = outError && transport.streaming &&
+                             outError.code != DFYAIErrorIdentityChanged;
+        if (httpFailure || streamFailure) {
             NSMutableDictionary *info = [outError.userInfo mutableCopy] ?: [NSMutableDictionary dictionary];
-            info[DFYAIErrorRequestInfoKey] = DFYAIRequestInfo(request, body);
+            NSString *requestInfo = DFYAIRequestInfo(request, body);
+            if (transport.streaming) {
+                NSString *firstEvent = transport.streamFirstEvent.length ? transport.streamFirstEvent : @"-";
+                NSString *streamError = transport.streamError.length ? transport.streamError : @"-";
+                requestInfo = [requestInfo stringByAppendingFormat:
+                               @" || stream events=%lu first=%@ bytes=%llu text=%lu err=%@",
+                               (unsigned long)transport.streamEvents, firstEvent,
+                               transport.streamBytes, (unsigned long)transport.streamText.length, streamError];
+            }
+            info[DFYAIErrorRequestInfoKey] = requestInfo;
             outError = [NSError errorWithDomain:outError.domain code:outError.code userInfo:info];
         }
 

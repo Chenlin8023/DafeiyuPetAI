@@ -1121,13 +1121,13 @@ static void dsm_hooked_importURLString(id self, SEL _cmd, NSString *urlString, i
 
 // ------------------------------------------------------------
 // 皮肤独立基础包仓库：Claude 生效时 +[DFYFrameImportStore baseActionsStore] 改指
-// 官方 BaseActions 旁的 BaseActions-claude，鲸鱼娘的 16 个基础包原地保留
+// 官方数据目录下自建的一棵 BaseActions，鲸鱼娘的 16 个基础包原地保留
 // ------------------------------------------------------------
 // 官方三处消费者（DFYBaseActions init / base 层读帧 / base 层隔离）全走这个类方法。
 // 皮肤 catalog 为过 parseCatalogData 的严格校验沿用了官方的 clip 与帧数 → 两套包在
 // 仓库里同名同位，共用一份就是互相顶替（切回鲸鱼娘得重下 16 个包，期间帧还是错角色）。
 // 实例用官方指定构造器建，参数照抄官方单例的 ivar（按名查表；BOOL 不能走 object_getIvar），
-// 根路径取官方算好的值，不自己拼 jbroot 字面量。必须在官方第一次调用前挂好：
+// 路径全部从官方根反解，不自己拼 jbroot 字面量。必须在官方第一次调用前挂好：
 // DFYBaseActions init 会拿返回的 store 对象登记观察者，挂晚了就绑在旧仓库上。
 
 static IMP dsm_orig_baseStore = NULL;
@@ -1157,20 +1157,32 @@ static BOOL DPYStoreFlag(id store, const char *name) {
 }
 
 static id DPYMakeSkinBaseStore(id official) {
-    NSString *root = DPYStoreObject(official, "_rootPath");
-    if (![root isKindOfClass:[NSString class]] || ![(NSString *)root length]) return nil;
-    NSString *skinRoot = [[(NSString *)root stringByDeletingLastPathComponent]
-                          stringByAppendingPathComponent:@"BaseActions-claude"];
-    id platformVar = DPYStoreObject(official, "_platformVarPath");
-    if (![platformVar isKindOfClass:[NSString class]] || ![(id)platformVar length]) return nil;
+    NSString *officialRoot = DPYStoreObject(official, "_rootPath");
+    NSString *officialVar = DPYStoreObject(official, "_platformVarPath");
+    if (![officialRoot isKindOfClass:[NSString class]] || !officialRoot.length ||
+        ![officialVar isKindOfClass:[NSString class]] || !officialVar.length ||
+        ![officialRoot hasPrefix:officialVar]) return nil;
+    // 官方布局硬约束（prepareRoot → FUN_00050128）：根目录必须字面等于
+    // platformVarPath + "/mobile/Library/Application Support/DafeiyuPet/BaseActions"，
+    // 而且实际使用的是 realpath(platformVarPath) + 同一后缀。所以独立仓库不能改目录名
+    // （build.37 实测 BaseActions-claude → 「platform-var-layout」12 次全败），
+    // 只能给它换一个"平台 var"目录，后缀照抄官方根。
+    NSString *suffix = [officialRoot substringFromIndex:officialVar.length];
+    BOOL writable = DPYStoreFlag(official, "_writable");
+    // "平台 var" 直接借用官方根的上一级（…/DafeiyuPet）：mobile 属主、必然存在，
+    // 不用预建目录，也不赌上一级 Application Support 的写权限。仓库会在它下面自己建
+    // mobile/Library/Application Support/DafeiyuPet/BaseActions，与官方的
+    // BaseActions/、ImportedActions/ 两个名字不冲突。
+    NSString *skinVar = [officialRoot stringByDeletingLastPathComponent];
+    NSString *skinRoot = [skinVar stringByAppendingString:suffix];
     // alloc 先落到 id：接收者若保持 Class 型，instancetype 会跟着变成 Class，实例方法查不到
     id allocated = [objc_getClass("DFYFrameImportStore") alloc];
     DFYFrameImportStore *store = [allocated initWithRootPath:skinRoot
-                                             platformVarPath:(NSString *)platformVar
-                                                   writable:DPYStoreFlag(official, "_writable")
+                                             platformVarPath:skinVar
+                                                   writable:writable
                                                    baseTier:YES];
-    DPYDiagLine([NSString stringWithFormat:@"skin base store: %@ (official=%@, writable=%d, ok=%d)",
-                 skinRoot, root, DPYStoreFlag(official, "_writable"), store != nil]);
+    DPYDiagLine([NSString stringWithFormat:@"skin base store: var=%@ root=%@ (writable=%d, ok=%d)",
+                 skinVar, skinRoot, writable, store != nil]);
     return store;
 }
 
@@ -1415,49 +1427,12 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
     return target;
 }
 
-/// 已有待生效的皮肤切换 → 问要不要现在注销
-- (void)dpy_confirmRespring:(NSString *)skin fromMenu:(id)menu {
-    NSString *name = [skin isEqualToString:@"claude"] ? @"Claude" : @"鲸鱼娘";
-    Class hostCls = objc_getClass("DFYHost");
-    id host = hostCls ? ((id (*)(id, SEL))objc_msgSend)((id)hostCls, sel_registerName("shared")) : nil;
-    id window = host ? ((id (*)(id, SEL))objc_msgSend)(host, sel_registerName("window")) : nil;
-    UIViewController *root = [window isKindOfClass:[UIWindow class]]
-        ? ((UIWindow *)window).rootViewController : nil;
-    while (root.presentedViewController) root = root.presentedViewController;
-    if (!root) {
-        dsm_status(@"菜单：找不到可弹窗的控制器，无法确认注销");
-        return;
-    }
-    UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:@"切换桌宠皮肤"
-                         message:[NSString stringWithFormat:@"注销后切换为 %@。", name]
-                  preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"稍后注销"
-                                               style:UIAlertActionStyleCancel
-                                             handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"现在注销"
-                                               style:UIAlertActionStyleDestructive
-                                             handler:^(UIAlertAction *action) {
-        // 等弹窗收场动画走完再退；exit(0) 不是崩溃，launchd 直接拉起 SpringBoard
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            exit(0);
-        });
-    }]];
-    ((void (*)(id, SEL))objc_msgSend)(menu, sel_registerName("dfy_close"));
-    [root presentViewController:alert animated:YES completion:nil];
-}
-
 - (void)dpy_menuTap:(UIButton *)sender {
     @try {
         if (sender.tag == DPYMenuTagSkin) {
-            NSString *boot = DPYBootSkin();
-            NSString *skin = DPYSkinPref();
-            if (![skin isEqualToString:boot]) {
-                [self dpy_confirmRespring:skin fromMenu:sender.superview.superview];
-                return;
-            }
-            NSString *next = [boot isEqualToString:@"claude"] ? @"off" : @"claude";
+            // 只翻 pref，不提供注销：从这里弹的 UIAlertController 在 SpringBoard 里点不动
+            // （build.36/37 实机），生效时机留给用户自己注销；标题里写清"注销后切换为 X"
+            NSString *next = [DPYSkinPref() isEqualToString:@"claude"] ? @"off" : @"claude";
             DPYSetPref(@"skin", next);
             dsm_status([NSString stringWithFormat:@"菜单：桌宠皮肤 → %@（注销后生效）", next]);
         } else if (sender.tag == DPYMenuTagProtocol) {
@@ -1511,7 +1486,8 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
             if (claudeNow == claudeNext) {
                 skinTitle = [NSString stringWithFormat:@"桌宠皮肤：%@", claudeNow ? @"Claude" : @"鲸鱼娘"];
             } else {
-                skinTitle = [NSString stringWithFormat:@"注销以切换为 %@", claudeNext ? @"Claude" : @"鲸鱼娘"];
+                // 待生效状态：再点一下可取消，不提供注销入口
+                skinTitle = [NSString stringWithFormat:@"桌宠皮肤：注销后切换为 %@", claudeNext ? @"Claude" : @"鲸鱼娘"];
             }
             dsm_menu_row(menu, skinTitle, DPYMenuTagSkin);
         }
