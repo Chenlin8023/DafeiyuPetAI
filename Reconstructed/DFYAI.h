@@ -53,6 +53,10 @@ typedef void (^DFYAICompletion)(id _Nullable content, NSError * _Nullable error)
 - (nullable NSData *)dfyai_takePendingImageForUserText:(NSString *)text;
 @end
 
+/// DPYEXT：HTTP 失败时挂在 error.userInfo 上的诊断串（方法 + URL + 脱敏请求体摘要：
+/// 图片 data URI 换占位、长文本截短，不含 API Key）。只给排障日志用，不是稳定接口。
+FOUNDATION_EXPORT NSString * const DFYAIErrorRequestInfoKey;
+
 @interface DFYAICompat : NSObject
 
 /// 对应原 ivar：_messages（NSMutableArray）/ _identity（NSString）。

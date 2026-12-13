@@ -2,6 +2,13 @@
 *.xm text eol=lf
 *.m text eol=lf
 *.plist text eol=lf
+# ⚠️ 上面那条只对 XML plist 成立。皮肤目录的 basic-webp.plist 是 Apple 二进制 plist（bplist），
+# 被 text 归一化会把内部 0D 0A 字节对压成 0A → 运行时解析失败 → 官方日志
+# 「basic-webp.plist 缺失或不安全，使用静态吉祥物」（build.30–36 待机静态的真因）。
+# 新增任何二进制资源都必须逐个路径标 -text，并用
+#   git show HEAD:<path> | cmp - <源文件>
+# 核对仓库字节与源文件一致。
+layout/Library/MobileSubstrate/DynamicLibraries/DafeiyuPetSkin-claude/basic-webp.plist -text
 Makefile text eol=lf
 control text eol=lf
 *.yml text eol=lf

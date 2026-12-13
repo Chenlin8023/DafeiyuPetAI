@@ -36,6 +36,9 @@ static const NSTimeInterval kDFYAIChatTimeout     = 45.0;
 static const NSTimeInterval kDFYAIModelsTimeout   = 20.0;
 
 static NSString * const kDFYAIErrorDomain = @"DafeiyuPet.AI";
+
+// DPYEXT：HTTP 失败时挂在 error.userInfo 上的诊断串，声明见 DFYAI.h
+NSString * const DFYAIErrorRequestInfoKey = @"DFYAIErrorRequestInfo";
 static NSString * const kDFYAIProviderOllama = @"ollama";
 static NSString * const kDFYAIIdentityFallback = @"invalid-configuration";
 static NSString * const kDFYAIProtocolDomain = @"com.chenlin8023.dafeiyupetai";
@@ -190,7 +193,16 @@ static id DFYAIMessageObject(NSString *role, NSString *text, NSData * _Nullable 
             parts = @[ @{@"type": @"text", @"text": text ?: @""},
                        @{@"type": @"image_url", @"image_url": @{@"url": uri}} ];
         }
+        if (responses) {
+            return @{@"type": @"message", @"role": role, @"content": parts};
+        }
         return @{@"role": role, @"content": parts};
+    }
+    // DPYEXT：Responses 的 input 条目一律用带 type 的标准 message 项。省略 type 的
+    // EasyInputMessage 只有官方端点宽松接受，按 type 解析的中转站会直接 400。
+    if (responses) {
+        return @{@"type": @"message", @"role": role,
+                 @"content": @[ @{@"type": @"input_text", @"text": text ?: @""} ]};
     }
     return @{@"role": role, @"content": text ?: @""};
 }
@@ -220,6 +232,65 @@ static NSString * _Nullable DFYAIAPIErrorText(id _Nullable json) {
     return nil;
 }
 
+/// DPYEXT：响应体不是 JSON 时（网关的 HTML 404/502 页等）从原文里抠一句可读的错误。
+static NSString * _Nullable DFYAIRawErrorText(NSData *data) {
+    if (!data.length) return nil;
+    NSString *s = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (!s.length) return nil;
+    NSRange open = [s rangeOfString:@"<title" options:NSCaseInsensitiveSearch];
+    if (open.location != NSNotFound) {
+        NSRange rest = NSMakeRange(open.location, s.length - open.location);
+        NSRange start = [s rangeOfString:@">" options:0 range:rest];
+        NSRange end = [s rangeOfString:@"</title>" options:NSCaseInsensitiveSearch range:rest];
+        if (start.location != NSNotFound && end.location > start.location + 1) {
+            return [[s substringWithRange:NSMakeRange(start.location + 1, end.location - start.location - 1)]
+                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        }
+    }
+    s = [[s componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+         componentsJoinedByString:@" "];
+    s = [s stringByReplacingOccurrencesOfString:@"<[^>]*>" withString:@""
+                                             options:NSRegularExpressionSearch
+                                               range:NSMakeRange(0, s.length)];
+    return s.length ? s : nil;
+}
+
+/// DPYEXT：请求体脱敏摘要——只留结构：图片 data URI 换占位、长文本截短。
+/// HTTP 4xx 时挂到 error.userInfo[DFYAIErrorRequestInfoKey]，排障日志用（不含 API Key）。
+static id DFYAIRequestDebugValue(id value) {
+    if ([value isKindOfClass:[NSString class]]) {
+        NSString *s = value;
+        if ([s hasPrefix:@"data:image"]) {
+            return [NSString stringWithFormat:@"<image %lu chars>", (unsigned long)s.length];
+        }
+        if (s.length > 120) return [[s substringToIndex:120] stringByAppendingString:@"…"];
+        return s;
+    }
+    if ([value isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary *out = [NSMutableDictionary dictionary];
+        [(NSDictionary *)value enumerateKeysAndObjectsUsingBlock:^(id key, id obj, BOOL *stop) {
+            out[key] = DFYAIRequestDebugValue(obj);
+        }];
+        return out;
+    }
+    if ([value isKindOfClass:[NSArray class]]) {
+        NSMutableArray *out = [NSMutableArray array];
+        for (id item in (NSArray *)value) [out addObject:DFYAIRequestDebugValue(item)];
+        return out;
+    }
+    return value;
+}
+
+static NSString *DFYAIRequestInfo(NSURLRequest *request, NSDictionary *body) {
+    NSData *json = [NSJSONSerialization dataWithJSONObject:DFYAIRequestDebugValue(body)
+                                                   options:NSJSONWritingSortedKeys
+                                                     error:NULL];
+    NSString *text = json ? [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] : nil;
+    if (text.length > 900) text = [[text substringToIndex:900] stringByAppendingString:@"…"];
+    return [NSString stringWithFormat:@"%@ %@ | %@", request.HTTPMethod ?: @"?",
+            request.URL.absoluteString ?: @"?", text ?: @"?"];
+}
+
 #pragma mark - 模型拉取任务（对应 DFYAIModelTask）
 
 @implementation DFYAIModelTaskCompat
@@ -241,6 +312,7 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
 @property (nonatomic, copy, nullable) NSString *identity;
 @property (nonatomic, copy, nullable) DFYAITransportBlock completion;
 @property (nonatomic, assign) BOOL finished;
+@property (nonatomic, assign) NSInteger httpStatus;   // DPYEXT：≥300 时留着读完响应体再报错
 - (NSURLSessionDataTask *)startRequest:(NSURLRequest *)request
                               identity:(NSString *)identity
                               complete:(DFYAITransportBlock)complete;
@@ -297,14 +369,12 @@ didReceiveChallenge:(NSURLAuthenticationChallenge *)challenge
      completionHandler:(void (^)(NSURLSessionResponseDisposition))completionHandler {
     if (!self.failure && [response isKindOfClass:[NSHTTPURLResponse class]]) {
         NSInteger status = ((NSHTTPURLResponse *)response).statusCode;
-        if (status >= 300) {
-            NSString *text;
-            if (status == 401 || status == 403) {
-                text = @"API Key 无效、已过期或无权限";
-            } else {
-                text = [NSString stringWithFormat:@"HTTP %ld", (long)status];
-            }
-            self.failure = DFYAIError(status, text);
+        if (status == 401 || status == 403) {
+            self.failure = DFYAIError(status, @"API Key 无效、已过期或无权限");
+        } else if (status >= 300) {
+            // DPYEXT：其余错误码不在这里取消——响应体里有服务端的拒绝原因
+            // （参数不支持 / 路径不对 / 模型不存在…），读完再报，否则只能看到一个裸状态码。
+            self.httpStatus = status;
         }
     }
     if (response.expectedContentLength > (long long)kDFYAIMaxResponseBytes) {
@@ -357,7 +427,16 @@ didCompleteWithError:(NSError * _Nullable)error {
         if (buf.length) {
             json = [NSJSONSerialization JSONObjectWithData:buf options:0 error:&jsonError];
         }
-        if (![json isKindOfClass:[NSDictionary class]]) {
+        if (self.httpStatus >= 300) {
+            // DPYEXT：把服务端错误原文（error.message / message，非 JSON 则取页面标题）带出来，最多 240 字
+            NSString *detail = DFYAIAPIErrorText(json);
+            if (!detail.length) detail = DFYAIRawErrorText(buf);
+            if (detail.length > 240) detail = [[detail substringToIndex:240] stringByAppendingString:@"…"];
+            NSString *text = [NSString stringWithFormat:@"HTTP %ld", (long)self.httpStatus];
+            if (detail.length) text = [text stringByAppendingFormat:@": %@", detail];
+            outError = DFYAIError(self.httpStatus, text);
+            json = nil;
+        } else if (![json isKindOfClass:[NSDictionary class]]) {
             json = nil;
             outError = DFYAIError(DFYAIErrorBadJSON, @"响应不是合法 JSON 对象");
         }
@@ -579,9 +658,10 @@ didCompleteWithError:(NSError * _Nullable)error {
     body[@"model"] = model ?: @"";
     body[@"stream"] = @NO;
     if (responses) {
+        // DPYEXT：Responses 不带 temperature —— 推理模型（o 系 / gpt-5 等）收到就 400
+        // 「Unsupported parameter」，普通模型用服务端默认值即可。
         body[@"input"] = messages;
         body[@"max_output_tokens"] = @(maxTokens);
-        body[@"temperature"] = @(temperature);
     } else {
         body[@"messages"] = messages;
         if (ollama) {
@@ -639,6 +719,14 @@ didCompleteWithError:(NSError * _Nullable)error {
                 clean = nil;
             }
             content = clean;
+        }
+
+        // DPYEXT：HTTP 失败把「方法 + URL + 脱敏请求体」挂到 userInfo，给排障日志用
+        if (outError && [outError.domain isEqualToString:kDFYAIErrorDomain] &&
+            outError.code >= 300 && outError.code < 1000) {
+            NSMutableDictionary *info = [outError.userInfo mutableCopy] ?: [NSMutableDictionary dictionary];
+            info[DFYAIErrorRequestInfoKey] = DFYAIRequestInfo(request, body);
+            outError = [NSError errorWithDomain:outError.domain code:outError.code userInfo:info];
         }
 
         if (completion) completion(content, outError);
