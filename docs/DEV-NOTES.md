@@ -71,7 +71,7 @@
   失败请求多一行 `mirror request: METHOD URL | 脱敏请求体`（图片换占位），流式再附
   `stream events=N first=… bytes=… text=… err=…`。挂点 `error.userInfo[DFYAIErrorRequestInfoKey]`。
 - 崩溃定案（build.22）：从主包拿到的 block 参数只要异步使用，先显式 `copy`（栈 block 的 retain 是 no-op）。
-- **记忆系统（build.42 定案，2026-12-14）**：原版 6 轮上限在 `DFYAI::request:history:complete_`
+- **记忆系统（build.42→43 迭代定案，2026-12-14/15）**：原版 6 轮上限在 `DFYAI::request:history:complete_`
   内写死（`count < 0xd` 否则留末 12 条）；面板 `_messages` 本身全量增长（官方记忆三件套存
   DFYPreferences 字典：`enabled`/`history`/`identity` = 记忆开关/关键记忆对/人设，init 回灌、
   identity 变化时清空重写）。注意官方回灌用的是 `FUN_0001ef54`（user/assistant 成对 + 单条限长
@@ -80,9 +80,20 @@
   镜像请求前设窗口（pref `ctxRounds` 6/12/20/50/0）并注入 `.dafeiyupetai.memory.json` 摘要；
   窗口外旧消息 ≥ 上次压缩源 +6 条时后台 AI 压缩（独立 DFYAICompat 实例、g_memCompressing 防重入）。
   落盘三件：`chat.json`（cap 500）/`chat.txt`（人读）/`memory.json`（摘要缓存），全在 Preferences 域。
-  菜单四行：上下文轮数循环 / 自动压缩开关（pref `autoCompress` 默认开）/ 立即压缩（保留最近 2 轮）/
-  聊天记录管理（DPYChatViewerVC 浏览 txt + 摘要、复制/清空/关闭）。清除聊天记录必须连 `memory.json`
-  一起删，否则旧摘要阴魂不散。
+  菜单折叠收纳：默认 4 行（协议/引擎/聊天记录管理/更多▸），「更多设置」展开高级行（上下文/压缩/
+  清除/收起▲），pref `menuAdvanced`。
+  **build.43 三大坑（实机实锤，勿回退）**：
+  ① **瞬时空面板会覆盖存档**——带图发送/气泡输入路径下 presentChatText 在 messages 还没追加时就
+  触发 save，`chat save: 0 条` 直接把 chat.json 清零（「打开对话后历史被抹掉」的真凶）。
+  对策：存档 grow-only 合并（只增不删，清空只走菜单显式操作）。
+  ② **双重回灌叠加**——官方 DFYPreferences 记忆回灌 + 我们 chat.json 回灌给同一面板灌两份
+  （实机 4 条变 8 条），显示与发送都重复。对策：面板 init 一律以 chat.json 为唯一事实源重建
+  （removeAll+重建），并 pin `dfyIdentity` = 官方 providerIdentity（官方在 identity 不匹配时
+  整段清空 messages——抹掉历史的另一半元凶）；另在保存与发送前各做一次去重
+  （相邻重复合并 + 整块对折 [A A]→[A]，`DPYDedupePairs`）。
+  ③ **UIKit modal 在 SpringBoard 不可靠**——present 的模态路由坏：全屏盖脸、按钮点不动、触摸穿透
+  （与 UIAlertController 点不动同根）。对策：管理视图 = 宿主窗口内浮动卡片（全屏遮罩容器拦截穿透 +
+  点遮罩关闭 + 静态强引用保持 target 存活）。
 
 ## 5. UI / 菜单约束
 
