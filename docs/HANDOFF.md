@@ -1,4 +1,4 @@
-# HANDOFF — DafeiyuPetAI 交接文档（2026-12-14）
+# HANDOFF — DafeiyuPetAI 交接文档（2026-12-14 晚，皮肤线已转向鲸鱼娘）
 
 > 给接手的模型/开发者：本文是唯一需要先读的状态总览；坑与定案细节在 `docs/DEV-NOTES.md`，
 > 硬规则在仓库根 `AGENTS.md`（iOS-Tweaks 工作区级）与 `../../AGENTS.md`。记忆库索引
@@ -6,10 +6,17 @@
 
 ## 1. 一句话现状
 
-换肤（b 方案）与 AI 引擎两条线均已实机闭环：设备现役 **build.40**（commit `bfd16d0`），
-切 Claude 桌宠 → 16 个基础包本地直喂自动安装 → 待机/游走/动作库全 Claude；
-Responses（Codex 流式线格式）对中转站 openminds.one 通信正常。
-仓库 HEAD = `afa3dc5`（= build.40 内容 + 安装钩子重试上限 + docs），**已推送，尚未出包装机**。
+**皮肤线已按用户指示转向鲸鱼娘**（2026-12-14：不再设计皮肤素材、Claude 负载出包、deb 控重）：
+Claude 皮肤 payload（16 zip + mascot + plist/catalog，~35 MB）与 sidecar 已从 layout 删除，
+postinst 已删；`DPYBootSkin` 门控「pref=claude 但负载不在 → 按鲸鱼娘生效」，皮肤代码全数休眠
+（用户 Filza 手工放回 `DafeiyuPetSkin-claude/` 即可复活，含长按菜单皮肤行）。
+鲸鱼娘态下解析器反向过滤此前批量导入的 166 个 Claude 动作（`claude-001..166` 前缀精确集），
+公共仓库本身不动。回环包源线程已删除。同一构建（HEAD `feb96a3`，CI run 49280952430）还带上：
+PHPicker 全分辨率图片输入（UIImagePickerController 在 SB 无相册权限、只回 ≤4 KB 缩略图，
+是「4096 字节」问题头号嫌疑，待实机日志验证）+ 键盘避让（面板整体上移）+ 发送气泡缩略图
++ 历史文本 📷 标记 + 聊天记录 JSON 落盘/续接/菜单清除（`.dafeiyupetai.chat.json`）。
+AI 引擎线不变：Responses（Codex 流式）对 openminds.one 正常。**"一次只改一个变量"在
+2026-12-14 用户明确豁免（要求一趟出门期间完成尽可能多任务、回来测一个 CI 包）。**
 
 ## 2. 坐标
 
@@ -51,24 +58,30 @@ Responses（Codex 流式线格式）对中转站 openminds.one 通信正常。
 6. **诊断**：`.diag-sb` + `.status` 两份日志，每个钩子分支都有自证行；HTTP 失败透出服务端原文 +
    `mirror request:` 诊断行（含流式 events/first/bytes）。
 
-## 5. 用户排定的待办（2026-12-14，顺序即优先级）
+## 5. 待办（2026-12-14 晚更新：1–3、5 已进 `feb96a3` 构建，全部待实机验证）
 
-1. **图片输入的键盘避让**：入口 `dsm_presentImagePicker`（现为 UIImagePickerController，扰乱
-   firstResponder）；方向=换 PHPickerViewController + 面板键盘避让。
-2. **聊天记录历史图片缩略图**：图文件与索引在 `DPYImageStore`（`/var/mobile/Library/Preferences/.dafeiyupetai.images/`，
-   index.json 按用户文本绑定）；官方历史 UI（DFYChatPanel）不显示图，需 hook 其 cell 渲染加缩略图。
-3. **图片导入大小问题（用户报「不超过 4096 字节」）**：先实机复现定位是哪层截的
-   （候选：`DPYCompressImage`/`DPYResizedJPEG` 压缩链、`kDFYAIMaxBodyBytesMedia` 4 MiB、
-   官方输入 8192 字符限制、面板对 base64 的处理）；修复目标=图能完整进模型。
-4. **皮肤包快捷导入/自由切换**：现 Skin 目录写死 `DafeiyuPetSkin-claude`（`DPYSkinDir`）；
-   方向=扫描 `<dylib 目录>/DafeiyuPetSkin-*` + 菜单动态列出 + 每肤一仓库
-   （平台 var 命名要按皮肤名区分，注意 §2.3 布局约束）。
-5. **聊天记录备份与删除**：现状 `_messages` 内存态、无持久化；方向=JSON 落盘
-   （Preferences 域或 Documents）+ 删除 UI + 续接对话（结合 DPYImageStore 的图绑定迁移）。
+1. **图片输入**：✅已改 PHPickerViewController（免权限、全分辨率）+ 取图焦点归还 +
+   键盘避让（`UIKeyboardWillChangeFrame` → 面板上移）。**实机验证点**：PHPicker 在
+   SpringBoard 能否弹出（风险点，日志自证）、`PHPicker 原图 WxH → 压缩 N bytes` 是否为
+   全分辨率（若仍是 ~4 KB，4096 问题在压缩链/面板层，继续往下剥）。
+2. **聊天历史图片**：官方历史是**纯文本拼接**（`dfy_renderHistory` → `dfyReply` 标签），
+   没有 cell；已实现发送气泡右下角缩略图（`dfySentBubble` 内 tag 子视图，
+   `dfy_layoutChatContents` 钩子对齐）+ 历史文本 📷 标记（`history marks:` 日志）。
+   历史视图内嵌真缩略图未做（需 layoutManager 定位，收益/风险比低，先看实机反馈）。
+3. **4096 字节问题**：主修=换 PHPicker（UIImagePickerController 在 SB 无相册授权、
+   只回低分辨率缩略图——`PHPicker 原图 … → 压缩 … bytes` 一行即可证实/证伪）。
+   若换后仍小：候选余下 DPYCompressImage（150 KB 目标、1024/768/512 三档）、
+   kDFYAIMaxBodyBytesMedia 4 MiB、官方 8192 字符限制。
+4. **皮肤包自由切换**：**按用户指示取消**（不再设计皮肤素材、不再需要 claude）。
+   遗留：设备上 shadow base store（`…/DafeiyuPet/mobile/…/BaseActions`，16 个 Claude 基础包）
+   与公共仓库 166 个 Claude 动作仍在盘上（前者休眠、后者被解析器过滤）；
+   166 代次重校验（注销后 ~80 s 磁盘+CPU）仍在，属官方固有行为。
+5. **聊天记录备份与删除**：✅已实现——`dsm_chatSave`（每条收发后落盘，最多 60 条）、
+   `dsm_hooked_panelInit` 续接（面板 messages 空时回灌）、长按菜单「清除聊天记录与图片」
+   （连 DPYImageStore 绑定一起清，防老文本触发历史图回填）。
 
-其他未收尾：`responses+图片` 的 SSE 路径未实机回归；`afa3dc5`（重试上限）未装机——下次出包自然带上；
-皮肤回环服务器线程已无流量（本地直喂后闲置），做第 4 项时顺手关停；Claude 身形的待机/动作尺寸调优；
-分支未合 main、未上越狱源站（都要用户批准）。
+其他未收尾：`responses+图片` 的 SSE 路径未实机回归（PHPicker 全分辨率图一到位就该跑一发）；
+分支仍未合 main、未上越狱源站（都要用户批准）。
 
 ## 6. 硬禁区（违反即返工，细节见 DEV-NOTES）
 
