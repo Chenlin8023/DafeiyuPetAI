@@ -114,7 +114,37 @@
   `resolver feed: 过滤 N 个鲸鱼娘条目`、`mirror request: … || stream events=…`。
 - 没有日志的失败等于永远查不出来：每个钩子的每个分支都要落一行。
 
-## 7. 发热 / CPU 排查结论（2026-12-14）
+## 7. 遗留需求清单（2026-12-15 用户提出，按优先级）
+
+1. **设置去重/重构**：旧版记忆设置（官方 DFYPreferences 三件套 enabled/history/identity）与
+   增强设置（ctxRounds/autoCompress/memory.json）语义重叠，需统一成一个设置面。
+2. **官方菜单其余节折叠**：「AI 增强」节已折叠收纳；官方原生节（间隔/心情等）未收纳——
+   需深挖 DFYPetMenu 的节构建流程（`dfy_rebuild` 只重建主页面尾部追加段，官方节在更早的构建路径）。
+3. **多会话/清理规则细分**：目前「清除聊天记录与图片」是全局操作；多份聊天记录 + 各自对话
+   图片绑定时需要按会话粒度清理（依赖多会话存档结构设计）。
+4. **系统提示词 / 常驻记忆编辑 UI**：官方 persona（DFYPreferences identity + DFYAIConfiguration
+   prompt）目前只能跟随官方配置；需要增强侧可编辑的系统提示词 + 常驻记忆（不经压缩、每请求必带）。
+   实现挂点已具备：引擎 memoryPrefix 就是常驻记忆通道，补一个编辑 UI 与独立存储即可。
+5. **管理视图宿主**：DFYHost.view 是实测可收触摸的挂点（选项气泡同款）；`host.window` 会穿透
+   且引发 respring——勿回退（build.44 定案）。
+
+## 8. 下一步大方向（2026-12-15 规划，待用户拍板）
+
+**结论：不需要「重新反编译」——`analysis/minis-dafeiyupet-172/work/decompiled.c` 已经是全量
+反编译产物（7 万+ 行）。缺的是对五个关键类的成体系精读与接口文档化。**
+
+规划四阶段：
+- **A（build.44 热修，已完成）**：providerIdentity 实例方法修正 + 管理视图挂 DFYHost.view +
+  resolver 日志防刷屏。
+- **B（深读成文，纯读码不产码）**：精读 decompiled.c 中 DFYChatPanel（全量）、DFYPetMenu、
+  DFYAIConfiguration、DFYPreferences、DFYHost 五个类，产出《接口与布局文档》：每类的方法表、
+  ivar 表、调用关系、布局流程（dfy_rebuild/dfy_place 细节、卡片层级）、可挂载点清单。
+  这是后续一切重构的图纸。
+- **C（设计定案，写文档不写码）**：基于 B 的图纸做四件事的设计——设置面板统一（消灭新旧重复）、
+  官方菜单全节折叠、多会话存档结构（含图片绑定归属）、系统提示词/常驻记忆编辑 UI。
+- **D（实施）**：按 C 的定案分批出包，每批独立可验证。
+
+## 9. 发热 / CPU 排查结论（2026-12-14）
 
 - 插件无常驻定时器/轮询；所有 `dispatch_after` 重试链都有上限并在完成后停止；唯一线程是皮肤回环
   服务（阻塞 accept，闲置 0% CPU；本地直喂后已无流量）。
