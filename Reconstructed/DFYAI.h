@@ -69,6 +69,12 @@ FOUNDATION_EXPORT NSString * const DFYAIErrorRequestInfoKey;
 @property (nonatomic, weak, nullable) id<DFYAIMediaSource> mediaSource;
 /// DPYEXT：单次请求最多回填几张历史图片（默认 2，控制 token / 体积）。
 @property (nonatomic, assign) NSInteger maxHistoryImages;
+/// DPYEXT：单次请求携带的历史条数上限（0 = 不限制）。默认 12，对齐原版行为
+/// （原版在 request:history:complete: 内写死保留末 12 条 = 6 轮）。
+@property (nonatomic, assign) NSUInteger maxHistoryItems;
+/// DPYEXT：早期对话的记忆摘要（{role, content} 字典数组），插在系统提示之后、
+/// 历史窗口之前，让窗口外的旧对话以要点形式继续生效。
+@property (nonatomic, copy, nullable) NSArray<NSDictionary *> *memoryPrefix;
 
 + (instancetype)shared;
 

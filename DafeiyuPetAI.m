@@ -50,6 +50,8 @@ static NSString * const kPrefsDomain   = @"com.chenlin8023.dafeiyupetai";
 static NSString * const kMediaDir      = @"/var/mobile/Library/Preferences/.dafeiyupetai.images";
 static NSString * const kMediaIndex    = @"/var/mobile/Library/Preferences/.dafeiyupetai.images/index.json";
 static NSString * const kChatSavePath  = @"/var/mobile/Library/Preferences/.dafeiyupetai.chat.json";
+static NSString * const kChatTextPath  = @"/var/mobile/Library/Preferences/.dafeiyupetai.chat.txt";
+static NSString * const kMemoryPath    = @"/var/mobile/Library/Preferences/.dafeiyupetai.memory.json";
 
 static void DPYDiagLine(NSString *s);   // 定义在 store diag 一节；这里的键盘/缩略图/持久化代码先用
 static NSString *DPYBootSkin(void);    // 定义在皮肤一节；loader 合并门控先用
@@ -676,8 +678,9 @@ static void dsm_chatSave(id panel) {
         id msgs = panel ? ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("messages")) : nil;
         if (![msgs isKindOfClass:[NSArray class]]) return;
         NSArray *all = (NSArray *)msgs;
-        NSUInteger start = all.count > 60 ? all.count - 60 : 0;
+        NSUInteger start = all.count > 500 ? all.count - 500 : 0;
         NSMutableArray *out = [NSMutableArray array];
+        NSMutableString *readable = [NSMutableString string];
         for (NSUInteger i = start; i < all.count; i++) {
             id item = all[i];
             if (![item isKindOfClass:[NSDictionary class]]) continue;
@@ -688,9 +691,13 @@ static void dsm_chatSave(id panel) {
                 ![(NSString *)role isEqualToString:@"assistant"]) continue;
             if (![(NSString *)content length] || [(NSString *)content length] > 8192) continue;
             [out addObject:@{@"role": role, @"content": content}];
+            [readable appendFormat:@"%@：%@\n\n",
+                [(NSString *)role isEqualToString:@"user"] ? @"我" : @"AI", content];
         }
         NSData *data = [NSJSONSerialization dataWithJSONObject:out options:0 error:NULL];
         BOOL ok = data ? [data writeToFile:kChatSavePath atomically:YES] : NO;
+        // 人读版：与 json 同步落盘，方便直接查看（菜单「聊天记录管理」也读它）
+        if (readable.length) [readable writeToFile:kChatTextPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
         dsm_status([NSString stringWithFormat:@"chat save: %lu 条%@", (unsigned long)out.count, ok ? @"" : @"（写盘失败）"]);
     } @catch (NSException *e) {
         dsm_status([NSString stringWithFormat:@"chat save exception: %@", e]);
@@ -917,6 +924,137 @@ static void DPYRenderOptions(id panel, NSArray *options) {
 }
 
 // ============================================================
+#pragma mark - 上下文窗口 + 记忆压缩（原版只有末 12 条 = 6 轮；窗口外旧对话压成摘要前缀）
+// ============================================================
+//
+// 原版 DFYAI::request:history:complete: 写死只带末 12 条历史（6 轮）。
+// 复原引擎已开放 maxHistoryItems（0=不限）与 memoryPrefix（{role,content} 摘要前缀）。
+// 本节：
+//   · ctxRounds pref：6/12/20/50/全部(0)，长按菜单循环
+//   · 自动压缩：窗口外旧消息 ≥ 上次压缩后新增 6 条时，后台调 AI 生成要点摘要，
+//     缓存 .dafeiyupetai.memory.json {summary, srcCount, updatedAt}；请求组装时作为
+//     system 前缀注入，让旧对话以要点形式继续生效
+//   · 菜单可手动触发压缩 / 开关自动压缩 / 打开聊天记录管理视图
+
+static NSInteger DPYCtxRoundsPref(void) {
+    id value = DPYPref(@"ctxRounds");
+    if ([value respondsToSelector:@selector(longLongValue)]) {
+        return (NSInteger)[(NSNumber *)value longLongValue];
+    }
+    return 6;   // 默认对齐原版
+}
+
+static BOOL DPYAutoCompressOn(void) {
+    id value = DPYPref(@"autoCompress");
+    if ([value isKindOfClass:[NSNumber class]]) return [(NSNumber *)value boolValue];
+    return YES;   // 默认开
+}
+
+static NSDictionary *DPYMemoryLoad(void) {
+    NSData *data = [NSData dataWithContentsOfFile:kMemoryPath];
+    if (!data.length) return nil;
+    id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+    return [json isKindOfClass:[NSDictionary class]] ? (NSDictionary *)json : nil;
+}
+
+static BOOL DPYMemorySave(NSString *summary, NSInteger srcCount) {
+    NSDictionary *dict = @{@"summary": summary ?: @"",
+                           @"srcCount": @(srcCount),
+                           @"updatedAt": [NSDate date]};
+    NSData *data = [NSJSONSerialization dataWithJSONObject:dict options:0 error:NULL];
+    return data ? [data writeToFile:kMemoryPath atomically:YES] : NO;
+}
+
+/// 把旧消息压成要点文本（限长：单条 400 字、总量 6000 字、最多 120 条）
+static NSString *DPYMemoryTranscript(NSArray<NSDictionary *> *older) {
+    NSMutableString *out = [NSMutableString string];
+    NSUInteger count = MIN(older.count, (NSUInteger)120);
+    for (NSUInteger i = older.count - count; i < older.count; i++) {
+        NSDictionary *item = older[i];
+        if (![item isKindOfClass:[NSDictionary class]]) continue;
+        NSString *role = ((NSDictionary *)item)[@"role"];
+        NSString *content = ((NSDictionary *)item)[@"content"];
+        if (![role isKindOfClass:[NSString class]] || ![content isKindOfClass:[NSString class]]) continue;
+        NSString *who = [role isEqualToString:@"user"] ? @"主人" : @"桌宠";
+        NSString *body = [(NSString *)content length] > 400
+            ? [((NSString *)content) substringToIndex:400] : (NSString *)content;
+        [out appendFormat:@"%@：%@\n", who, body];
+        if (out.length > 6000) break;
+    }
+    return out;
+}
+
+static BOOL g_memCompressing = NO;
+
+static void DPYCompressMemory(NSArray<NSDictionary *> *older, BOOL manual) {
+    if (g_memCompressing) {
+        if (manual) dsm_status(@"记忆压缩：已有一次压缩在进行，请稍候");
+        return;
+    }
+    NSString *transcript = DPYMemoryTranscript(older);
+    if (transcript.length < 10) {
+        if (manual) dsm_status(@"记忆压缩：窗口外没有可压缩的对话");
+        return;
+    }
+    g_memCompressing = YES;
+    dsm_status([NSString stringWithFormat:@"记忆压缩：开始（%lu 条旧对话）", (unsigned long)older.count]);
+    NSString *prompt = [NSString stringWithFormat:
+        @"把以下与桌宠的早期对话压缩成简洁的中文要点备忘，保留：人名、称呼、主人的偏好与习惯、"
+        "约定或承诺、未完成的话题。控制在 300 字内，用「- 」列表。"
+        "直接输出要点正文，不要输出 JSON 选项，不要寒暄：\n\n%@", transcript];
+
+    DFYAICompat *ai = [[DFYAICompat alloc] init];
+    ai.protocolOverride = DPYProtocolPref();
+    ai.maxHistoryItems = 0;
+    ai.memoryPrefix = nil;
+    ai.mediaSource = nil;
+    [ai request:prompt history:nil complete:^(id content, NSError *error) {
+        g_memCompressing = NO;
+        if (error) {
+            dsm_status([NSString stringWithFormat:@"记忆压缩失败: %@", error.localizedDescription ?: @"?"]);
+            return;
+        }
+        NSString *summary = [content isKindOfClass:[NSString class]] ? DPYProcessReplyText(content) : nil;
+        if (!summary.length) {
+            dsm_status(@"记忆压缩失败: 摘要为空");
+            return;
+        }
+        NSInteger srcCount = (NSInteger)older.count;
+        DPYMemorySave(summary, srcCount);
+        dsm_status([NSString stringWithFormat:@"记忆压缩完成：%ld 条旧对话 → 摘要 %lu 字（下次请求生效）",
+                    (long)srcCount, (unsigned long)summary.length]);
+    }];
+}
+
+/// 请求组装前调用：设置 ai.maxHistoryItems / ai.memoryPrefix，并按需触发自动压缩。
+static void DPYApplyContextPolicy(DFYAICompat *ai, NSArray *historyItems) {
+    NSInteger rounds = DPYCtxRoundsPref();
+    NSUInteger window = rounds <= 0 ? 0 : (NSUInteger)rounds * 2;   // 0 = 全部（不截断）
+    ai.maxHistoryItems = window;
+
+    NSDictionary *mem = DPYMemoryLoad();
+    NSString *summary = [mem isKindOfClass:[NSDictionary class]] ? mem[@"summary"] : nil;
+    if ([summary isKindOfClass:[NSString class]] && summary.length) {
+        ai.memoryPrefix = @[@{@"role": @"system",
+                              @"content": [NSString stringWithFormat:
+                                           @"[早期对话记忆摘要，仅供参考]\n%@", (NSString *)summary]}];
+    } else {
+        ai.memoryPrefix = nil;
+    }
+
+    if (!DPYAutoCompressOn() || window == 0 ||
+        ![historyItems isKindOfClass:[NSArray class]] || historyItems.count <= window) {
+        return;
+    }
+    NSArray *older = [historyItems subarrayWithRange:NSMakeRange(0, historyItems.count - window)];
+    NSInteger srcCount = [mem isKindOfClass:[NSDictionary class]]
+        ? [(NSNumber *)mem[@"srcCount"] integerValue] : 0;
+    if ((NSInteger)older.count >= srcCount + 6) {
+        DPYCompressMemory(older, NO);
+    }
+}
+
+// ============================================================
 #pragma mark - swizzle：DFYAI request:history:complete:
 // ============================================================
 
@@ -961,6 +1099,8 @@ static id dsm_hooked_request(id self, SEL _cmd, id text, id history, id completi
     DFYAICompat *ai = [DFYAICompat shared];
     ai.mediaSource = store;
     ai.protocolOverride = protocol;
+    // 上下文窗口 + 记忆摘要前缀 + 窗口外旧对话的自动压缩（详见「上下文窗口 + 记忆压缩」一节）
+    DPYApplyContextPolicy(ai, [history isKindOfClass:[NSArray class]] ? (NSArray *)history : nil);
 
     dsm_status([NSString stringWithFormat:@"engine: %@ (protocol=%@%@)",
                 @"mirror", protocol, hasPendingImage ? @", 带图" : @""]);
@@ -1853,7 +1993,117 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
     DPYMenuTagProtocol = 0x9002,
     DPYMenuTagEngine = 0x9003,
     DPYMenuTagClearChat = 0x9004,
+    DPYMenuTagCtx = 0x9005,
+    DPYMenuTagMemToggle = 0x9006,
+    DPYMenuTagMemNow = 0x9007,
+    DPYMenuTagChatMgr = 0x9008,
 };
+
+// ------------------------------------------------------------
+// 聊天记录管理视图：只读浏览（.chat.txt）+ 复制 / 清空 / 关闭
+// ------------------------------------------------------------
+
+@interface DPYChatViewerVC : UIViewController
+@end
+
+@implementation DPYChatViewerVC
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    CGRect bounds = self.view.bounds;
+    self.view.backgroundColor = [UIColor colorWithWhite:0.09 alpha:1.0];
+    self.view.layer.cornerRadius = 16.0;
+    self.view.clipsToBounds = YES;
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16.0, 12.0, bounds.size.width - 32.0, 24.0)];
+    title.text = @"聊天记录";
+    title.textColor = UIColor.whiteColor;
+    title.font = [UIFont boldSystemFontOfSize:17.0];
+    [self.view addSubview:title];
+
+    UITextView *body = [[UITextView alloc] initWithFrame:CGRectMake(12.0, 42.0, bounds.size.width - 24.0,
+                                                                    bounds.size.height - 92.0)];
+    body.backgroundColor = [UIColor colorWithWhite:0.14 alpha:1.0];
+    body.textColor = UIColor.whiteColor;
+    body.font = [UIFont systemFontOfSize:13.0];
+    body.layer.cornerRadius = 8.0;
+    body.editable = NO;
+    NSString *text = [NSString stringWithContentsOfFile:kChatTextPath
+                                               encoding:NSUTF8StringEncoding error:NULL];
+    NSString *memory = DPYMemoryLoad()[@"summary"];
+    NSMutableString *shown = [NSMutableString string];
+    if (![text isKindOfClass:[NSString class]] || !text.length) {
+        [shown appendString:@"（暂无聊天记录）\n"];
+    } else {
+        [shown appendString:(NSString *)text];
+    }
+    if ([memory isKindOfClass:[NSString class]] && memory.length) {
+        [shown appendFormat:@"\n—— 记忆摘要（%lu 字，窗口外旧对话）——\n%@\n",
+            (unsigned long)memory.length, memory];
+    }
+    body.text = shown;
+    [self.view addSubview:body];
+
+    CGFloat bw = (bounds.size.width - 40.0) / 3.0;
+    void (^buttons)(NSString *, CGFloat, SEL) = ^(NSString *label, CGFloat x, SEL action) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        b.frame = CGRectMake(x, bounds.size.height - 42.0, bw, 34.0);
+        b.layer.cornerRadius = 8.0;
+        b.backgroundColor = [UIColor colorWithWhite:0.22 alpha:1.0];
+        [b setTitle:label forState:UIControlStateNormal];
+        [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+        [self.view addSubview:b];
+    };
+    buttons(@"复制", 12.0, @selector(copyAll:));
+    buttons(@"清空", 12.0 + bw + 8.0, @selector(clearAll:));
+    buttons(@"关闭", 12.0 + (bw + 8.0) * 2.0, @selector(close:));
+}
+
+- (void)copyAll:(id)sender {
+    NSString *text = [NSString stringWithContentsOfFile:kChatTextPath
+                                               encoding:NSUTF8StringEncoding error:NULL] ?: @"";
+    [UIPasteboard generalPasteboard].string = text;
+    dsm_status(@"聊天记录已复制到剪贴板");
+}
+
+- (void)clearAll:(id)sender {
+    [[NSFileManager defaultManager] removeItemAtPath:kChatSavePath error:NULL];
+    [[NSFileManager defaultManager] removeItemAtPath:kChatTextPath error:NULL];
+    [[DPYImageStore shared] resetAll];
+    id panel = g_lastPanel;
+    if (panel) {
+        id msgs = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("messages"));
+        if ([msgs isKindOfClass:[NSMutableArray class]]) [msgs removeAllObjects];
+        if ([(id)panel respondsToSelector:sel_registerName("dfy_renderHistory")]) {
+            ((void (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfy_renderHistory"));
+        }
+    }
+    dsm_status(@"聊天记录已清空（含图片绑定）");
+    [self close:sender];
+}
+
+- (void)close:(id)sender {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
+
+static void dsm_presentChatViewer(void) {
+    Class hostCls = objc_getClass("DFYHost");
+    id host = hostCls ? ((id (*)(id, SEL))objc_msgSend)((id)hostCls, sel_registerName("shared")) : nil;
+    id window = host ? ((id (*)(id, SEL))objc_msgSend)(host, sel_registerName("window")) : nil;
+    UIViewController *root = window ? ((id (*)(id, SEL))objc_msgSend)(window, sel_registerName("rootViewController")) : nil;
+    if (!root) root = [UIApplication sharedApplication].keyWindow.rootViewController;
+    if (!root) {
+        dsm_status(@"无法打开聊天记录视图（无宿主）");
+        return;
+    }
+    DPYChatViewerVC *viewer = [[DPYChatViewerVC alloc] init];
+    viewer.modalPresentationStyle = UIModalPresentationFormSheet;
+    viewer.preferredContentSize = CGSizeMake(340.0, 460.0);
+    [root presentViewController:viewer animated:YES completion:nil];
+}
 
 @interface DPYMenuTarget : NSObject
 + (instancetype)shared;
@@ -1888,8 +2138,10 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
             DPYSetPref(@"engine", next);
             dsm_status([NSString stringWithFormat:@"菜单：实现引擎 → %@", next]);
         } else if (sender.tag == DPYMenuTagClearChat) {
-            // 待办5：清持久化 JSON + 面板内存历史 + 图片绑定（避免老文本再触发历史图回填）
+            // 待办5：清持久化 JSON + 面板内存历史 + 图片绑定 + 摘要缓存（避免老文本/旧摘要残留）
             [[NSFileManager defaultManager] removeItemAtPath:kChatSavePath error:NULL];
+            [[NSFileManager defaultManager] removeItemAtPath:kChatTextPath error:NULL];
+            [[NSFileManager defaultManager] removeItemAtPath:kMemoryPath error:NULL];
             [[DPYImageStore shared] resetAll];
             id panel = g_lastPanel;
             if (panel) {
@@ -1899,7 +2151,39 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
                     ((void (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfy_renderHistory"));
                 }
             }
-            dsm_status(@"菜单：聊天记录已清除（含图片绑定）");
+            dsm_status(@"菜单：聊天记录已清除（含图片绑定与记忆摘要）");
+        } else if (sender.tag == DPYMenuTagCtx) {
+            // 上下文轮数循环：6 → 12 → 20 → 50 → 全部 → 6（0 = 不截断）
+            static const NSInteger kRounds[] = {6, 12, 20, 50, 0};
+            NSInteger cur = DPYCtxRoundsPref();
+            NSInteger next = 6;
+            for (NSUInteger i = 0; i < sizeof(kRounds) / sizeof(kRounds[0]); i++) {
+                if (kRounds[i] == cur) {
+                    next = kRounds[(i + 1) % (sizeof(kRounds) / sizeof(kRounds[0]))];
+                    break;
+                }
+            }
+            DPYSetPref(@"ctxRounds", [NSString stringWithFormat:@"%ld", (long)next]);
+            dsm_status([NSString stringWithFormat:@"菜单：上下文 → %@",
+                        next > 0 ? [NSString stringWithFormat:@"%ld 轮", (long)next] : @"全部"]);
+        } else if (sender.tag == DPYMenuTagMemToggle) {
+            BOOL on = !DPYAutoCompressOn();
+            DPYSetPref(@"autoCompress", on ? @"1" : @"0");
+            dsm_status([NSString stringWithFormat:@"菜单：自动记忆压缩 → %@", on ? @"开" : @"关"]);
+        } else if (sender.tag == DPYMenuTagMemNow) {
+            id panel = g_lastPanel;
+            id msgs = panel ? ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("messages")) : nil;
+            if (![msgs isKindOfClass:[NSArray class]] || [(NSArray *)msgs count] <= 4) {
+                dsm_status(@"记忆压缩：先聊几轮再压缩（保留最近 2 轮）");
+                return;
+            }
+            NSArray *all = (NSArray *)msgs;
+            NSArray *older = [all subarrayWithRange:NSMakeRange(0, all.count - 4)];   // 保留最近 2 轮
+            DPYCompressMemory(older, YES);
+            return;   // 压缩是异步的，不重建菜单（避免打断进行中的状态展示）
+        } else if (sender.tag == DPYMenuTagChatMgr) {
+            dsm_presentChatViewer();
+            return;
         } else {
             return;
         }
@@ -1954,6 +2238,14 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
         dsm_menu_row(menu, [NSString stringWithFormat:@"实现引擎：%@",
                             [DPYEnginePref() isEqualToString:@"original"] ? @"原版 DFYAI" : @"复原引擎"],
                      DPYMenuTagEngine);
+        NSInteger rounds = DPYCtxRoundsPref();
+        dsm_menu_row(menu, [NSString stringWithFormat:@"上下文：%@",
+                            rounds > 0 ? [NSString stringWithFormat:@"%ld 轮", (long)rounds] : @"全部"],
+                     DPYMenuTagCtx);
+        dsm_menu_row(menu, [NSString stringWithFormat:@"自动记忆压缩：%@",
+                            DPYAutoCompressOn() ? @"开" : @"关"], DPYMenuTagMemToggle);
+        dsm_menu_row(menu, @"立即压缩记忆", DPYMenuTagMemNow);
+        dsm_menu_row(menu, @"聊天记录管理", DPYMenuTagChatMgr);
         dsm_menu_row(menu, @"清除聊天记录与图片", DPYMenuTagClearChat);
         ((void (*)(id, SEL))objc_msgSend)(menu, sel_registerName("dfy_place"));
     } @catch (NSException *e) {

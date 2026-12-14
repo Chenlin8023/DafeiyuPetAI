@@ -697,6 +697,7 @@ didCompleteWithError:(NSError * _Nullable)error {
     if (self) {
         _messages = [NSMutableArray array];
         _maxHistoryImages = 2;
+        _maxHistoryItems = 12;   // 对齐原版：末 12 条 = 6 轮
     }
     return self;
 }
@@ -841,9 +842,18 @@ didCompleteWithError:(NSError * _Nullable)error {
     }
 
     NSUInteger attachedImages = 0;
+    // DPYEXT：记忆摘要前缀（窗口外旧对话的压缩要点），插在系统提示之后、历史窗口之前
+    for (NSDictionary *mem in self.memoryPrefix) {
+        if (![mem isKindOfClass:[NSDictionary class]]) continue;
+        NSString *role = ((NSDictionary *)mem)[@"role"];
+        NSString *body = DFYAITextFromContent(((NSDictionary *)mem)[@"content"]);
+        if (![role isKindOfClass:[NSString class]] || !body.length || body.length > kDFYAIMaxTextLength) continue;
+        [messages addObject:DFYAIMessageObject(role, body, nil, responses)];
+    }
     if ([history isKindOfClass:[NSArray class]]) {
         NSArray *items = (NSArray *)history;
-        NSUInteger start = items.count > kDFYAIMaxHistoryItems ? items.count - kDFYAIMaxHistoryItems : 0;
+        NSUInteger cap = self.maxHistoryItems;   // DPYEXT：0 = 不截断（原版写死 12）
+        NSUInteger start = (cap == 0 || items.count <= cap) ? 0 : items.count - cap;
         for (NSUInteger i = start; i < items.count; i++) {
             id item = items[i];
             if (![item isKindOfClass:[NSDictionary class]]) continue;
