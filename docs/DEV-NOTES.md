@@ -71,6 +71,18 @@
   失败请求多一行 `mirror request: METHOD URL | 脱敏请求体`（图片换占位），流式再附
   `stream events=N first=… bytes=… text=… err=…`。挂点 `error.userInfo[DFYAIErrorRequestInfoKey]`。
 - 崩溃定案（build.22）：从主包拿到的 block 参数只要异步使用，先显式 `copy`（栈 block 的 retain 是 no-op）。
+- **记忆系统（build.42 定案，2026-12-14）**：原版 6 轮上限在 `DFYAI::request:history:complete_`
+  内写死（`count < 0xd` 否则留末 12 条）；面板 `_messages` 本身全量增长（官方记忆三件套存
+  DFYPreferences 字典：`enabled`/`history`/`identity` = 记忆开关/关键记忆对/人设，init 回灌、
+  identity 变化时清空重写）。注意官方回灌用的是 `FUN_0001ef54`（user/assistant 成对 + 单条限长
+  user<2049 / assistant<8195 字符）。我们的实现：引擎 `maxHistoryItems`（0=不限）/`memoryPrefix`
+  （{role,content} 摘要前缀，插在系统提示后、窗口前）；tweak 侧 `DPYApplyContextPolicy` 在每次
+  镜像请求前设窗口（pref `ctxRounds` 6/12/20/50/0）并注入 `.dafeiyupetai.memory.json` 摘要；
+  窗口外旧消息 ≥ 上次压缩源 +6 条时后台 AI 压缩（独立 DFYAICompat 实例、g_memCompressing 防重入）。
+  落盘三件：`chat.json`（cap 500）/`chat.txt`（人读）/`memory.json`（摘要缓存），全在 Preferences 域。
+  菜单四行：上下文轮数循环 / 自动压缩开关（pref `autoCompress` 默认开）/ 立即压缩（保留最近 2 轮）/
+  聊天记录管理（DPYChatViewerVC 浏览 txt + 摘要、复制/清空/关闭）。清除聊天记录必须连 `memory.json`
+  一起删，否则旧摘要阴魂不散。
 
 ## 5. UI / 菜单约束
 

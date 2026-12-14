@@ -1,4 +1,4 @@
-# HANDOFF — DafeiyuPetAI 交接文档（2026-12-14 晚，皮肤线已转向鲸鱼娘）
+# HANDOFF — DafeiyuPetAI 交接文档（2026-12-14 深夜，记忆系统已进 build.42）
 
 > 给接手的模型/开发者：本文是唯一需要先读的状态总览；坑与定案细节在 `docs/DEV-NOTES.md`，
 > 硬规则在仓库根 `AGENTS.md`（iOS-Tweaks 工作区级）与 `../../AGENTS.md`。记忆库索引
@@ -6,17 +6,14 @@
 
 ## 1. 一句话现状
 
-**皮肤线已按用户指示转向鲸鱼娘**（2026-12-14：不再设计皮肤素材、Claude 负载出包、deb 控重）：
-Claude 皮肤 payload（16 zip + mascot + plist/catalog，~35 MB）与 sidecar 已从 layout 删除，
-postinst 已删；`DPYBootSkin` 门控「pref=claude 但负载不在 → 按鲸鱼娘生效」，皮肤代码全数休眠
-（用户 Filza 手工放回 `DafeiyuPetSkin-claude/` 即可复活，含长按菜单皮肤行）。
-鲸鱼娘态下解析器反向过滤此前批量导入的 166 个 Claude 动作（`claude-001..166` 前缀精确集），
-公共仓库本身不动。回环包源线程已删除。同一构建（HEAD `feb96a3`，CI run 49280952430）还带上：
-PHPicker 全分辨率图片输入（UIImagePickerController 在 SB 无相册权限、只回 ≤4 KB 缩略图，
-是「4096 字节」问题头号嫌疑，待实机日志验证）+ 键盘避让（面板整体上移）+ 发送气泡缩略图
-+ 历史文本 📷 标记 + 聊天记录 JSON 落盘/续接/菜单清除（`.dafeiyupetai.chat.json`）。
-AI 引擎线不变：Responses（Codex 流式）对 openminds.one 正常。**"一次只改一个变量"在
-2026-12-14 用户明确豁免（要求一趟出门期间完成尽可能多任务、回来测一个 CI 包）。**
+**build.41 实机验证通过**（用户回传日志）：键盘避让 ✓、PHPicker 全分辨率取图 ✓
+（原图 1179×2556 → 压缩 104–144 KB，「4096 字节」问题定案为 UIImagePickerController 无相册
+权限只回缩略图，已根治）、chat save/restore ✓。用户随后提出**记忆系统需求**，已实现并进
+**build.42**（CI run 49307537206 绿、verify 0 MISSING、isa 322 auth/plain=0，**待装机**）：
+上下文轮数可选（6/12/20/50/全部，原版写死 6 轮）+ 窗口外旧对话自动 AI 压缩成摘要前缀
+（`memoryPrefix`，缓存 `.dafeiyupetai.memory.json`）+ 长按菜单四行（上下文/自动压缩开关/
+立即压缩/聊天记录管理视图）+ `chat.txt` 人读导出。皮肤线维持鲸鱼娘转向（build.41 定案）。
+**"一次只改一个变量"2026-12-14 起用户豁免。**
 
 ## 2. 坐标
 
