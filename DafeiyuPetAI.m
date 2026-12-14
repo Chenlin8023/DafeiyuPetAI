@@ -26,11 +26,10 @@
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
-#import <arpa/inet.h>
+#import <Photos/Photos.h>
+#import <PhotosUI/PhotosUI.h>
 #import <dlfcn.h>
 #import <errno.h>
-#import <netinet/in.h>
-#import <pthread.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <stdlib.h>
@@ -50,6 +49,10 @@ static NSString * const kLegacyImage   = @"/var/mobile/Library/Preferences/.dafe
 static NSString * const kPrefsDomain   = @"com.chenlin8023.dafeiyupetai";
 static NSString * const kMediaDir      = @"/var/mobile/Library/Preferences/.dafeiyupetai.images";
 static NSString * const kMediaIndex    = @"/var/mobile/Library/Preferences/.dafeiyupetai.images/index.json";
+static NSString * const kChatSavePath  = @"/var/mobile/Library/Preferences/.dafeiyupetai.chat.json";
+
+static void DPYDiagLine(NSString *s);   // 定义在 store diag 一节；这里的键盘/缩略图/持久化代码先用
+static NSString *DPYBootSkin(void);    // 定义在皮肤一节；loader 合并门控先用
 
 // ============================================================
 #pragma mark - 自证日志（64 KiB 追加式，超限只留尾部）
@@ -131,6 +134,8 @@ static NSString *DPYEnginePref(void) {
 + (instancetype)shared;
 - (void)attachPendingImage:(NSData *)data;
 - (void)discardPendingImage;
+- (BOOL)hasImageForText:(NSString *)text;
+- (void)resetAll;
 @end
 
 @implementation DPYImageStore {
@@ -267,6 +272,29 @@ static NSString *DPYEnginePref(void) {
     return nil;
 }
 
+- (BOOL)hasImageForText:(NSString *)text {
+    if (!text.length) return NO;
+    @synchronized (self) {
+        [self loadIndexIfNeeded];
+        for (NSDictionary *record in _index) {
+            if ([record[@"text"] isEqual:text]) return YES;
+        }
+    }
+    return NO;
+}
+
+- (void)resetAll {
+    @synchronized (self) {
+        [self loadIndexIfNeeded];
+        for (NSDictionary *record in [_index copy]) [self removeRecord:record];
+        _index = [NSMutableArray array];
+        _indexLoaded = YES;
+        [self saveIndex];
+        self.pendingImage = nil;
+    }
+    dsm_status(@"图片仓库已清空（历史绑定一并移除）");
+}
+
 #pragma mark DFYAIMediaSource
 
 - (NSData *)dfyai_imageDataForUserText:(NSString *)text {
@@ -367,29 +395,68 @@ static NSData *DPYCompressImage(UIImage *image) {
 }
 
 // ============================================================
-#pragma mark - 图片选择（复用粘贴按钮位）
+#pragma mark - 图片选择（PHPicker：免相册权限、全分辨率；复用粘贴按钮位）
 // ============================================================
+//
+// build.40 及以前用 UIImagePickerController：SpringBoard 没有相册授权，实机只能拿到
+// 低分辨率缩略图（压缩后普遍 ≤4 KB——「图片导入不超过 4096 字节」的头号嫌疑，模型端
+// 看不清图）。PHPickerViewController 的选择器由照片库服务进程承载，回传全分辨率
+// UIImage，不需要任何授权。取图/压缩每一步带尺寸日志，回传一轮日志即可判断
+// 4096 问题是否仍存在、残留在哪一层。取完图把焦点还给正在编辑的输入框。
 
-@interface DSMPickerDelegate : NSObject <UIImagePickerControllerDelegate, UINavigationControllerDelegate>
+@interface DSMPickerDelegate : NSObject <PHPickerViewControllerDelegate>
 @end
 
+static __weak UIView *g_editingInput = nil;     // 正在编辑的输入视图（键盘避让）
+static __weak id g_editingPanel = nil;          // 输入视图所在的 DFYChatPanel
+static __weak UIView *g_pickerReturnInput = nil; // 打开相册前正在编辑的输入（归还焦点用）
+static __weak id g_lastPanel = nil;             // 最近一次发消息的面板（菜单清除聊天用）
+static CGFloat g_kbShift = 0.0;                 // 聊天面板当前上移量
+static id g_kbObserver = nil;
+
 @implementation DSMPickerDelegate
-- (void)imagePickerController:(UIImagePickerController *)picker
-didFinishPickingMediaWithInfo:(NSDictionary<NSString *, id> *)info {
-    UIImage *image = info[UIImagePickerControllerOriginalImage];
-    NSData *data = DPYCompressImage(image);
-    if (data.length) {
-        [[DPYImageStore shared] attachPendingImage:data];
-        dsm_showThumbnail(image);
-    } else {
-        dsm_status(@"图片读取或压缩失败");
-    }
+
+- (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results {
     [picker dismissViewControllerAnimated:YES completion:nil];
+    UIView *returnInput = g_pickerReturnInput;
+    g_pickerReturnInput = nil;
+    if (!results.count) {
+        dsm_status(@"PHPicker：未选择图片");
+        if (returnInput) [returnInput becomeFirstResponder];
+        return;
+    }
+    NSItemProvider *provider = ((PHPickerResult *)results.firstObject).itemProvider;
+    if (![provider hasItemConformingToTypeIdentifier:@"public.image"]) {
+        dsm_status([NSString stringWithFormat:@"PHPicker：所选项不是图片（%@）",
+                    provider.registeredTypeIdentifiers.firstObject ?: @"?"]);
+        if (returnInput) [returnInput becomeFirstResponder];
+        return;
+    }
+    [provider loadObjectOfClass:[UIImage class]
+                completionHandler:^(id<NSItemProviderReading> _Nullable object, NSError * _Nullable error) {
+        // loadObjectOfClass 的完成回调不保证主线程，回主队列再碰 UIKit
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (returnInput) [returnInput becomeFirstResponder];
+            UIImage *image = [object isKindOfClass:[UIImage class]] ? (UIImage *)object : nil;
+            if (!image) {
+                dsm_status([NSString stringWithFormat:@"PHPicker 取图失败: %@",
+                            error.localizedDescription ?: @"?"]);
+                return;
+            }
+            NSData *data = DPYCompressImage(image);
+            dsm_status([NSString stringWithFormat:@"PHPicker 原图 %ld×%ld scale=%.1f → 压缩 %lu bytes",
+                        (long)image.size.width, (long)image.size.height,
+                        image.scale, (unsigned long)data.length]);
+            if (data.length) {
+                [[DPYImageStore shared] attachPendingImage:data];
+                dsm_showThumbnail(image);
+            } else {
+                dsm_status(@"图片读取或压缩失败");
+            }
+        });
+    }];
 }
 
-- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
-    [picker dismissViewControllerAnimated:YES completion:nil];
-}
 @end
 
 static void dsm_presentImagePicker(void) {
@@ -398,19 +465,274 @@ static void dsm_presentImagePicker(void) {
     id window = host ? ((id (*)(id, SEL))objc_msgSend)(host, sel_registerName("window")) : nil;
     UIViewController *root = window ? ((id (*)(id, SEL))objc_msgSend)(window, sel_registerName("rootViewController")) : nil;
     if (!root) root = [UIApplication sharedApplication].keyWindow.rootViewController;
+    if (!root) {
+        dsm_status(@"无法找到宿主视图控制器");
+        return;
+    }
 
     static DSMPickerDelegate *delegate = nil;
     if (!delegate) delegate = [DSMPickerDelegate new];
 
-    UIImagePickerController *picker = [[UIImagePickerController alloc] init];
-    picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+    g_pickerReturnInput = g_editingInput;   // 记住焦点，取完图归还（原实现扰乱 firstResponder）
+
+    PHPickerConfiguration *config = [[PHPickerConfiguration alloc] init];
+    config.selectionLimit = 1;
+    config.filter = [PHPickerFilter imagesFilter];
+    PHPickerViewController *picker = [[PHPickerViewController alloc] initWithConfiguration:config];
     picker.delegate = delegate;
-    if (root) {
-        [root presentViewController:picker animated:YES completion:nil];
-        dsm_status(@"打开相册选择图片");
+    [root presentViewController:picker animated:YES completion:nil];
+    dsm_status(@"打开相册选择图片（PHPicker）");
+}
+
+// ============================================================
+#pragma mark - 键盘避让（输入被键盘遮挡时聊天面板整体上移，收起还原）
+// ============================================================
+
+static BOOL g_kbLogged = NO;
+
+static void dsm_kbApplyShift(CGFloat target, double duration) {
+    id panel = g_editingPanel;
+    if (![panel isKindOfClass:[UIView class]]) { g_kbShift = 0.0; return; }
+    UIView *panelView = (UIView *)panel;
+    CGFloat useTarget = MAX(0.0, target);
+    if (fabs(g_kbShift - useTarget) < 0.5) return;
+    g_kbShift = useTarget;
+    void (^apply)(void) = ^{
+        panelView.transform = useTarget > 0.0
+            ? CGAffineTransformMakeTranslation(0.0, -useTarget)
+            : CGAffineTransformIdentity;
+    };
+    if (duration > 0.01) {
+        [UIView animateWithDuration:duration delay:0.0
+                            options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseOut
+                         animations:apply completion:nil];
     } else {
-        dsm_status(@"无法找到宿主视图控制器");
+        apply();
     }
+}
+
+static void dsm_kbWillChangeFrame(NSNotification *note) {
+    @try {
+        if (![g_editingPanel isKindOfClass:[UIView class]]) return;   // 没有焦点输入就不动面板
+        NSValue *endValue = note.userInfo[UIKeyboardFrameEndUserInfoKey];
+        if (![endValue isKindOfClass:[NSValue class]]) return;
+        CGRect kbFrame = [endValue CGRectValue];
+        if (kbFrame.size.height <= 0.0) {
+            dsm_kbApplyShift(0.0, 0.25);   // 键盘收起 / 外接键盘
+            return;
+        }
+        UIView *input = g_editingInput;
+        if (!input || !input.window) return;
+        // 输入框当前窗口坐标（含已上移）；目标上移量按未位移基线换算，避免叠加位移
+        CGRect inputFrame = [input convertRect:input.bounds toView:nil];
+        CGFloat overlap = CGRectGetMaxY(inputFrame) + 8.0 - CGRectGetMinY(kbFrame);
+        CGFloat target = MAX(0.0, g_kbShift + overlap);
+        dsm_kbApplyShift(target, 0.25);
+        if (!g_kbLogged) {
+            g_kbLogged = YES;
+            dsm_status([NSString stringWithFormat:@"键盘避让：面板上移 %.0f pt（输入框底 %.0f，键盘顶 %.0f）",
+                        target, CGRectGetMaxY(inputFrame), CGRectGetMinY(kbFrame)]);
+        }
+    } @catch (NSException *e) {
+        dsm_status([NSString stringWithFormat:@"键盘避让异常: %@", e]);
+    }
+}
+
+static IMP dsm_orig_textDidBegin = NULL;
+
+static void dsm_hooked_textDidBegin(id self, SEL _cmd, id textView) {
+    ((void (*)(id, SEL, id))dsm_orig_textDidBegin)(self, _cmd, textView);
+    if ([textView isKindOfClass:[UIView class]]) {
+        g_editingInput = (UIView *)textView;
+        g_editingPanel = self;
+        // 上移量由键盘事件（UIKeyboardWillChangeFrame）统一计算，这里只记焦点
+    }
+}
+
+static IMP dsm_orig_textDidEnd = NULL;
+
+static void dsm_hooked_textDidEnd(id self, SEL _cmd, id textView) {
+    ((void (*)(id, SEL, id))dsm_orig_textDidEnd)(self, _cmd, textView);
+    if (g_editingInput == (UIView *)textView) {
+        g_editingInput = nil;
+        // 复位交给键盘收起事件（高度=0 分支）；焦点换到别的输入时会再次触发 begin
+    }
+}
+
+// ============================================================
+#pragma mark - 发送气泡缩略图（带图消息在官方发送气泡右下角挂小图）
+// ============================================================
+//
+// 官方发送气泡（dfySentBubble = DFYChatSurface + UITextView）只显示文本；
+// 历史视图（dfy_renderHistory）也是纯文本拼接，没有 cell 可 hook。
+// 这里在气泡内右下角加 UIImageView（tag 标记，不碰官方布局），位置随
+// dfy_layoutChatContents 钩子对齐；无图消息自动移除。
+
+static NSInteger const kSentThumbTag = 0xDAFE1;
+
+static void dsm_setSentThumb(id panel, NSData *imgData) {
+    id bubble = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfySentBubble"));
+    if (![bubble isKindOfClass:[UIView class]]) return;
+    UIView *surface = (UIView *)bubble;
+    UIView *old = [surface viewWithTag:kSentThumbTag];
+    if (!imgData.length) {
+        [old removeFromSuperview];
+        return;
+    }
+    UIImage *img = [UIImage imageWithData:imgData];
+    if (!img) {
+        [old removeFromSuperview];
+        return;
+    }
+    UIImageView *thumb = [old isKindOfClass:[UIImageView class]] ? (UIImageView *)old : nil;
+    if (!thumb) {
+        thumb = [[UIImageView alloc] init];
+        thumb.tag = kSentThumbTag;
+        thumb.contentMode = UIViewContentModeScaleAspectFill;
+        thumb.clipsToBounds = YES;
+        thumb.layer.cornerRadius = 6.0;
+        thumb.userInteractionEnabled = NO;
+        [surface addSubview:thumb];
+    }
+    thumb.image = img;
+    thumb.frame = CGRectMake(MAX(6.0, surface.bounds.size.width - 46.0),
+                            MAX(6.0, surface.bounds.size.height - 46.0), 40.0, 40.0);
+    thumb.hidden = surface.bounds.size.width > 0.0 ? NO : YES;
+    DPYDiagLine(@"sent thumb: 已挂到发送气泡");
+}
+
+static IMP dsm_orig_layoutChatContents = NULL;
+
+static void dsm_hooked_layoutChatContents(id self, SEL _cmd) {
+    ((void (*)(id, SEL))dsm_orig_layoutChatContents)(self, _cmd);
+    @try {
+        id bubble = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("dfySentBubble"));
+        if (![bubble isKindOfClass:[UIView class]]) return;
+        UIView *surface = (UIView *)bubble;
+        UIView *thumb = [surface viewWithTag:kSentThumbTag];
+        if (![thumb isKindOfClass:[UIImageView class]]) return;
+        if (surface.hidden || surface.bounds.size.width <= 0.0) {
+            thumb.hidden = YES;
+            return;
+        }
+        thumb.hidden = NO;
+        thumb.frame = CGRectMake(MAX(6.0, surface.bounds.size.width - 46.0),
+                                MAX(6.0, surface.bounds.size.height - 46.0), 40.0, 40.0);
+    } @catch (NSException *e) {
+        DPYDiagLine([NSString stringWithFormat:@"thumb layout exception: %@", e]);
+    }
+}
+
+static IMP dsm_orig_renderHistory = NULL;
+
+/// 历史文本图片标记：dfy_renderHistory 把面板历史拼成纯文本贴给 dfyReply，
+/// 官方后跑，再把带图用户消息的原文后面补一个 📷（从后往前插，不位移更早位置）。
+static void dsm_hooked_renderHistory(id self, SEL _cmd) {
+    ((void (*)(id, SEL))dsm_orig_renderHistory)(self, _cmd);
+    @try {
+        id msgs = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("messages"));
+        if (![msgs isKindOfClass:[NSArray class]] || ![(NSArray *)msgs count]) return;
+        id replyView = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("dfyReply"));
+        if (![replyView isKindOfClass:[UIView class]] ||
+            ![replyView respondsToSelector:@selector(text)]) return;
+        NSString *text = ((NSString *(*)(id, SEL))objc_msgSend)(replyView, sel_registerName("text"));
+        if (![text isKindOfClass:[NSString class]] || !text.length) return;
+        NSMutableString *marked = [text mutableCopy];
+        NSUInteger markedCount = 0;
+        for (NSInteger i = (NSInteger)[(NSArray *)msgs count] - 1; i >= 0; i--) {
+            id item = ((NSArray *)msgs)[(NSUInteger)i];
+            if (![item isKindOfClass:[NSDictionary class]]) continue;
+            if (![((NSDictionary *)item)[@"role"] isEqual:@"user"]) continue;
+            id content = ((NSDictionary *)item)[@"content"];
+            if (![content isKindOfClass:[NSString class]] || ![(NSString *)content length]) continue;
+            if (![[DPYImageStore shared] hasImageForText:(NSString *)content]) continue;
+            NSRange found = [marked rangeOfString:(NSString *)content options:NSBackwardsSearch];
+            if (found.location == NSNotFound) continue;
+            [marked insertString:@" 📷" atIndex:NSMaxRange(found)];
+            markedCount++;
+            if (markedCount >= 4) break;   // 图片仓库本身最多保留 4 张
+        }
+        if (markedCount) {
+            ((void (*)(id, SEL, id))objc_msgSend)(replyView, sel_registerName("setText:"), marked);
+            DPYDiagLine([NSString stringWithFormat:@"history marks: %lu 条带图用户消息",
+                         (unsigned long)markedCount]);
+        }
+    } @catch (NSException *e) {
+        DPYDiagLine([NSString stringWithFormat:@"history mark exception: %@", e]);
+    }
+}
+
+// ============================================================
+#pragma mark - 聊天记录持久化（落盘 + 注销后续接 + 菜单清除）
+// ============================================================
+//
+// 官方面板历史是内存态（SpringBoard 重启即失）。取图绑定已按用户文本落盘
+// （DPYImageStore），这里把面板 messages（role/content 纯文本）同样落盘：
+// 每次收发后保存；面板初始化且历史为空时回灌（续接）；长按菜单一键清除
+// （连同图片绑定，避免老文本再次触发历史图回填）。
+
+static void dsm_chatSave(id panel) {
+    @try {
+        id msgs = panel ? ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("messages")) : nil;
+        if (![msgs isKindOfClass:[NSArray class]]) return;
+        NSArray *all = (NSArray *)msgs;
+        NSUInteger start = all.count > 60 ? all.count - 60 : 0;
+        NSMutableArray *out = [NSMutableArray array];
+        for (NSUInteger i = start; i < all.count; i++) {
+            id item = all[i];
+            if (![item isKindOfClass:[NSDictionary class]]) continue;
+            id role = ((NSDictionary *)item)[@"role"];
+            id content = ((NSDictionary *)item)[@"content"];
+            if (![role isKindOfClass:[NSString class]] || ![content isKindOfClass:[NSString class]]) continue;
+            if (![(NSString *)role isEqualToString:@"user"] &&
+                ![(NSString *)role isEqualToString:@"assistant"]) continue;
+            if (![(NSString *)content length] || [(NSString *)content length] > 8192) continue;
+            [out addObject:@{@"role": role, @"content": content}];
+        }
+        NSData *data = [NSJSONSerialization dataWithJSONObject:out options:0 error:NULL];
+        BOOL ok = data ? [data writeToFile:kChatSavePath atomically:YES] : NO;
+        dsm_status([NSString stringWithFormat:@"chat save: %lu 条%@", (unsigned long)out.count, ok ? @"" : @"（写盘失败）"]);
+    } @catch (NSException *e) {
+        dsm_status([NSString stringWithFormat:@"chat save exception: %@", e]);
+    }
+}
+
+static IMP dsm_orig_panelInit = NULL;
+
+static id dsm_hooked_panelInit(id self, SEL _cmd, CGRect frame) {
+    self = ((id (*)(id, SEL, CGRect))dsm_orig_panelInit)(self, _cmd, frame);
+    @try {
+        id msgs = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("messages"));
+        if ([msgs isKindOfClass:[NSMutableArray class]]) {
+            if (((NSMutableArray *)msgs).count == 0) {
+                NSData *data = [NSData dataWithContentsOfFile:kChatSavePath];
+                id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+                if ([json isKindOfClass:[NSArray class]]) {
+                    NSUInteger restored = 0;
+                    for (id item in (NSArray *)json) {
+                        if (![item isKindOfClass:[NSDictionary class]]) continue;
+                        id role = ((NSDictionary *)item)[@"role"];
+                        id content = ((NSDictionary *)item)[@"content"];
+                        if (![role isKindOfClass:[NSString class]] || ![content isKindOfClass:[NSString class]]) continue;
+                        if (![(NSString *)role isEqualToString:@"user"] &&
+                            ![(NSString *)role isEqualToString:@"assistant"]) continue;
+                        if (![(NSString *)content length] || [(NSString *)content length] > 8192) continue;
+                        [((NSMutableArray *)msgs) addObject:@{@"role": role, @"content": content}];
+                        restored++;
+                    }
+                    if (restored) {
+                        dsm_status([NSString stringWithFormat:@"chat restore: %lu 条（注销后续接对话）",
+                                    (unsigned long)restored]);
+                    }
+                }
+            }
+        } else if ([msgs isKindOfClass:[NSArray class]]) {
+            dsm_status(@"chat restore: 面板历史不可变，续接跳过");
+        }
+    } @catch (NSException *e) {
+        dsm_status([NSString stringWithFormat:@"chat restore exception: %@", e]);
+    }
+    return self;
 }
 
 // ============================================================
@@ -675,10 +997,24 @@ static id dsm_hooked_request(id self, SEL _cmd, id text, id history, id completi
 static IMP dsm_orig_presentChatText = NULL;
 
 static void dsm_hooked_presentChatText(id self, SEL _cmd, id text, bool reply) {
+    g_lastPanel = self;
     if (!reply) {
         // 用户消息开始展示 = 上一轮选项已过期
         DPYRemoveOptions();
         ((void (*)(id, SEL, id, bool))dsm_orig_presentChatText)(self, _cmd, text, reply);
+        // 待办2·实时对话侧：带图消息在发送气泡右下角挂缩略图；无图消息移除旧缩略图。
+        // 刚发的图此时还没绑定（引擎在请求时才绑定），先看已绑定、再看待发图。
+        @try {
+            if ([text isKindOfClass:[NSString class]]) {
+                DPYImageStore *store = [DPYImageStore shared];
+                NSData *imgData = [store imageDataForText:text];
+                if (!imgData.length) imgData = store.pendingImage;
+                dsm_setSentThumb(self, imgData);
+            }
+        } @catch (NSException *e) {
+            DPYDiagLine([NSString stringWithFormat:@"sent thumb exception: %@", e]);
+        }
+        dsm_chatSave(self);
         return;
     }
 
@@ -689,6 +1025,7 @@ static void dsm_hooked_presentChatText(id self, SEL _cmd, id text, bool reply) {
 
     if (!json) {
         ((void (*)(id, SEL, id, bool))dsm_orig_presentChatText)(self, _cmd, text, reply);
+        dsm_chatSave(self);
         return;
     }
 
@@ -700,6 +1037,7 @@ static void dsm_hooked_presentChatText(id self, SEL _cmd, id text, bool reply) {
                 (unsigned long)[json[@"options"] count]]);
 
     ((void (*)(id, SEL, id, bool))dsm_orig_presentChatText)(self, _cmd, clean.length ? clean : @"（请选择）", reply);
+    dsm_chatSave(self);
 
     // 等气泡/面板把这一轮布局跑完（逐字揭示也会改 frame），再贴选项。
     NSUInteger token = ++g_optionsToken;
@@ -741,6 +1079,8 @@ static IMP dsm_orig_sendMessage = NULL;
 static void dsm_hooked_sendMessage(id self, SEL _cmd, id message) {
     DPYRemoveOptions();
     ((void (*)(id, SEL, id))dsm_orig_sendMessage)(self, _cmd, message);
+    g_lastPanel = self;
+    dsm_chatSave(self);
 }
 
 // ============================================================
@@ -801,7 +1141,7 @@ static id dsm_hooked_loaderInit(id self, SEL _cmd, id completion) {
     DPYCatalogCompletion orig = (DPYCatalogCompletion)block;
     DPYCatalogCompletion wrapped = ^(NSArray *actions, NSError *error) {
         if (orig) {
-            if (!error && actions.count) {
+            if (!error && actions.count && [DPYBootSkin() isEqualToString:@"claude"]) {
                 NSArray *extra = DPYClaudeCatalogEntries();
                 if (extra.count) {
                     NSMutableArray *merged = [actions mutableCopy];
@@ -810,6 +1150,8 @@ static id dsm_hooked_loaderInit(id self, SEL _cmd, id completion) {
                                 (unsigned long)actions.count, (unsigned long)extra.count]);
                     actions = merged;
                 }
+            } else if (!error && actions.count) {
+                // 鲸鱼娘形态：官方 catalog 原样通过，claude sidecar 不再混入动作库
             }
             orig(actions, error);
         }
@@ -864,7 +1206,7 @@ static id dsm_hooked_validatedImports(id self, SEL _cmd, id candidates) {
 //   下载层只对皮肤 catalog 登记过的 tag 做重写：deb 内置 zip → 回环 HTTP，否则 → fork Releases
 //   （store 下载器拒 file:// 但收任意 HTTP 200；loopback 免 ATS）。
 
-static NSInteger g_skinServerPort = 0;
+// 皮肤回环包源线程已退役删除：本地直喂（bfd16d0）后它再无流量，且皮肤负载不再随包发布。
 
 static NSString *DPYSkinDir(void) {
     Dl_info info;
@@ -928,111 +1270,17 @@ static NSString *DPYSkinPref(void) {
 /// rootPath / 基础包安装 / URL 重写全都认这个值，避免跑着跑着一半鲸鱼娘一半 Claude。
 static NSString *DPYBootSkin(void) {
     static NSString *skin = nil;
-    if (!skin) skin = DPYSkinPref();
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        skin = DPYSkinPref();
+        // 皮肤线已转向鲸鱼娘（2026-12-14）：Claude 负载不再随包发布。
+        // pref 还写着 claude 但皮肤目录不在时，一律按鲸鱼娘（off）生效，所有 Claude 分支休眠。
+        if ([skin isEqualToString:@"claude"] && !DPYSkinDir()) {
+            skin = @"off";
+            DPYDiagLine(@"skin: pref=claude 但皮肤负载不存在 → 按鲸鱼娘生效");
+        }
+    });
     return skin;
-}
-
-// 2 MiB 级响应 send() 可能短写，必须循环发完
-static BOOL dsm_send_all(int c, const void *bytes, size_t length) {
-    const char *p = (const char *)bytes;
-    while (length > 0) {
-        ssize_t n = send(c, p, length, 0);
-        if (n < 0) {
-            if (errno == EINTR) continue;
-            return NO;
-        }
-        if (n == 0) return NO;
-        p += n;
-        length -= (size_t)n;
-    }
-    return YES;
-}
-
-static void *dsm_skin_server_main(void *arg) {
-    int fd = (int)(intptr_t)arg;
-    for (;;) {
-        int c = accept(fd, NULL, NULL);
-        if (c < 0) continue;
-        @autoreleasepool {
-            // 请求头可能分片，收到空行为止
-            char buf[4096];
-            size_t used = 0;
-            BOOL complete = NO;
-            while (used < sizeof(buf) - 1) {
-                ssize_t n = recv(c, buf + used, sizeof(buf) - 1 - used, 0);
-                if (n <= 0) break;
-                used += (size_t)n;
-                buf[used] = '\0';
-                if (memmem(buf, used, "\r\n\r\n", 4) || memmem(buf, used, "\n\n", 2)) {
-                    complete = YES;
-                    break;
-                }
-            }
-            // 只认 GET /<clip>.zip；charset 无 '/'，天然免目录遍历
-            char path[128] = {0};
-            NSData *data = nil;
-            if (complete &&
-                sscanf(buf, "GET /%127[a-z0-9.-] HTTP", path) == 1 &&
-                strlen(path) > 4 && strcmp(path + strlen(path) - 4, ".zip") == 0) {
-                NSString *file = [DPYSkinDir() stringByAppendingPathComponent:
-                                  [NSString stringWithFormat:@"packages/%s", path]];
-                data = [NSData dataWithContentsOfFile:file];
-            }
-            if (data) {
-                NSString *head = [NSString stringWithFormat:
-                                  @"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\n"
-                                  "Content-Length: %lu\r\nConnection: close\r\n\r\n",
-                                  (unsigned long)data.length];
-                const char *headBytes = head.UTF8String;
-                BOOL ok = dsm_send_all(c, headBytes, strlen(headBytes)) &&
-                          dsm_send_all(c, data.bytes, data.length);
-                DPYDiagLine([NSString stringWithFormat:@"skin server: GET %s -> %@ (%lu bytes)",
-                             path, ok ? @"200" : @"send failed", (unsigned long)data.length]);
-            } else {
-                static const char kNotFound[] =
-                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-                dsm_send_all(c, kNotFound, sizeof(kNotFound) - 1);
-                DPYDiagLine([NSString stringWithFormat:@"skin server: GET %s -> 404",
-                             path[0] ? path : "?"]);
-            }
-            close(c);
-        }
-    }
-    return NULL;
-}
-
-static void DPYStartSkinServer(void) {
-    NSString *skin = DPYSkinDir();
-    if (!skin) {
-        DPYDiagLine(@"skin server: dir missing, not started");
-        return;
-    }
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (fd < 0) { DPYDiagLine(@"skin server: socket failed"); return; }
-    struct sockaddr_in addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    addr.sin_port = 0;
-    if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 || listen(fd, 8) != 0) {
-        close(fd);
-        DPYDiagLine(@"skin server: bind/listen failed");
-        return;
-    }
-    socklen_t alen = sizeof(addr);
-    getsockname(fd, (struct sockaddr *)&addr, &alen);
-    g_skinServerPort = ntohs(addr.sin_port);
-    pthread_t tid;
-    if (pthread_create(&tid, NULL, dsm_skin_server_main, (void *)(intptr_t)fd) != 0) {
-        close(fd);
-        g_skinServerPort = 0;
-        DPYDiagLine(@"skin server: pthread_create failed");
-        return;
-    }
-    pthread_detach(tid);
-    DPYDiagLine([NSString stringWithFormat:@"skin server: 127.0.0.1:%ld root=%@",
-                (long)g_skinServerPort, skin]);
-    dsm_status([NSString stringWithFormat:@"skin server on :%ld", (long)g_skinServerPort]);
 }
 
 static IMP dsm_orig_rootPath = NULL;
@@ -1244,30 +1492,69 @@ static void dsm_hooked_storeDidComplete(id self, SEL _cmd, id session, id task, 
 // ------------------------------------------------------------
 
 static IMP dsm_orig_resolverUpdateSnapshots = NULL;
+static BOOL g_resolverSampleLogged = NO;
+
+/// 2026-12-14 前批量导入的 166 个 Claude 动作 id（sidecar 里正是 claude-001…claude-166）。
+/// 鲸鱼娘形态下从解析器喂入里剔除，公共仓库本身不动（回 Claude 形态时全量可用）。
+static NSSet *DPYClaudeActionSet(void) {
+    static NSSet *set = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableSet *built = [NSMutableSet set];
+        for (NSInteger i = 1; i <= 166; i++) {
+            [built addObject:[NSString stringWithFormat:@"claude-%03ld", (long)i]];
+        }
+        set = built;
+    });
+    return set;
+}
 
 static void dsm_hooked_resolverUpdateSnapshots(id self, SEL _cmd, id snapshots) {
     id filtered = snapshots;
-    if ([DPYBootSkin() isEqualToString:@"claude"] && [snapshots isKindOfClass:[NSDictionary class]]) {
-        // 过滤集 = 皮肤 catalog 的 16 个 clip id ∪ plist 的 17 个行为短 id：
-        // 鲸鱼娘包无论以 clip id 还是短 id 为键进过公共仓库，都不再进解析器
-        NSMutableSet *drop = [NSMutableSet setWithArray:DPYSkinBaseTags().allValues];
-        NSDictionary *plist = [NSDictionary dictionaryWithContentsOfFile:
-                               [DPYSkinDir() stringByAppendingPathComponent:@"basic-webp.plist"]];
-        if ([plist isKindOfClass:[NSDictionary class]]) {
-            [drop addObjectsFromArray:plist.allKeys];
+    if ([snapshots isKindOfClass:[NSDictionary class]]) {
+        NSString *skin = DPYBootSkin();
+        NSMutableSet *drop = nil;
+        if ([skin isEqualToString:@"claude"]) {
+            // Claude 形态：过滤集 = 皮肤 catalog 的 16 个 clip id ∪ plist 的 17 个行为短 id，
+            // 鲸鱼娘包无论以 clip id 还是短 id 为键进过公共仓库，都不再进解析器
+            drop = [NSMutableSet setWithArray:DPYSkinBaseTags().allValues];
+            NSDictionary *plist = [NSDictionary dictionaryWithContentsOfFile:
+                                   [DPYSkinDir() stringByAppendingPathComponent:@"basic-webp.plist"]];
+            if ([plist isKindOfClass:[NSDictionary class]]) {
+                [drop addObjectsFromArray:plist.allKeys];
+            }
+        } else {
+            // 鲸鱼娘形态：剔除此前批量导入的 166 个 Claude 动作，让动作库/随机抽选全是鲸鱼娘
+            drop = [NSMutableSet set];
+            for (NSString *key in [(NSDictionary *)snapshots allKeys]) {
+                if ([key isKindOfClass:[NSString class]] &&
+                    ([(NSString *)key hasPrefix:@"claude-"] || [DPYClaudeActionSet() containsObject:key])) {
+                    [drop addObject:key];
+                }
+            }
         }
         if (drop.count) {
             NSMutableDictionary *kept = [(NSDictionary *)snapshots mutableCopy] ?: [NSMutableDictionary dictionary];
             NSUInteger removed = 0;
-            for (NSString *key in [(NSDictionary *)snapshots allKeys]) {
-                if ([drop containsObject:key]) {
+            for (NSString *key in drop) {
+                if ([kept objectForKey:key]) {
                     [kept removeObjectForKey:key];
                     removed++;
                 }
             }
             if (removed) {
-                DPYDiagLine([NSString stringWithFormat:@"resolver feed: 过滤 %lu 个鲸鱼娘条目（Claude 生效）",
-                             (unsigned long)removed]);
+                DPYDiagLine([NSString stringWithFormat:@"resolver feed: 过滤 %lu 个%@条目（%@生效）",
+                             (unsigned long)removed,
+                             [skin isEqualToString:@"claude"] ? @"鲸鱼娘" : @"Claude 动作",
+                             [skin isEqualToString:@"claude"] ? @"Claude" : @"鲸鱼娘"]);
+            } else if (((NSDictionary *)snapshots).count > 0 && !g_resolverSampleLogged) {
+                // 一次性的键样本：过滤数=0 却仍有 Claude 现象时，用它比对键的命名形态
+                g_resolverSampleLogged = YES;
+                NSArray *keys = [(NSDictionary *)snapshots allKeys];
+                NSUInteger n = MIN(keys.count, 30);
+                DPYDiagLine([NSString stringWithFormat:@"resolver keys sample (%lu of %lu): %@",
+                             (unsigned long)n, (unsigned long)keys.count,
+                             [keys subarrayWithRange:NSMakeRange(0, n)]]);
             }
             filtered = kept;
         }
@@ -1565,6 +1852,7 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
     DPYMenuTagSkin = 0x9001,
     DPYMenuTagProtocol = 0x9002,
     DPYMenuTagEngine = 0x9003,
+    DPYMenuTagClearChat = 0x9004,
 };
 
 @interface DPYMenuTarget : NSObject
@@ -1599,6 +1887,19 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
             NSString *next = [DPYEnginePref() isEqualToString:@"original"] ? @"mirror" : @"original";
             DPYSetPref(@"engine", next);
             dsm_status([NSString stringWithFormat:@"菜单：实现引擎 → %@", next]);
+        } else if (sender.tag == DPYMenuTagClearChat) {
+            // 待办5：清持久化 JSON + 面板内存历史 + 图片绑定（避免老文本再触发历史图回填）
+            [[NSFileManager defaultManager] removeItemAtPath:kChatSavePath error:NULL];
+            [[DPYImageStore shared] resetAll];
+            id panel = g_lastPanel;
+            if (panel) {
+                id msgs = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("messages"));
+                if ([msgs isKindOfClass:[NSMutableArray class]]) [msgs removeAllObjects];
+                if ([(id)panel respondsToSelector:sel_registerName("dfy_renderHistory")]) {
+                    ((void (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfy_renderHistory"));
+                }
+            }
+            dsm_status(@"菜单：聊天记录已清除（含图片绑定）");
         } else {
             return;
         }
@@ -1653,6 +1954,7 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
         dsm_menu_row(menu, [NSString stringWithFormat:@"实现引擎：%@",
                             [DPYEnginePref() isEqualToString:@"original"] ? @"原版 DFYAI" : @"复原引擎"],
                      DPYMenuTagEngine);
+        dsm_menu_row(menu, @"清除聊天记录与图片", DPYMenuTagClearChat);
         ((void (*)(id, SEL))objc_msgSend)(menu, sel_registerName("dfy_place"));
     } @catch (NSException *e) {
         DPYDiagLine([NSString stringWithFormat:@"menu append exception: %@", e]);
@@ -1911,6 +2213,32 @@ static void dsm_install(void) {
     if (!dsm_swizzle(panelCls, "sendMessage:", (IMP)dsm_hooked_sendMessage, &dsm_orig_sendMessage)) {
         pending = YES;
     }
+    // 待办1/2/5：键盘避让的焦点跟踪、发送气泡缩略图的对齐、历史图片标记、聊天记录续接
+    if (!dsm_swizzle(panelCls, "initWithFrame:", (IMP)dsm_hooked_panelInit, &dsm_orig_panelInit)) {
+        pending = YES;
+    }
+    if (!dsm_swizzle(panelCls, "dfy_layoutChatContents", (IMP)dsm_hooked_layoutChatContents,
+                    &dsm_orig_layoutChatContents)) {
+        pending = YES;
+    }
+    if (!dsm_swizzle(panelCls, "dfy_renderHistory", (IMP)dsm_hooked_renderHistory, &dsm_orig_renderHistory)) {
+        pending = YES;
+    }
+    if (!dsm_swizzle(panelCls, "textViewDidBeginEditing:", (IMP)dsm_hooked_textDidBegin, &dsm_orig_textDidBegin)) {
+        pending = YES;
+    }
+    if (!dsm_swizzle(panelCls, "textViewDidEndEditing:", (IMP)dsm_hooked_textDidEnd, &dsm_orig_textDidEnd)) {
+        pending = YES;
+    }
+    static BOOL kbObserverOn = NO;
+    if (!kbObserverOn) {
+        kbObserverOn = YES;
+        g_kbObserver = [[NSNotificationCenter defaultCenter]
+            addObserverForName:UIKeyboardWillChangeFrameNotification
+                        object:nil queue:[NSOperationQueue mainQueue]
+                    usingBlock:^(NSNotification *note) { dsm_kbWillChangeFrame(note); }];
+        dsm_status(@"键盘避让：已注册");
+    }
 
     if (!pending) {
         dsm_status([NSString stringWithFormat:
@@ -1933,10 +2261,7 @@ static void dsm_init(void) {
     dsm_status(@"loaded: DafeiyuPetAI（复原引擎版）");
     // constructor 里任何异常 = 开机安全模式，全部兜 @try
     @try {
-        // 皮肤目录在就起回环服务（不看 pref：pref 现在能在长按菜单里改）
-        if (DPYSkinDir()) {
-            DPYStartSkinServer();
-        }
+        // 回环包源线程已退役删除；皮肤负载不再随包发布（转向鲸鱼娘）
         DPYStartBatchImport();
     } @catch (NSException *e) {
         dsm_status([NSString stringWithFormat:@"ctor exception: %@", e]);
