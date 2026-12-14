@@ -798,8 +798,10 @@ static id dsm_hooked_panelInit(id self, SEL _cmd, CGRect frame) {
     @try {
         // ① 固定 dfyIdentity = 官方 providerIdentity：官方 init/sendMessage 在 identity 不匹配时
         //    会整段清空 messages 并写空记忆——「打开对话后历史被抹掉」的另一半元凶
+        //    （providerIdentity 是实例方法，必须走 shared 单例，build.43 曾发到类上炸掉整个重建）
         Class aiCls = objc_getClass("DFYAI");
-        id provider = aiCls ? ((id (*)(id, SEL))objc_msgSend)((id)aiCls, sel_registerName("providerIdentity")) : nil;
+        id aiShared = aiCls ? ((id (*)(id, SEL))objc_msgSend)((id)aiCls, sel_registerName("shared")) : nil;
+        id provider = aiShared ? ((id (*)(id, SEL))objc_msgSend)(aiShared, sel_registerName("providerIdentity")) : nil;
         if ([provider isKindOfClass:[NSString class]] &&
             [self respondsToSelector:sel_registerName("dfyIdentity")] &&
             [self respondsToSelector:sel_registerName("setDfyIdentity:")]) {
@@ -1730,7 +1732,6 @@ static void dsm_hooked_storeDidComplete(id self, SEL _cmd, id session, id task, 
 // ------------------------------------------------------------
 
 static IMP dsm_orig_resolverUpdateSnapshots = NULL;
-static BOOL g_resolverSampleLogged = NO;
 
 /// 2026-12-14 前批量导入的 166 个 Claude 动作 id（sidecar 里正是 claude-001…claude-166）。
 /// 鲸鱼娘形态下从解析器喂入里剔除，公共仓库本身不动（回 Claude 形态时全量可用）。
@@ -1780,19 +1781,18 @@ static void dsm_hooked_resolverUpdateSnapshots(id self, SEL _cmd, id snapshots) 
                     removed++;
                 }
             }
-            if (removed) {
-                DPYDiagLine([NSString stringWithFormat:@"resolver feed: 过滤 %lu 个%@条目（%@生效）",
+            // 日志防刷屏（build.43 实锤：此钩子每秒被调几十次，逢调用必打会淹没诊断并耗 CPU）：
+            // 只在「剔除数或总数」变化时输出一行
+            static NSUInteger s_lastRemoved = NSUIntegerMax;
+            static NSUInteger s_lastTotal = NSUIntegerMax;
+            if (removed != s_lastRemoved || ((NSDictionary *)snapshots).count != s_lastTotal) {
+                s_lastRemoved = removed;
+                s_lastTotal = ((NSDictionary *)snapshots).count;
+                DPYDiagLine([NSString stringWithFormat:@"resolver feed: 过滤 %lu 个%@条目（%@生效，共 %lu 键）",
                              (unsigned long)removed,
                              [skin isEqualToString:@"claude"] ? @"鲸鱼娘" : @"Claude 动作",
-                             [skin isEqualToString:@"claude"] ? @"Claude" : @"鲸鱼娘"]);
-            } else if (((NSDictionary *)snapshots).count > 0 && !g_resolverSampleLogged) {
-                // 一次性的键样本：过滤数=0 却仍有 Claude 现象时，用它比对键的命名形态
-                g_resolverSampleLogged = YES;
-                NSArray *keys = [(NSDictionary *)snapshots allKeys];
-                NSUInteger n = MIN(keys.count, 30);
-                DPYDiagLine([NSString stringWithFormat:@"resolver keys sample (%lu of %lu): %@",
-                             (unsigned long)n, (unsigned long)keys.count,
-                             [keys subarrayWithRange:NSMakeRange(0, n)]]);
+                             [skin isEqualToString:@"claude"] ? @"Claude" : @"鲸鱼娘",
+                             (unsigned long)s_lastTotal]);
             }
             filtered = kept;
         }
@@ -2242,23 +2242,22 @@ static NSInteger const kViewerTagBody = 0xDAFE4;
 @end
 
 static void dsm_presentChatViewer(void) {
+    // 挂到 DFYHost 的 view 本体（选项气泡同款挂点——实机验证过这里能收触摸）；
+    // build.43 挂 window 实测穿透且 3 秒后 respring，勿回退。
     Class hostCls = objc_getClass("DFYHost");
     id host = hostCls ? ((id (*)(id, SEL))objc_msgSend)((id)hostCls, sel_registerName("shared")) : nil;
-    id window = host ? ((id (*)(id, SEL))objc_msgSend)(host, sel_registerName("window")) : nil;
-    if (![window isKindOfClass:[UIWindow class]]) {
-        window = [UIApplication sharedApplication].keyWindow;
-    }
-    if (![window isKindOfClass:[UIWindow class]]) {
-        dsm_status(@"无法打开聊天记录视图（无宿主窗口）");
+    if (![host isKindOfClass:[UIView class]] || ((UIView *)host).bounds.size.width < 100.0) {
+        dsm_status(@"无法打开聊天记录视图（宿主 view 未就绪）");
         return;
     }
     if (g_viewerVC) { [g_viewerVC performSelector:@selector(dpyClose)]; }   // 已开着就先关
     DPYChatViewerVC *viewer = [[DPYChatViewerVC alloc] init];
     g_viewerVC = viewer;
     [viewer loadViewIfNeeded];
-    viewer.view.frame = ((UIWindow *)window).bounds;
-    [((UIWindow *)window) addSubview:viewer.view];
-    dsm_status(@"聊天记录视图已打开（点遮罩或「关闭」退出）");
+    viewer.view.frame = ((UIView *)host).bounds;
+    [((UIView *)host) addSubview:viewer.view];
+    dsm_status([NSString stringWithFormat:@"聊天记录视图已打开（宿主 %fx%f，点遮罩或「关闭」退出）",
+                ((UIView *)host).bounds.size.width, ((UIView *)host).bounds.size.height]);
 }
 
 @interface DPYMenuTarget : NSObject
