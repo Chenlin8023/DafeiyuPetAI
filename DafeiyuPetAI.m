@@ -700,32 +700,18 @@ static NSString *DPYPairKey(NSDictionary *p) {
     return [NSString stringWithFormat:@"%@|%@", p[@"role"], p[@"content"]];
 }
 
-/// 相邻重复合并 + 整块对折（[A A]→[A]，可叠 [A A A A]→[A]）
+/// 按键（role+content）首次出现去重。
+/// build.44 实锤：官方记忆在每次卡片打开时把旧对话**追加回面板尾部**（非相邻、散落重复，
+/// [A16][B12] 且 B⊂A），相邻合并与整块对折都抓不住——只有键集去重能治。
+/// 副作用：完全同文的两轮对话只保留首轮进请求/存档（对模型语义无损）。
 static NSArray<NSDictionary *> *DPYDedupePairs(NSArray *pairs) {
     NSMutableArray *out = [NSMutableArray array];
-    NSString *lastKey = nil;
+    NSMutableSet *seen = [NSMutableSet set];
     for (NSDictionary *p in pairs) {
         NSString *key = DPYPairKey(p);
-        if ([key isEqualToString:lastKey]) continue;
+        if ([seen containsObject:key]) continue;
+        [seen addObject:key];
         [out addObject:p];
-        lastKey = key;
-    }
-    BOOL changed = YES;
-    while (changed && out.count >= 4) {
-        changed = NO;
-        NSUInteger n = out.count;
-        for (NSUInteger len = n / 2; len >= 2; len--) {
-            if (n % len != 0) continue;
-            BOOL same = YES;
-            for (NSUInteger i = 0; i < len && same; i++) {
-                if (![out[i] isEqual:out[i + len]]) same = NO;
-            }
-            if (same) {
-                [out removeObjectsInRange:NSMakeRange(len, n - len)];
-                changed = YES;
-                break;
-            }
-        }
     }
     return out;
 }
@@ -776,13 +762,14 @@ static void dsm_chatSave(id panel) {
         NSArray *existing = DPYChatArchiveLoad();
         NSArray *canonical = DPYChatArchiveMerge(existing, panelPairs);
         dsm_chatWrite(canonical);
-        // 面板自身有重复（官方回灌叠加）时原地修复，显示与后续发送同步干净
+        // 面板与存档不一致（官方记忆反复追加旧对话/含散落重复）时，以存档为准原地重建面板，
+        // 显示与后续发送同步干净（build.44 定案：面板只是存档的一个视图）
         NSMutableArray *marr = [msgs isKindOfClass:[NSMutableArray class]] ? (NSMutableArray *)msgs : nil;
-        if (marr && marr.count != panelPairs.count) {
+        if (marr && marr.count != canonical.count) {
             [marr removeAllObjects];
-            [marr addObjectsFromArray:panelPairs];
-            dsm_status([NSString stringWithFormat:@"chat dedupe: %lu → %lu（面板原地修复）",
-                        (unsigned long)marr.count, (unsigned long)panelPairs.count]);
+            [marr addObjectsFromArray:canonical];
+            dsm_status([NSString stringWithFormat:@"chat dedupe: %lu → %lu（面板对齐存档）",
+                        (unsigned long)marr.count, (unsigned long)canonical.count]);
         }
         dsm_status([NSString stringWithFormat:@"chat save: %lu 条（存档 %lu 条）",
                     (unsigned long)panelPairs.count, (unsigned long)canonical.count]);
@@ -1034,6 +1021,7 @@ static NSInteger DPYCtxRoundsPref(void) {
 static BOOL DPYAutoCompressOn(void) {
     id value = DPYPref(@"autoCompress");
     if ([value isKindOfClass:[NSNumber class]]) return [(NSNumber *)value boolValue];
+    if ([value isKindOfClass:[NSString class]]) return ![(NSString *)value isEqualToString:@"0"];
     return YES;   // 默认开
 }
 
@@ -1045,11 +1033,18 @@ static NSDictionary *DPYMemoryLoad(void) {
 }
 
 static BOOL DPYMemorySave(NSString *summary, NSInteger srcCount) {
-    NSDictionary *dict = @{@"summary": summary ?: @"",
-                           @"srcCount": @(srcCount),
-                           @"updatedAt": [NSDate date]};
-    NSData *data = [NSJSONSerialization dataWithJSONObject:dict options:0 error:NULL];
-    return data ? [data writeToFile:kMemoryPath atomically:YES] : NO;
+    @try {
+        // updatedAt 必须是 JSON 合法类型：build.44 曾写 [NSDate date] → NSJSONSerialization
+        // 在主线程抛异常 → SIGABRT → 安全模式（.ips 实锤），严禁塞非 property-list 对象
+        NSDictionary *dict = @{@"summary": summary ?: @"",
+                               @"srcCount": @(srcCount),
+                               @"updatedAt": @([NSDate date].timeIntervalSince1970)};
+        NSData *data = [NSJSONSerialization dataWithJSONObject:dict options:0 error:NULL];
+        return data ? [data writeToFile:kMemoryPath atomically:YES] : NO;
+    } @catch (NSException *e) {
+        dsm_status([NSString stringWithFormat:@"memory save exception: %@", e]);
+        return NO;
+    }
 }
 
 /// 把旧消息压成要点文本（限长：单条 400 字、总量 6000 字、最多 120 条）
@@ -1108,8 +1103,9 @@ static void DPYCompressMemory(NSArray<NSDictionary *> *older, BOOL manual) {
         }
         NSInteger srcCount = (NSInteger)older.count;
         DPYMemorySave(summary, srcCount);
-        dsm_status([NSString stringWithFormat:@"记忆压缩完成：%ld 条旧对话 → 摘要 %lu 字（下次请求生效）",
-                    (long)srcCount, (unsigned long)summary.length]);
+        NSString *preview = summary.length > 40 ? [summary substringToIndex:40] : summary;
+        dsm_status([NSString stringWithFormat:@"记忆压缩完成：%ld 条旧对话 → 摘要 %lu 字（下次请求生效）「%@…」",
+                    (long)srcCount, (unsigned long)summary.length, preview]);
     }];
 }
 
@@ -2241,23 +2237,24 @@ static NSInteger const kViewerTagBody = 0xDAFE4;
 
 @end
 
-static void dsm_presentChatViewer(void) {
-    // 挂到 DFYHost 的 view 本体（选项气泡同款挂点——实机验证过这里能收触摸）；
-    // build.43 挂 window 实测穿透且 3 秒后 respring，勿回退。
-    Class hostCls = objc_getClass("DFYHost");
-    id host = hostCls ? ((id (*)(id, SEL))objc_msgSend)((id)hostCls, sel_registerName("shared")) : nil;
-    if (![host isKindOfClass:[UIView class]] || ((UIView *)host).bounds.size.width < 100.0) {
-        dsm_status(@"无法打开聊天记录视图（宿主 view 未就绪）");
+static void dsm_presentChatViewer(id anchorView) {
+    // 挂到菜单卡片本体：菜单按钮实机可点 = 这个视图链已验证能收触摸。
+    // build.43 挂 host.window → 穿透 + respring；build.44 挂 DFYHost.view → view 只有
+    // ~100pt（桌宠本体）且尺寸护栏拦住了自己（宿主 view 未就绪）。勿再换挂点。
+    UIView *anchor = [anchorView isKindOfClass:[UIView class]] ? (UIView *)anchorView : nil;
+    if (!anchor || anchor.bounds.size.width < 120.0) {
+        dsm_status(@"无法打开聊天记录视图（菜单卡片未就绪）");
         return;
     }
     if (g_viewerVC) { [g_viewerVC performSelector:@selector(dpyClose)]; }   // 已开着就先关
     DPYChatViewerVC *viewer = [[DPYChatViewerVC alloc] init];
     g_viewerVC = viewer;
     [viewer loadViewIfNeeded];
-    viewer.view.frame = ((UIView *)host).bounds;
-    [((UIView *)host) addSubview:viewer.view];
-    dsm_status([NSString stringWithFormat:@"聊天记录视图已打开（宿主 %fx%f，点遮罩或「关闭」退出）",
-                ((UIView *)host).bounds.size.width, ((UIView *)host).bounds.size.height]);
+    viewer.view.frame = anchor.bounds;
+    viewer.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [anchor addSubview:viewer.view];
+    dsm_status([NSString stringWithFormat:@"聊天记录视图已打开（卡片 %fx%f，点遮罩或「关闭」退出）",
+                anchor.bounds.size.width, anchor.bounds.size.height]);
 }
 
 @interface DPYMenuTarget : NSObject
@@ -2338,7 +2335,7 @@ static void dsm_presentChatViewer(void) {
             DPYCompressMemory(older, YES);
             // 不 return：走统一菜单重建，给用户「点到了」的视觉反馈
         } else if (sender.tag == DPYMenuTagChatMgr) {
-            dsm_presentChatViewer();
+            dsm_presentChatViewer(sender.superview.superview);   // 菜单卡片本体做挂点
             return;
         } else if (sender.tag == DPYMenuTagMore) {
             // 折叠/展开高级行（上下文/压缩/清除/皮肤）
@@ -2409,6 +2406,15 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
             dsm_menu_row(menu, [NSString stringWithFormat:@"自动记忆压缩：%@",
                                 DPYAutoCompressOn() ? @"开" : @"关"], DPYMenuTagMemToggle);
             dsm_menu_row(menu, @"立即压缩记忆", DPYMenuTagMemNow);
+            NSDictionary *memNow = DPYMemoryLoad();
+            NSString *memSummary = [memNow isKindOfClass:[NSDictionary class]] ? memNow[@"summary"] : nil;
+            NSInteger memSrc = [memNow isKindOfClass:[NSDictionary class]]
+                ? [(NSNumber *)memNow[@"srcCount"] integerValue] : 0;
+            NSString *memTitle = ([memSummary isKindOfClass:[NSString class]] && memSummary.length)
+                ? [NSString stringWithFormat:@"记忆摘要：%lu 字 · %ld 条旧对话（见管理视图）",
+                    (unsigned long)memSummary.length, (long)memSrc]
+                : @"记忆摘要：未生成（展开后可手动压缩）";
+            dsm_menu_row(menu, memTitle, DPYMenuTagChatMgr);
             dsm_menu_row(menu, @"清除聊天记录与图片", DPYMenuTagClearChat);
             dsm_menu_row(menu, @"收起高级项 ▲", DPYMenuTagMore);
         } else {
