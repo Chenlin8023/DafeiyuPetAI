@@ -924,9 +924,14 @@ didCompleteWithError:(NSError * _Nullable)error {
     }
 
     // 当前回合：先问 mediaSource 取走待发图片（同时绑定到本条文本，供后续历史回填）。
+    // DPYEXT：工具后续轮（round>0）里待发图已在 round 0 被取走——从绑定表回读，
+    // 否则带图消息一触发 function_call，后续轮的 input 就把图丢了。
     NSData *currentImage = nil;
     if (self.mediaSource) {
         currentImage = [self.mediaSource dfyai_takePendingImageForUserText:trimmed];
+        if (!currentImage.length && round > 0) {
+            currentImage = [self.mediaSource dfyai_imageDataForUserText:trimmed];
+        }
     }
     [messages addObject:DFYAIMessageObject(@"user", trimmed, currentImage, responses)];
 
