@@ -151,3 +151,45 @@
 - `dsm_install` 的兜底重试尾巴原先无上限（官方 dylib 缺类时会 0.5 s 空转到底），已加 40 s 上限。
 - 设备发热的大头是**官方固有行为**：每次注销后 store 对全部代次重校验（166 代次约 80 s 的磁盘+CPU）、
   桌宠常驻动画渲染、对话时的流式请求。插件自身没有持续占用 CPU 的路径。
+
+## 10. build.46 定案（2026-12-17）：压缩裁剪 + 联网工具调用
+
+### 压缩后的对话必须舍弃（build.45 反例）
+
+build.45 只把摘要加进 system 前缀，被压缩的原始对话仍整段发给模型——token 双倍浪费，
+用户实测抓包发现「摘要之前的对话依旧发送」。定案：
+
+- **裁剪三步全在 `DPYApplyContextPolicy` 完成**（DafeiyuPetAI.m），引擎侧 `maxHistoryItems`
+  置 0 不再二次截断：① 按 memory.json 的 `srcCount` 掉头（存档前 srcCount 条已进摘要，舍弃）；
+  ② 再按 ctxRounds 窗口截尾（0=不限）；③ 返回**已裁好的数组**由 hooked_request 直接发。
+- 自动压缩触发 = 窗口外且未压缩条数 ≥ 6（`older.count ≥ srcCount + 6`，原有门槛保留）；
+  ctxRounds=0（全部）时不自动压缩，但 srcCount 裁剪照常生效——手动压缩在任何窗口模式下
+  都能立即缩短请求。日志行 `ctx trim: 存档 N 条 → 发送 M 条` 自证。
+- `srcCount` 越界（≥ 存档条数）按 0 处理：宁可多发不误删。
+
+### 立即压缩读存档，不读面板
+
+面板引用 `g_lastPanel` 是 **weak**，聊天卡片关闭后即释放 → 菜单「立即压缩」读到 nil →
+「仅 0 条有效对话」五连击（.status 实锤）。定案：一律 `DPYChatArchiveLoad()`（唯一事实源）；
+门槛拒绝路径不再 `return`，统一走菜单重建给视觉反馈。
+
+### 管理视图双 Tab
+
+「聊天记录管理」与「记忆摘要」两行菜单此前打开同一视图、同一内容。build.46 起同一浮动
+卡片顶部加两个 Tab（聊天记录 / 记忆摘要），摘要行（`DPYMenuTagMemView`）打开默认停摘要页，
+记录行（`DPYMenuTagChatMgr`）默认停记录页；复制按钮按当前页复制；清空后按当前页重读。
+
+### 联网搜索（function calling，引擎 DPYEXT）
+
+- **引擎通用化**：`DFYAICompat.tools`（通用形状 {name,description,parameters}，引擎按协议
+  整形：responses 扁平 / chat 嵌套 function；**ollama 不带**）+ `functionCallHandler`
+  （后台队列调用，返回文本直接作 function_call_output）。工具循环最多 2 轮，最终轮正文
+  才走原 completion；每轮独立请求（取消外层 task 不中止后续轮）。
+- **流内捕获**：responses SSE 的 `response.output_item.done`（item.type==function_call）+
+  `response.completed` 兜底；`dfyai_streamResult` 把捕获项原样并回 output 数组。
+- **设备侧执行**（DafeiyuPetAI.m）：DuckDuckGo lite 页 GET（UA 伪装、15 s 超时、后台信号量），
+  正则抓前 5 条（result-link 标题/链接 + result-snippet 摘要，uddg= 跳转解包），≤3500 字回传。
+- 菜单行「联网搜索：开/关」（pref webSearch，默认开，NSString/NSNumber 双读兼容）。
+  压缩请求用独立 DFYAICompat 实例、不带 tools，天然不受影响。
+- **风险自证**：中继站（openminds Codex 线）是否接受 tools 未知——若 400，`mirror fail` +
+  `mirror request` 日志会带服务端原文，用户实测再定；代码保留。

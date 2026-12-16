@@ -329,6 +329,7 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
 @property (nonatomic, assign) unsigned long long streamBytes;
 @property (nonatomic, assign) NSUInteger streamEvents;               // 排障：处理过的事件数
 @property (nonatomic, copy, nullable) NSString *streamFirstEvent;    // 排障：首个事件类型
+@property (nonatomic, strong, nullable) NSMutableArray<NSDictionary *> *functionCalls; // DPYEXT：流内捕获的 function_call 项
 - (NSURLSessionDataTask *)startRequest:(NSURLRequest *)request
                               identity:(NSString *)identity
                               complete:(DFYAITransportBlock)complete;
@@ -462,6 +463,18 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
                 }
             }
         }
+        // DPYEXT：function calling 兜底——实现不发 output_item.done 时从完整响应里取调用项
+        id response = event[@"response"];
+        id output = [response isKindOfClass:[NSDictionary class]] ? ((NSDictionary *)response)[@"output"] : nil;
+        if ([output isKindOfClass:[NSArray class]]) {
+            for (id item in (NSArray *)output) {
+                if (![item isKindOfClass:[NSDictionary class]]) continue;
+                if ([((NSDictionary *)item)[@"type"] isEqual:@"function_call"]) {
+                    if (!self.functionCalls) self.functionCalls = [NSMutableArray array];
+                    [self.functionCalls addObject:item];
+                }
+            }
+        }
         return;
     }
     if ([type isEqualToString:@"response.incomplete"]) {
@@ -489,6 +502,16 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
         self.streamError = message.length ? message : @"服务端返回流内错误";
         return;
     }
+    if ([type isEqualToString:@"response.output_item.done"]) {
+        // DPYEXT：function calling——模型选择调用工具时正文可能一个字没有，靠这里拿完整调用项
+        id item = event[@"item"];
+        if ([item isKindOfClass:[NSDictionary class]] &&
+            [((NSDictionary *)item)[@"type"] isEqual:@"function_call"]) {
+            if (!self.functionCalls) self.functionCalls = [NSMutableArray array];
+            [self.functionCalls addObject:item];
+        }
+        return;
+    }
     if ([type hasPrefix:@"response."]) return;   // created / in_progress / output_item.* / reasoning 等过程事件
 
     // ---- chat completions 流：choices[0].delta.content ----
@@ -513,8 +536,12 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
 - (id)dfyai_streamResult {
     NSString *text = self.streamText ?: @"";
     if ([self.protocolName isEqualToString:@"responses"]) {
-        return @{ @"output": @[ @{ @"type": @"message", @"role": @"assistant",
-                                  @"content": @[ @{ @"type": @"output_text", @"text": text } ] } ] };
+        NSMutableArray *output = [NSMutableArray arrayWithObject:
+            @{ @"type": @"message", @"role": @"assistant",
+               @"content": @[ @{ @"type": @"output_text", @"text": text } ] }];
+        // DPYEXT：流内捕获的 function_call 项原样并回 output，调用方按 type 识别
+        [output addObjectsFromArray:self.functionCalls ?: @[]];
+        return @{ @"output": output };
     }
     return @{ @"choices": @[ @{ @"message": @{ @"role": @"assistant", @"content": text } } ] };
 }
@@ -679,6 +706,16 @@ didCompleteWithError:(NSError * _Nullable)error {
 @property (nonatomic, strong) DFYAITransportCompat *activeTransport; // 仅用于保活（session 也会持有 delegate）
 - (NSString *)dfyai_extractContentFromJSON:(id)json ollama:(BOOL)ollama responses:(BOOL)responses;
 - (NSArray<NSString *> *)dfyai_modelsFromJSON:(id)json ollama:(BOOL)ollama;
+// DPYEXT：function calling 循环
+- (nullable NSURLSessionDataTask *)dfyai_roundRequest:(id)text
+                                               history:(id _Nullable)history
+                                              complete:(nullable DFYAICompletion)completion
+                                             extraItems:(nullable NSArray<NSDictionary *> *)extraItems
+                                                  round:(NSUInteger)round;
+- (nullable NSDictionary *)dfyai_extractToolCallFromJSON:(id)json responses:(BOOL)responses;
+- (NSArray<NSDictionary *> *)dfyai_toolFollowUpItems:(NSDictionary *)call
+                                              output:(NSString *)output
+                                            responses:(BOOL)responses;
 @end
 
 @implementation DFYAICompat
@@ -796,6 +833,18 @@ didCompleteWithError:(NSError * _Nullable)error {
 - (NSURLSessionDataTask *)request:(id)text
                           history:(id)history
                          complete:(DFYAICompletion)completion {
+    // DPYEXT：工具调用循环入口（round 0）。模型返回 function_call 时，后续轮在
+    // dfyai_roundRequest 的完成回调里经 functionCallHandler 执行并自动重发。
+    return [self dfyai_roundRequest:text history:history complete:completion extraItems:nil round:0];
+}
+
+/// DPYEXT：带轮次的请求实现。extraItems = 工具后续轮追加进 input 尾部的条目
+/// （responses: function_call / function_call_output；chat: assistant.tool_calls + role=tool）。
+- (NSURLSessionDataTask *)dfyai_roundRequest:(id)text
+                                     history:(id)history
+                                    complete:(DFYAICompletion)completion
+                                   extraItems:(NSArray<NSDictionary *> *)extraItems
+                                        round:(NSUInteger)round {
     NSError *configError = nil;
     id config = DFYAIConfigCurrent(&configError);
     if (!config) {
@@ -881,6 +930,11 @@ didCompleteWithError:(NSError * _Nullable)error {
     }
     [messages addObject:DFYAIMessageObject(@"user", trimmed, currentImage, responses)];
 
+    // DPYEXT：工具后续轮的补充条目（构造见 dfyai_toolFollowUpItems）
+    for (NSDictionary *extra in extraItems) {
+        if ([extra isKindOfClass:[NSDictionary class]]) [messages addObject:extra];
+    }
+
     // ---- 请求体 ----
     NSString *model = DFYAIGet(config, "model");
     double temperature = DFYAIGetDouble(config, "temperature");
@@ -907,6 +961,29 @@ didCompleteWithError:(NSError * _Nullable)error {
             body[@"max_tokens"] = @(maxTokens);
             body[@"temperature"] = @(temperature);
         }
+    }
+    // DPYEXT：function calling——调用方给通用形状 {name,description,parameters}，
+    // 这里按协议整形（responses 扁平 / chat 嵌套 function）；不带 tool_choice 默认即 auto。
+    // Ollama 不带（工具 schema 不同，带了可能 400）。
+    if (self.tools.count > 0 && !ollama) {
+        NSMutableArray *tools = [NSMutableArray array];
+        for (NSDictionary *tool in self.tools) {
+            if (![tool isKindOfClass:[NSDictionary class]]) continue;
+            NSString *name = tool[@"name"];
+            if (![name isKindOfClass:[NSString class]] || ![(NSString *)name length]) continue;
+            id desc = [tool[@"description"] isKindOfClass:[NSString class]] ? tool[@"description"] : @"";
+            id params = [tool[@"parameters"] isKindOfClass:[NSDictionary class]]
+                ? tool[@"parameters"] : @{@"type": @"object", @"properties": @{}};
+            if (responses) {
+                [tools addObject:@{@"type": @"function", @"name": name,
+                                   @"description": desc, @"parameters": params}];
+            } else {
+                [tools addObject:@{@"type": @"function",
+                                   @"function": @{@"name": name, @"description": desc,
+                                                  @"parameters": params}}];
+            }
+        }
+        if (tools.count) body[@"tools"] = tools;
     }
     if (responses) {
         [request setValue:@"text/event-stream" forHTTPHeaderField:@"Accept"];
@@ -949,9 +1026,40 @@ didCompleteWithError:(NSError * _Nullable)error {
             NSString *apiError = DFYAIAPIErrorText(json);
             if (apiError.length) {
                 outError = DFYAIError(DFYAIErrorBadContent, apiError);
-            } else {
-                content = [self dfyai_extractContentFromJSON:json ollama:ollama responses:responses];
             }
+        }
+
+        // DPYEXT：工具调用。响应是 function_call 且还有轮次/执行器 → 后台执行工具，
+        // 把 function_call + function_call_output 作为补充条目自动发后续轮；本轮不回调。
+        // 每轮是独立请求：取消外层 task 不会中止后续轮（取消语义留给超时兜底）。
+        if (!outError && self.tools.count > 0 && self.functionCallHandler && round < 2) {
+            NSDictionary *toolCall = [self dfyai_extractToolCallFromJSON:json responses:responses];
+            if (toolCall) {
+                NSString *toolName = toolCall[@"name"];
+                NSString *toolArgs = toolCall[@"arguments"];
+                // 先捕进局部量：共享实例的下一次请求可能改写属性，后台执行期间不能重读
+                NSString *(^handler)(NSString *, NSString *) = self.functionCallHandler;
+                dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                    NSString *toolOutput = @"";
+                    @try {
+                        toolOutput = handler(toolName, toolArgs) ?: @"";
+                    } @catch (NSException *e) {
+                        toolOutput = [NSString stringWithFormat:@"(工具执行异常: %@)", e];
+                    }
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        NSArray *extra = [self dfyai_toolFollowUpItems:toolCall
+                                                                  output:toolOutput
+                                                                responses:responses];
+                        [self dfyai_roundRequest:text history:history complete:completion
+                                     extraItems:extra round:round + 1];
+                    });
+                });
+                return;
+            }
+        }
+
+        if (!outError) {
+            content = [self dfyai_extractContentFromJSON:json ollama:ollama responses:responses];
         }
 
         if (!outError) {
@@ -988,6 +1096,66 @@ didCompleteWithError:(NSError * _Nullable)error {
     }];
 
     return task;
+}
+
+/// DPYEXT：从响应 JSON 里取 function_call（responses: output[] 的 function_call 项；
+/// chat: choices[0].message.tool_calls[0]）。返回 {name, arguments, call_id}，没有则 nil。
+- (NSDictionary *)dfyai_extractToolCallFromJSON:(id)json responses:(BOOL)responses {
+    if (![json isKindOfClass:[NSDictionary class]]) return nil;
+    if (responses) {
+        id output = ((NSDictionary *)json)[@"output"];
+        if (![output isKindOfClass:[NSArray class]]) return nil;
+        for (id item in (NSArray *)output) {
+            if (![item isKindOfClass:[NSDictionary class]]) continue;
+            if (![((NSDictionary *)item)[@"type"] isEqual:@"function_call"]) continue;
+            id name = ((NSDictionary *)item)[@"name"];
+            if (![name isKindOfClass:[NSString class]] || ![(NSString *)name length]) continue;
+            return @{@"name": name,
+                     @"arguments": [((NSDictionary *)item)[@"arguments"] isKindOfClass:[NSString class]]
+                         ? ((NSDictionary *)item)[@"arguments"] : @"{}",
+                     @"call_id": [((NSDictionary *)item)[@"call_id"] isKindOfClass:[NSString class]]
+                         ? ((NSDictionary *)item)[@"call_id"] : @"call_0"};
+        }
+        return nil;
+    }
+    id choices = ((NSDictionary *)json)[@"choices"];
+    if (![choices isKindOfClass:[NSArray class]] || ![(NSArray *)choices count]) return nil;
+    id first = ((NSArray *)choices)[0];
+    id message = [first isKindOfClass:[NSDictionary class]] ? ((NSDictionary *)first)[@"message"] : nil;
+    id toolCalls = [message isKindOfClass:[NSDictionary class]] ? ((NSDictionary *)message)[@"tool_calls"] : nil;
+    if (![toolCalls isKindOfClass:[NSArray class]] || ![(NSArray *)toolCalls count]) return nil;
+    for (id tc in (NSArray *)toolCalls) {
+        if (![tc isKindOfClass:[NSDictionary class]]) continue;
+        id fn = ((NSDictionary *)tc)[@"function"];
+        if (![fn isKindOfClass:[NSDictionary class]]) continue;
+        id name = ((NSDictionary *)fn)[@"name"];
+        if (![name isKindOfClass:[NSString class]] || ![(NSString *)name length]) continue;
+        return @{@"name": name,
+                 @"arguments": [((NSDictionary *)fn)[@"arguments"] isKindOfClass:[NSString class]]
+                     ? ((NSDictionary *)fn)[@"arguments"] : @"{}",
+                 @"call_id": [((NSDictionary *)tc)[@"id"] isKindOfClass:[NSString class]]
+                     ? ((NSDictionary *)tc)[@"id"] : @"call_0"};
+    }
+    return nil;
+}
+
+/// DPYEXT：工具后续轮追加进 messages 的条目（responses 与 chat 各自的线格式）。
+- (NSArray<NSDictionary *> *)dfyai_toolFollowUpItems:(NSDictionary *)call
+                                              output:(NSString *)output
+                                            responses:(BOOL)responses {
+    if (responses) {
+        return @[@{@"type": @"function_call",
+                    @"call_id": call[@"call_id"], @"name": call[@"name"],
+                    @"arguments": call[@"arguments"] ?: @"{}"},
+                 @{@"type": @"function_call_output",
+                    @"call_id": call[@"call_id"], @"output": output ?: @""}];
+    }
+    return @[@{@"role": @"assistant", @"content": @"",
+               @"tool_calls": @[@{@"id": call[@"call_id"], @"type": @"function",
+                                  @"function": @{@"name": call[@"name"],
+                                                @"arguments": call[@"arguments"] ?: @"{}}"}}]},
+             @{@"role": @"tool", @"tool_call_id": call[@"call_id"],
+               @"content": output ?: @""}];
 }
 
 /// 对应 FUN_00004f04 @0x4f04；responses 分支为 DPYEXT。

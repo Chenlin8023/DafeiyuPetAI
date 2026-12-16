@@ -75,6 +75,13 @@ FOUNDATION_EXPORT NSString * const DFYAIErrorRequestInfoKey;
 /// DPYEXT：早期对话的记忆摘要（{role, content} 字典数组），插在系统提示之后、
 /// 历史窗口之前，让窗口外的旧对话以要点形式继续生效。
 @property (nonatomic, copy, nullable) NSArray<NSDictionary *> *memoryPrefix;
+/// DPYEXT：function calling 工具表，通用形状 {name, description, parameters}（字典数组）。
+/// 非空时引擎按协议整形进请求体（responses 扁平 / chat 嵌套 function；ollama 不带）。
+/// 响应若带 function_call，经 functionCallHandler 执行后自动发后续轮（工具最多 2 轮）。
+@property (nonatomic, copy, nullable) NSArray<NSDictionary *> *tools;
+/// DPYEXT：工具执行器，引擎在后台队列调用（可同步做网络请求，勿碰 UIKit）；
+/// 返回值作为 function_call_output 回传模型，最终轮正文才走原 completion。
+@property (nonatomic, copy, nullable) NSString * _Nullable (^functionCallHandler)(NSString *name, NSString *arguments);
 
 + (instancetype)shared;
 

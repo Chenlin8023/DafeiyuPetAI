@@ -1109,11 +1109,16 @@ static void DPYCompressMemory(NSArray<NSDictionary *> *older, BOOL manual) {
     }];
 }
 
-/// 请求组装前调用：设置 ai.maxHistoryItems / ai.memoryPrefix，并按需触发自动压缩。
-static void DPYApplyContextPolicy(DFYAICompat *ai, NSArray *historyItems) {
+/// 请求组装前调用：按记忆压缩进度裁掉已压缩旧对话 + 按窗口截尾，返回「本次实际发送」的历史。
+/// 裁剪全部在此完成：引擎侧 maxHistoryItems 置 0，不再二次截断。
+/// 同时设置 ai.memoryPrefix（摘要前缀），并按需触发自动压缩（窗口外未压缩条数 ≥ 6）。
+///
+/// build.46 定案：build.45 只是把摘要加进了 system 前缀，被压缩的原始对话依旧整段发给
+/// 模型（token 双倍浪费）；srcCount 表示「存档前 srcCount 条已进摘要」，这些条目从此舍弃。
+static NSArray<NSDictionary *> *DPYApplyContextPolicy(DFYAICompat *ai, NSArray *historyItems) {
     NSInteger rounds = DPYCtxRoundsPref();
-    NSUInteger window = rounds <= 0 ? 0 : (NSUInteger)rounds * 2;   // 0 = 全部（不截断）
-    ai.maxHistoryItems = window;
+    NSUInteger window = rounds <= 0 ? 0 : (NSUInteger)rounds * 2;   // 0 = 全部（不截尾）
+    ai.maxHistoryItems = 0;   // 裁剪由本函数全权负责，引擎不再按条数截断
 
     NSDictionary *mem = DPYMemoryLoad();
     NSString *summary = [mem isKindOfClass:[NSDictionary class]] ? mem[@"summary"] : nil;
@@ -1125,16 +1130,190 @@ static void DPYApplyContextPolicy(DFYAICompat *ai, NSArray *historyItems) {
         ai.memoryPrefix = nil;
     }
 
-    if (!DPYAutoCompressOn() || window == 0 ||
-        ![historyItems isKindOfClass:[NSArray class]] || historyItems.count <= window) {
-        return;
-    }
-    NSArray *older = [historyItems subarrayWithRange:NSMakeRange(0, historyItems.count - window)];
+    NSArray *items = [historyItems isKindOfClass:[NSArray class]] ? (NSArray *)historyItems : @[];
     NSInteger srcCount = [mem isKindOfClass:[NSDictionary class]]
         ? [(NSNumber *)mem[@"srcCount"] integerValue] : 0;
-    if ((NSInteger)older.count >= srcCount + 6) {
-        DPYCompressMemory(older, NO);
+    // ① 舍弃已压缩部分（srcCount 越界时按 0 处理，宁可多发不误删）
+    NSUInteger start = (srcCount > 0 && (NSUInteger)srcCount < items.count) ? (NSUInteger)srcCount : 0;
+    // ② 窗口截尾（ctxRounds=0 表示不截尾）
+    if (window > 0 && items.count - start > window) start = items.count - window;
+    NSArray *send = start ? [items subarrayWithRange:NSMakeRange(start, items.count - start)] : items;
+    if (start != 0) {
+        dsm_status([NSString stringWithFormat:
+                    @"ctx trim: 存档 %lu 条 → 发送 %lu 条（已压缩舍弃 %ld，窗口 %@）",
+                    (unsigned long)items.count, (unsigned long)send.count, (long)srcCount,
+                    window ? [NSString stringWithFormat:@"%ld 轮", (long)rounds] : @"不限"]);
     }
+
+    // ③ 自动压缩：窗口外且未压缩的条数 ≥ 6 才触发（相对上次 srcCount 的增量门槛）
+    if (DPYAutoCompressOn() && window > 0 && items.count > window) {
+        NSArray *older = [items subarrayWithRange:NSMakeRange(0, items.count - window)];
+        if ((NSInteger)older.count >= srcCount + 6) {
+            DPYCompressMemory(older, NO);
+        }
+    }
+    return send;
+}
+
+// ============================================================
+#pragma mark - 联网搜索（function calling：web_search 工具，设备侧执行）
+// ============================================================
+//
+// 模型侧（引擎 DFYAICompat）：请求体带 tools；响应是 function_call 时回调本节的执行器，
+// 把结果作为 function_call_output 回传，模型最终轮的正文才送回聊天面板。工具最多 2 轮。
+// 执行器在后台队列同步跑（引擎保证），DuckDuckGo lite 页 GET + 正则抓前 5 条。
+
+static BOOL DPYWebSearchOn(void) {
+    id value = DPYPref(@"webSearch");
+    if ([value isKindOfClass:[NSNumber class]]) return [(NSNumber *)value boolValue];
+    if ([value isKindOfClass:[NSString class]]) return ![(NSString *)value isEqualToString:@"0"];
+    return YES;   // 默认开
+}
+
+/// 通用形状 {name, description, parameters}；引擎按协议整形（responses 扁平 / chat 嵌套）
+static NSArray<NSDictionary *> *DPYWebSearchTools(void) {
+    return @[@{@"name": @"web_search",
+               @"description": @"搜索互联网，获取实时信息（新闻、天气、价格、时间、事实核查等）。"
+                                @"参数 query 是搜索关键词，中英文皆可。",
+               @"parameters": @{@"type": @"object",
+                                @"properties": @{@"query": @{@"type": @"string",
+                                                             @"description": @"搜索关键词，多个词用空格分隔"}},
+                                @"required": @[@"query"]}}];
+}
+
+static NSString *DPYDecodeHTMLEntities(NSString *s) {
+    if (![s isKindOfClass:[NSString class]] || !s.length) return @"";
+    NSMutableString *m = [s mutableCopy];
+    NSDictionary *map = @{@"&amp;": @"&", @"&lt;": @"<", @"&gt;": @">",
+                          @"&quot;": @"\"", @"&#x27;": @"'", @"&#39;": @"'", @"&nbsp;": @" "};
+    for (NSString *key in map) {
+        [m replaceOccurrencesOfString:key withString:map[key] options:0 range:NSMakeRange(0, m.length)];
+    }
+    return m;
+}
+
+static NSString *DPYStripHTMLTags(NSString *html) {
+    if (![html isKindOfClass:[NSString class]]) return @"";
+    NSMutableString *out = [html mutableCopy];
+    static NSRegularExpression *tagRe = nil;
+    static NSRegularExpression *wsRe = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        tagRe = [NSRegularExpression regularExpressionWithPattern:@"<[^>]*>" options:0 error:NULL];
+        wsRe = [NSRegularExpression regularExpressionWithPattern:@"[ \t\r\n]+" options:0 error:NULL];
+    });
+    [tagRe replaceMatchesInString:out options:0 range:NSMakeRange(0, out.length) withTemplate:@""];
+    [wsRe replaceMatchesInString:out options:0 range:NSMakeRange(0, out.length) withTemplate:@" "];
+    return DPYDecodeHTMLEntities(out);
+}
+
+/// lite 版结果链接有时被包成跳转：//duckduckgo.com/l/?uddg=<编码后原链>&rut=…
+static NSString *DPYWebSearchUnwrapURL(NSString *href) {
+    if (![href isKindOfClass:[NSString class]]) return @"";
+    NSRange u = [href rangeOfString:@"uddg="];
+    if (u.location == NSNotFound) return href;
+    NSString *param = [href substringFromIndex:u.location + 5];
+    NSRange amp = [param rangeOfString:@"&"];
+    if (amp.location != NSNotFound) param = [param substringToIndex:amp.location];
+    param = [param stringByReplacingOccurrencesOfString:@"+" withString:@"%20"];
+    return [param stringByRemovingPercentEncoding] ?: param;
+}
+
+/// 工具执行器：引擎在后台队列调用。返回的文本整段作为 function_call_output 回传模型。
+static NSString *DPYWebSearchPerform(NSString *name, NSString *arguments) {
+    if (![name isEqualToString:@"web_search"]) {
+        dsm_status([NSString stringWithFormat:@"web_search tool: 未知工具「%@」", name]);
+        return @"(未知工具)";
+    }
+    NSString *query = nil;
+    if ([arguments isKindOfClass:[NSString class]]) {
+        NSData *d = [arguments dataUsingEncoding:NSUTF8StringEncoding];
+        id json = d.length ? [NSJSONSerialization JSONObjectWithData:d options:0 error:NULL] : nil;
+        if ([json isKindOfClass:[NSDictionary class]] &&
+            [((NSDictionary *)json)[@"query"] isKindOfClass:[NSString class]]) {
+            query = ((NSDictionary *)json)[@"query"];
+        } else if ([(NSString *)arguments length]) {
+            query = arguments;   // 模型直接给了裸关键词
+        }
+    }
+    if (!query.length) {
+        dsm_status(@"web_search tool: 参数缺 query");
+        return @"(参数缺 query)";
+    }
+    dsm_status([NSString stringWithFormat:@"web_search tool: 搜索「%@」", query]);
+
+    NSString *encoded = [query stringByAddingPercentEncodingWithAllowedCharacters:
+                         [NSCharacterSet URLQueryAllowedCharacterSet]] ?: query;
+    NSURL *url = [NSURL URLWithString:
+                  [@"https://lite.duckduckgo.com/lite/?q=" stringByAppendingString:encoded]];
+    if (!url) return @"(搜索 URL 构造失败)";
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    req.timeoutInterval = 15.0;
+    [req setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 17_2_1 like Mac OS X) AppleWebKit/605.1.15"
+              " (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1"
+        forHTTPHeaderField:@"User-Agent"];
+
+    // 本函数只在后台队列被调（引擎保证），信号量等结果不会卡主线程
+    __block NSData *data = nil;
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req
+        completionHandler:^(NSData *d, NSURLResponse *resp, NSError *err) {
+            if (!err) data = d;
+            dispatch_semaphore_signal(sem);
+        }];
+    [task resume];
+    dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20 * NSEC_PER_SEC)));
+
+    NSString *html = data.length ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+    if (![html isKindOfClass:[NSString class]] || !html.length) {
+        dsm_status(@"web_search tool: 无响应（超时或网络不可达）");
+        return @"(搜索无响应：设备网络不可达或超时)";
+    }
+
+    static NSRegularExpression *linkRe = nil;
+    static NSRegularExpression *snipRe = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        linkRe = [NSRegularExpression regularExpressionWithPattern:
+                 @"<a([^>]*?href=\"([^\"]+)\"[^>]*)>(.*?)</a>"
+                 options:NSRegularExpressionCaseInsensitive | NSRegularExpressionDotMatchesLineSeparators
+                   error:NULL];
+        snipRe = [NSRegularExpression regularExpressionWithPattern:
+                 @"<td[^>]*class=['\"]result-snippet['\"][^>]*>(.*?)</td>"
+                 options:NSRegularExpressionCaseInsensitive | NSRegularExpressionDotMatchesLineSeparators
+                   error:NULL];
+    });
+    NSMutableArray *titles = [NSMutableArray array];
+    NSMutableArray *hrefs = [NSMutableArray array];
+    for (NSTextCheckingResult *m in [linkRe matchesInString:html options:0
+                                                      range:NSMakeRange(0, html.length)]) {
+        NSString *attrs = [html substringWithRange:[m rangeAtIndex:1]];
+        if ([attrs rangeOfString:@"result-link"].location == NSNotFound) continue;   // 滤掉导航链接
+        [hrefs addObject:DPYWebSearchUnwrapURL([html substringWithRange:[m rangeAtIndex:2]])];
+        [titles addObject:DPYStripHTMLTags([html substringWithRange:[m rangeAtIndex:3]])];
+    }
+    NSMutableArray *snippets = [NSMutableArray array];
+    for (NSTextCheckingResult *m in [snipRe matchesInString:html options:0
+                                                       range:NSMakeRange(0, html.length)]) {
+        [snippets addObject:DPYStripHTMLTags([html substringWithRange:[m rangeAtIndex:1]])];
+    }
+
+    if (!titles.count) {
+        dsm_status(@"web_search tool: 0 条结果（页面结构变化或被拦截）");
+        return @"(搜索无结果)";
+    }
+    NSMutableString *out = [NSMutableString stringWithFormat:@"DuckDuckGo 搜索「%@」的结果：\n", query];
+    NSUInteger n = MIN(titles.count, (NSUInteger)5);
+    for (NSUInteger i = 0; i < n; i++) {
+        NSString *snippet = (i < snippets.count) ? snippets[i] : @"";
+        if (snippet.length > 200) snippet = [snippet substringToIndex:200];
+        [out appendFormat:@"\n%lu. %@\n   %@\n   %@",
+            (unsigned long)(i + 1), titles[i], snippet, hrefs[i] ?: @""];
+        if (out.length > 3500) break;
+    }
+    dsm_status([NSString stringWithFormat:@"web_search tool: %lu 条结果回传模型（%lu 字）",
+                (unsigned long)n, (unsigned long)out.length]);
+    return out;
 }
 
 // ============================================================
@@ -1195,13 +1374,24 @@ static id dsm_hooked_request(id self, SEL _cmd, id text, id history, id completi
             [(NSMutableArray *)marr addObjectsFromArray:cleanHistory];
         }
     }
-    // 上下文窗口 + 记忆摘要前缀 + 窗口外旧对话的自动压缩（详见「上下文窗口 + 记忆压缩」一节）
-    DPYApplyContextPolicy(ai, cleanHistory);
+    // 上下文窗口 + 已压缩部分舍弃 + 记忆摘要前缀 + 自动压缩（详见「上下文窗口 + 记忆压缩」一节）
+    NSArray *sendHistory = DPYApplyContextPolicy(ai, cleanHistory);
+
+    // 联网搜索（function calling）：开关在这里接线；压缩用的独立实例不设置 tools，天然不带
+    if (DPYWebSearchOn()) {
+        ai.tools = DPYWebSearchTools();
+        ai.functionCallHandler = ^NSString *(NSString *name, NSString *arguments) {
+            return DPYWebSearchPerform(name, arguments);
+        };
+    } else {
+        ai.tools = nil;
+        ai.functionCallHandler = nil;
+    }
 
     dsm_status([NSString stringWithFormat:@"engine: %@ (protocol=%@%@)",
                 @"mirror", protocol, hasPendingImage ? @", 带图" : @""]);
 
-    NSURLSessionDataTask *task = [ai request:text history:cleanHistory complete:^(id content, NSError *error) {
+    NSURLSessionDataTask *task = [ai request:text history:sendHistory complete:^(id content, NSError *error) {
         if ([content isKindOfClass:[NSString class]]) {
             content = DPYProcessReplyText(content);
         }
@@ -2092,6 +2282,8 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
     DPYMenuTagMemNow = 0x9007,
     DPYMenuTagChatMgr = 0x9008,
     DPYMenuTagMore = 0x9009,
+    DPYMenuTagMemView = 0x900A,   // 打开管理视图并停在「记忆摘要」页
+    DPYMenuTagWebSearch = 0x900B,
 };
 
 // ------------------------------------------------------------
@@ -2103,7 +2295,12 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
 static __strong id g_viewerVC = nil;   // 浮动卡片 VC 强引用（target-action 需要存活）
 
 @interface DPYChatViewerVC : UIViewController
+@property (nonatomic, assign) BOOL initialMemoryTab;   // 打开时默认停在哪个页
 - (void)dpyClose;
+@end
+
+@interface DPYChatViewerVC ()
+@property (nonatomic, assign) BOOL currentMemoryTab;   // 当前显示的页（NO=聊天记录 / YES=记忆摘要）
 @end
 
 @implementation DPYChatViewerVC
@@ -2111,6 +2308,57 @@ static __strong id g_viewerVC = nil;   // 浮动卡片 VC 强引用（target-act
 static NSInteger const kViewerTagDim = 0xDAFE2;
 static NSInteger const kViewerTagCard = 0xDAFE3;
 static NSInteger const kViewerTagBody = 0xDAFE4;
+static NSInteger const kViewerTagTabChat = 0xDAFE5;
+static NSInteger const kViewerTagTabMem = 0xDAFE6;
+
+/// 「聊天记录」页正文：直接读人类可读 .chat.txt
+- (NSString *)dpy_chatTabText {
+    NSString *text = [NSString stringWithContentsOfFile:kChatTextPath
+                                               encoding:NSUTF8StringEncoding error:NULL];
+    return ([text isKindOfClass:[NSString class]] && text.length) ? text : @"（暂无聊天记录）";
+}
+
+/// 「记忆摘要」页正文：memory.json 的摘要 + 元信息（build.46：与聊天记录分成两页，
+/// 之前两行菜单开的是同一个视图，用户分不清；摘要行现在默认停在这一页）
+- (NSString *)dpy_memoryTabText {
+    NSDictionary *mem = DPYMemoryLoad();
+    NSString *summary = [mem isKindOfClass:[NSDictionary class]] ? mem[@"summary"] : nil;
+    if (![summary isKindOfClass:[NSString class]] || !summary.length) {
+        return @"（未生成记忆摘要）\n\n在长按菜单「更多设置 → 立即压缩记忆」可把窗口外旧对话压成要点。\n"
+               @"摘要作为 system 前缀注入后续请求；已压缩的原始对话已从请求中舍弃（不占 token）。";
+    }
+    NSInteger src = [mem isKindOfClass:[NSDictionary class]]
+        ? [(NSNumber *)mem[@"srcCount"] integerValue] : 0;
+    double updated = [mem isKindOfClass:[NSDictionary class]]
+        ? [(NSNumber *)mem[@"updatedAt"] doubleValue] : 0.0;
+    NSString *when = @"—";
+    if (updated > 0) {
+        NSDateFormatter *df = [[NSDateFormatter alloc] init];
+        df.dateFormat = @"yyyy-MM-dd HH:mm";
+        when = [df stringFromDate:[NSDate dateWithTimeIntervalSince1970:updated]];
+    }
+    return [NSString stringWithFormat:
+        @"记忆摘要：%lu 字 · 已压缩 %ld 条旧对话（原始对话已从请求中舍弃）\n生成于 %@\n\n%@",
+        (unsigned long)summary.length, (long)src, when, summary];
+}
+
+- (void)dpy_showTab:(BOOL)memory {
+    UITextView *body = (UITextView *)[self.view viewWithTag:kViewerTagBody];
+    if (![body isKindOfClass:[UITextView class]]) return;
+    self.currentMemoryTab = memory;
+    body.text = memory ? [self dpy_memoryTabText] : [self dpy_chatTabText];
+    [body setContentOffset:CGPointZero animated:NO];   // 切页滚回顶部
+    for (NSInteger tag = kViewerTagTabChat; tag <= kViewerTagTabMem; tag++) {
+        UIButton *b = (UIButton *)[self.view viewWithTag:tag];
+        if (![b isKindOfClass:[UIButton class]]) continue;
+        BOOL active = (memory && tag == kViewerTagTabMem) || (!memory && tag == kViewerTagTabChat);
+        b.backgroundColor = [UIColor colorWithWhite:(active ? 0.38 : 0.22) alpha:1.0];
+    }
+}
+
+- (void)dpy_switchTab:(UIButton *)sender {
+    [self dpy_showTab:sender.tag == kViewerTagTabMem];
+}
 
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -2132,10 +2380,24 @@ static NSInteger const kViewerTagBody = 0xDAFE4;
     [self.view addSubview:card];
 
     UILabel *title = [[UILabel alloc] init];
-    title.text = @"聊天记录";
+    title.text = @"聊天记录管理";
     title.textColor = UIColor.whiteColor;
     title.font = [UIFont boldSystemFontOfSize:17.0];
     [card addSubview:title];
+
+    // 双 Tab：「聊天记录」/「记忆摘要」（记忆状态行打开时默认停在摘要页）
+    NSArray *tabs = @[@[@"聊天记录", @(kViewerTagTabChat)], @[@"记忆摘要", @(kViewerTagTabMem)]];
+    for (NSArray *spec in tabs) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        b.tag = ((NSNumber *)spec[1]).integerValue;
+        b.backgroundColor = [UIColor colorWithWhite:0.22 alpha:1.0];
+        b.layer.cornerRadius = 8.0;
+        [b setTitle:spec[0] forState:UIControlStateNormal];
+        [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:14.0];
+        [b addTarget:self action:@selector(dpy_switchTab:) forControlEvents:UIControlEventTouchUpInside];
+        [card addSubview:b];
+    }
 
     UITextView *body = [[UITextView alloc] init];
     body.tag = kViewerTagBody;
@@ -2145,20 +2407,6 @@ static NSInteger const kViewerTagBody = 0xDAFE4;
     body.layer.cornerRadius = 8.0;
     body.editable = NO;
     body.alwaysBounceVertical = YES;
-    NSString *text = [NSString stringWithContentsOfFile:kChatTextPath
-                                               encoding:NSUTF8StringEncoding error:NULL];
-    NSString *memory = DPYMemoryLoad()[@"summary"];
-    NSMutableString *shown = [NSMutableString string];
-    if (![text isKindOfClass:[NSString class]] || !text.length) {
-        [shown appendString:@"（暂无聊天记录）\n"];
-    } else {
-        [shown appendString:(NSString *)text];
-    }
-    if ([memory isKindOfClass:[NSString class]] && memory.length) {
-        [shown appendFormat:@"\n—— 记忆摘要（%lu 字，窗口外旧对话）——\n%@\n",
-            (unsigned long)memory.length, memory];
-    }
-    body.text = shown;
     [card addSubview:body];
 
     NSArray *labels = @[@"复制", @"清空", @"关闭"];
@@ -2176,6 +2424,7 @@ static NSInteger const kViewerTagBody = 0xDAFE4;
         [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
         [card addSubview:b];
     }
+    [self dpy_showTab:self.initialMemoryTab];
 }
 
 - (void)viewDidLayoutSubviews {
@@ -2192,7 +2441,14 @@ static NSInteger const kViewerTagBody = 0xDAFE4;
     UILabel *title = nil;
     for (UIView *sub in card.subviews) if ([sub isKindOfClass:[UILabel class]]) title = (UILabel *)sub;
     title.frame = CGRectMake(16.0, 12.0, cw - 32.0, 24.0);
-    body.frame = CGRectMake(12.0, 42.0, cw - 24.0, ch - 92.0);
+    CGFloat tw = (cw - 24.0 - 8.0) / 2.0;
+    for (NSInteger tag = kViewerTagTabChat; tag <= kViewerTagTabMem; tag++) {
+        UIButton *b = (UIButton *)[card viewWithTag:tag];
+        if ([b isKindOfClass:[UIButton class]]) {
+            b.frame = CGRectMake(12.0 + (tw + 8.0) * (tag - kViewerTagTabChat), 42.0, tw, 30.0);
+        }
+    }
+    body.frame = CGRectMake(12.0, 78.0, cw - 24.0, ch - 128.0);
     CGFloat bw = (cw - 40.0 - 16.0) / 3.0;
     for (NSInteger i = 0; i < 3; i++) {
         UIButton *b = (UIButton *)[card viewWithTag:100 + i];
@@ -2203,10 +2459,10 @@ static NSInteger const kViewerTagBody = 0xDAFE4;
 }
 
 - (void)copyAll:(id)sender {
-    NSString *text = [NSString stringWithContentsOfFile:kChatTextPath
-                                               encoding:NSUTF8StringEncoding error:NULL] ?: @"";
+    // 复制当前页（在哪个页就复制哪个页的正文）
+    NSString *text = self.currentMemoryTab ? [self dpy_memoryTabText] : [self dpy_chatTabText];
     [UIPasteboard generalPasteboard].string = text;
-    dsm_status(@"聊天记录已复制到剪贴板");
+    dsm_status(self.currentMemoryTab ? @"记忆摘要已复制到剪贴板" : @"聊天记录已复制到剪贴板");
 }
 
 - (void)clearAll:(id)sender {
@@ -2223,8 +2479,7 @@ static NSInteger const kViewerTagBody = 0xDAFE4;
         }
     }
     dsm_status(@"聊天记录已清空（含图片绑定与记忆摘要）");
-    UITextView *body = (UITextView *)[self.view viewWithTag:kViewerTagBody];
-    if ([body isKindOfClass:[UITextView class]]) body.text = @"（已清空）";
+    [self dpy_showTab:self.currentMemoryTab];   // 两个页都按清空后的状态重读
 }
 
 - (void)dpyCloseTap:(id)sender { [self dpyClose]; }
@@ -2237,7 +2492,7 @@ static NSInteger const kViewerTagBody = 0xDAFE4;
 
 @end
 
-static void dsm_presentChatViewer(id anchorView) {
+static void dsm_presentChatViewer(id anchorView, BOOL memoryTab) {
     // 挂到菜单卡片本体：菜单按钮实机可点 = 这个视图链已验证能收触摸。
     // build.43 挂 host.window → 穿透 + respring；build.44 挂 DFYHost.view → view 只有
     // ~100pt（桌宠本体）且尺寸护栏拦住了自己（宿主 view 未就绪）。勿再换挂点。
@@ -2248,12 +2503,14 @@ static void dsm_presentChatViewer(id anchorView) {
     }
     if (g_viewerVC) { [g_viewerVC performSelector:@selector(dpyClose)]; }   // 已开着就先关
     DPYChatViewerVC *viewer = [[DPYChatViewerVC alloc] init];
+    viewer.initialMemoryTab = memoryTab;
     g_viewerVC = viewer;
     [viewer loadViewIfNeeded];
     viewer.view.frame = anchor.bounds;
     viewer.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [anchor addSubview:viewer.view];
-    dsm_status([NSString stringWithFormat:@"聊天记录视图已打开（卡片 %fx%f，点遮罩或「关闭」退出）",
+    dsm_status([NSString stringWithFormat:@"聊天记录视图已打开（%@页，卡片 %fx%f，点遮罩或「关闭」退出）",
+                memoryTab ? @"记忆摘要" : @"聊天记录",
                 anchor.bounds.size.width, anchor.bounds.size.height]);
 }
 
@@ -2323,20 +2580,27 @@ static void dsm_presentChatViewer(id anchorView) {
             DPYSetPref(@"autoCompress", on ? @"1" : @"0");
             dsm_status([NSString stringWithFormat:@"菜单：自动记忆压缩 → %@", on ? @"开" : @"关"]);
         } else if (sender.tag == DPYMenuTagMemNow) {
-            id panel = g_lastPanel;
-            id msgs = panel ? ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("messages")) : nil;
-            NSArray *pairs = [msgs isKindOfClass:[NSArray class]] ? DPYValidPairs((NSArray *)msgs) : nil;
+            // build.46：g_lastPanel 是 weak，聊天卡片关闭后面板即释放 → 读到 nil →
+            // 「仅 0 条」五连击全是这个（.status 03:43–03:45 实锤）。改从存档（唯一事实源）读。
+            NSArray *pairs = DPYChatArchiveLoad();
             if (pairs.count < 6) {
-                dsm_status([NSString stringWithFormat:@"记忆压缩：当前仅 %lu 条有效对话，聊满 3 轮再压缩（保留最近 1 轮）",
+                dsm_status([NSString stringWithFormat:@"记忆压缩：存档仅 %lu 条有效对话，聊满 3 轮再试（保留最近 1 轮）",
                             (unsigned long)pairs.count]);
-                return;   // 状态已落日志，菜单重建一次让用户看到反馈
+            } else {
+                NSArray *older = [pairs subarrayWithRange:NSMakeRange(0, pairs.count - 2)];   // 保留最近 1 轮
+                DPYCompressMemory(older, YES);
             }
-            NSArray *older = [pairs subarrayWithRange:NSMakeRange(0, pairs.count - 2)];   // 保留最近 1 轮
-            DPYCompressMemory(older, YES);
-            // 不 return：走统一菜单重建，给用户「点到了」的视觉反馈
+            // 拒绝路径也不 return：统一走菜单重建，「点到了」有视觉反馈（build.45 的门槛 return 是无反应元凶之一）
         } else if (sender.tag == DPYMenuTagChatMgr) {
-            dsm_presentChatViewer(sender.superview.superview);   // 菜单卡片本体做挂点
+            dsm_presentChatViewer(sender.superview.superview, NO);   // 菜单卡片本体做挂点
             return;
+        } else if (sender.tag == DPYMenuTagMemView) {
+            dsm_presentChatViewer(sender.superview.superview, YES);   // 同一视图，默认停在摘要页
+            return;
+        } else if (sender.tag == DPYMenuTagWebSearch) {
+            BOOL on = !DPYWebSearchOn();
+            DPYSetPref(@"webSearch", on ? @"1" : @"0");
+            dsm_status([NSString stringWithFormat:@"菜单：联网搜索 → %@", on ? @"开" : @"关"]);
         } else if (sender.tag == DPYMenuTagMore) {
             // 折叠/展开高级行（上下文/压缩/清除/皮肤）
             BOOL advanced = [DPYPref(@"menuAdvanced") isEqual:@"1"];
@@ -2397,6 +2661,8 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
         dsm_menu_row(menu, [NSString stringWithFormat:@"实现引擎：%@",
                             [DPYEnginePref() isEqualToString:@"original"] ? @"原版 DFYAI" : @"复原引擎"],
                      DPYMenuTagEngine);
+        dsm_menu_row(menu, [NSString stringWithFormat:@"联网搜索：%@", DPYWebSearchOn() ? @"开" : @"关"],
+                     DPYMenuTagWebSearch);
         dsm_menu_row(menu, @"聊天记录管理", DPYMenuTagChatMgr);
         if (advanced) {
             NSInteger rounds = DPYCtxRoundsPref();
@@ -2411,10 +2677,11 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
             NSInteger memSrc = [memNow isKindOfClass:[NSDictionary class]]
                 ? [(NSNumber *)memNow[@"srcCount"] integerValue] : 0;
             NSString *memTitle = ([memSummary isKindOfClass:[NSString class]] && memSummary.length)
-                ? [NSString stringWithFormat:@"记忆摘要：%lu 字 · %ld 条旧对话（见管理视图）",
+                ? [NSString stringWithFormat:@"记忆摘要：%lu 字 · %ld 条旧对话（点开看摘要）",
                     (unsigned long)memSummary.length, (long)memSrc]
                 : @"记忆摘要：未生成（展开后可手动压缩）";
-            dsm_menu_row(menu, memTitle, DPYMenuTagChatMgr);
+            // build.46：摘要行与聊天记录行是同一个视图的两个 Tab，摘要行默认停在摘要页
+            dsm_menu_row(menu, memTitle, DPYMenuTagMemView);
             dsm_menu_row(menu, @"清除聊天记录与图片", DPYMenuTagClearChat);
             dsm_menu_row(menu, @"收起高级项 ▲", DPYMenuTagMore);
         } else {
