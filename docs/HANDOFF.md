@@ -1,4 +1,4 @@
-# HANDOFF — DafeiyuPetAI 交接文档（2026-12-17，build.46 已推 CI 待验证）
+# HANDOFF — DafeiyuPetAI 交接文档（2026-12-17，build.48 产物已验证待装机）
 
 > 给接手的模型/开发者：本文是唯一需要先读的状态总览；坑与定案细节在 `docs/DEV-NOTES.md`
 > （§10 = build.46 定案），硬规则在仓库根 `AGENTS.md`（iOS-Tweaks 工作区级，每次会话自动加载）。
@@ -8,9 +8,12 @@
 **build.45 实机验证通过但暴露 3 个 bug + 1 个新需求**（用户 2026-12-17 实测）：
 ①「聊天记录管理」与「记忆摘要」两行菜单开的是同一视图；②被压缩的原始对话依旧发给模型
 （只加摘要前缀没裁剪）；③「立即压缩」无反应（status 日志 `仅 0 条有效对话`×5，weak 面板已释放）；
-④纯对话模型自认离线，需要联网搜索。**build.46 已实现全部四项并推送 CI**
-（commits `5bf0d61` + `4638744`，run **49870150089**，分支 `fix/options-label-position-isolated`），
-**产物尚未验证、尚未装机**。接手第一件事见 §5。
+④纯对话模型自认离线，需要联网搜索。**build.46 全部四项已实现并出包**：
+commits `5bf0d61` + `4638744`，CI run **49870150089** 绿，
+产物 `_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.48/com.chenlin8023.dafeiyupetai_0.2.0-1+build.48_iphoneos-arm64e.deb`
+（deb 版本号 = `github.run_number`，本次是 build.48，与内部"build.46"标签无关，升级链不受影响）。
+**verify-deb 0 MISSING（新串全 present、退役串 gone OK）+ audit-isa auth 403 / plain 0 全过——
+就差装机实测。**接手第一件事见 §5。
 
 > run ID 备注：49866363943（缺 4638744 补丁）已主动取消；49866580300 被 GitHub 侧偶发取消
 > （workflow 无 concurrency 配置、脚本也不取消，纯属 infra flake）。**以 49870150089 为准。**
@@ -54,24 +57,21 @@
    DFYHost.view 太小——勿再换挂点，build.43/44 两次实机教训）。
 6. **皮肤线**：鲸鱼娘转向定案（build.41），Claude 皮肤负载已出包（deb ~1 MB）。
 
-## 5. 接手第一步：验证 build.46 产物（唯一待办）
+## 5. 接手第一步：交付装机 + 等实机日志（§5 其余验证判据照用）
 
-```bash
-# 1) 等 CI（run 49870150089，~25 分钟，brew ldid 慢步骤正常）
-cd /d/WorkBudy/iOS-Tweaks/DafeiyuPetAI
-"/c/Program Files/Git/bin/bash.exe" _ci/watch-catalog-build.sh 49870150089
+**产物已过全部本地门禁**（2026-12-17）：
 
-# 2) 验包（_ci/verify-deb.sh 已含 build.46 新串：web_search/lite.duckduckgo.com/
-#    function_call_output/联网搜索/ctx trim/result-snippet/存档仅/点开看摘要/
-#    记忆摘要已复制到剪贴板/聊天记录视图已打开；退役串：见管理视图/当前仅 %lu 条有效对话）
-"/c/Program Files/Git/bin/bash.exe" _ci/verify-deb.sh build.46
-#    要求：0 MISSING；退役串 = gone OK（present (STALE) 不行——那说明旧串还在二进制里）
+- CI run 49870150089 success，artifact 已下载：
+  `_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.48/com.chenlin8023.dafeiyupetai_0.2.0-1+build.48_iphoneos-arm64e.deb`（63 KB）
+- `verify-deb.sh build.48`：0 MISSING——build.46 新串（web_search / lite.duckduckgo.com /
+  function_call_output / 联网搜索 / ctx trim / result-snippet / 存档仅 / 点开看摘要 /
+  记忆摘要已复制到剪贴板 / 聊天记录视图已打开）全 present；退役串（BaseActions-claude /
+  dfy_confirmRespring / 现在注销 / 见管理视图 / 当前仅 %lu 条有效对话）全部 gone OK；
+  皮肤负载与 sidecar ABSENT；dylib 231 KB、双切片。
+- `audit-isa.py`：arm64e 切片，cfstring **auth 403 / plain 0**，LC_CODE_SIGNATURE 完整——硬门禁过。
 
-# 3) isa 终审（硬门禁：auth>0 plain=0，不过不许交付）
-python3 _ci/audit-isa.py _ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.46/*.deb
-```
-
-全绿后交付用户装机（Filza 装 deb → 注销），**预期日志行**（`.status`）：
+**接下来只剩交付用户装机**（Filza 装 deb → 注销），按下表对照 `.status` 日志逐项验收；
+web_search 实测重点看中继站是否接受 `tools`（预期日志行见下表，400 处置见下）。
 
 | 操作 | 预期 |
 |---|---|
