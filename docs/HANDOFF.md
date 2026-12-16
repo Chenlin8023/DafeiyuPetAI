@@ -9,8 +9,11 @@
 ①「聊天记录管理」与「记忆摘要」两行菜单开的是同一视图；②被压缩的原始对话依旧发给模型
 （只加摘要前缀没裁剪）；③「立即压缩」无反应（status 日志 `仅 0 条有效对话`×5，weak 面板已释放）；
 ④纯对话模型自认离线，需要联网搜索。**build.46 已实现全部四项并推送 CI**
-（commits `5bf0d61` + `4638744`，run **49866580300**，分支 `fix/options-label-position-isolated`），
+（commits `5bf0d61` + `4638744`，run **49870150089**，分支 `fix/options-label-position-isolated`），
 **产物尚未验证、尚未装机**。接手第一件事见 §5。
+
+> run ID 备注：49866363943（缺 4638744 补丁）已主动取消；49866580300 被 GitHub 侧偶发取消
+> （workflow 无 concurrency 配置、脚本也不取消，纯属 infra flake）。**以 49870150089 为准。**
 
 ## 2. 坐标
 
@@ -54,9 +57,9 @@
 ## 5. 接手第一步：验证 build.46 产物（唯一待办）
 
 ```bash
-# 1) 等 CI（run 49866580300，~25 分钟，brew ldid 慢步骤正常）
+# 1) 等 CI（run 49870150089，~25 分钟，brew ldid 慢步骤正常）
 cd /d/WorkBudy/iOS-Tweaks/DafeiyuPetAI
-"/c/Program Files/Git/bin/bash.exe" _ci/watch-catalog-build.sh 49866580300
+"/c/Program Files/Git/bin/bash.exe" _ci/watch-catalog-build.sh 49870150089
 
 # 2) 验包（_ci/verify-deb.sh 已含 build.46 新串：web_search/lite.duckduckgo.com/
 #    function_call_output/联网搜索/ctx trim/result-snippet/存档仅/点开看摘要/
