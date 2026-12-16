@@ -15,10 +15,13 @@ DeepSeek thinking 模型把额度烧在 reasoning 上 → content 空（两次 `
 「两次断」）；responses 协议不带 max_tokens（05:27 一次 712 字符长回复正常）——
 这就是「chat 有字数限制、responses 没有」的根因，**不是中继站限制，是我们自己发的 420**。
 清空对话行为正常（图片仓库+存档+摘要全清）。**记忆+压缩链用户判定「初步完成」。**
-下一阶段目标见 §6（重排序过）。
+**build.50（commit 3121f79，run 49912044046，verify+audit 全过）**：chat max_tokens 默认
+420→4096（kDFYAIMaxTokens，原版常量；responses 分支本就不带）；菜单新增「回复字数」行
+（512→2048→4096→8192 循环，写 maxTokens 偏好）；engine 日志后追加 `max tokens: N（chat 协议生效）`
+自证行。**待装机验证：chat 协议长回复不再截断。**下一阶段目标见 §6（重排序过）。
 
 > run ID 备注：49866363943 已取消；49866580300 infra flake；49870150089 = build.48；
-> **49890954823 = build.49（已实机验证，当前实机在用）。**
+> 49890954823 = build.49；**49912044046 = build.50（当前最新）。**
 
 ## 2. 坐标
 
