@@ -1,22 +1,29 @@
-# HANDOFF — DafeiyuPetAI 交接文档（2026-12-17，build.48 产物已验证待装机）
+# HANDOFF — DafeiyuPetAI 交接文档（2026-12-17，build.49 产物已验证待装机）
 
 > 给接手的模型/开发者：本文是唯一需要先读的状态总览；坑与定案细节在 `docs/DEV-NOTES.md`
 > （§10 = build.46 定案），硬规则在仓库根 `AGENTS.md`（iOS-Tweaks 工作区级，每次会话自动加载）。
 
 ## 1. 一句话现状
 
-**build.45 实机验证通过但暴露 3 个 bug + 1 个新需求**（用户 2026-12-17 实测）：
-①「聊天记录管理」与「记忆摘要」两行菜单开的是同一视图；②被压缩的原始对话依旧发给模型
-（只加摘要前缀没裁剪）；③「立即压缩」无反应（status 日志 `仅 0 条有效对话`×5，weak 面板已释放）；
-④纯对话模型自认离线，需要联网搜索。**build.46 全部四项已实现并出包**：
-commits `5bf0d61` + `4638744`，CI run **49870150089** 绿，
-产物 `_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.48/com.chenlin8023.dafeiyupetai_0.2.0-1+build.48_iphoneos-arm64e.deb`
-（deb 版本号 = `github.run_number`，本次是 build.48，与内部"build.46"标签无关，升级链不受影响）。
-**verify-deb 0 MISSING（新串全 present、退役串 gone OK）+ audit-isa auth 403 / plain 0 全过——
+**build.48 实机验证（2026-12-17）**：压缩链 ✅（开始→完成→防重入全过）、ctx trim ✅
+（存档 42 条 → 发送 2 条，随轮次增长）、双 Tab 管理视图 ✅；**暴露两个新实锤**：
+①web_search 调用链通但 DuckDuckGo 国内不可达（`无响应（超时或网络不可达）`，端点选型问题，
+非 tools 参数问题——中继站收了 tools 且模型正常发 tool_calls）；②chat 协议工具轮 400
+（DeepSeek 原文 `The reasoning_content in the thinking mode must be passed back to the API`——
+流式装配只还 content，reasoning_content 没累积没回传）。
+**build.49 已修四项**（commit `f388228`，CI run **49890954823** 绿）：
+①web_search 端点换必应 RSS（`www.bing.com/search?q=…&format=rss`，国内直连可达；DDG lite 降兜底）；
+②chat 工具轮回传 reasoning_content（流内累积→streamResult 并回 message→extract 捕出→followUp assistant 条目带上）；
+③桌宠菜单「碎碎念」组整体下架（按标题过滤 dfyStack 行，设置面板已有入口）；
+④菜单「记忆摘要」状态行移除（管理视图双 Tab 已覆盖，用户定案）。
+产物 `_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.49/com.chenlin8023.dafeiyupetai_0.2.0-1+build.49_iphoneos-arm64e.deb`
+（64 KB）。**verify-deb 0 MISSING（format=rss / 必应与 DuckDuckGo / 无响应或 0 条结果 /
+reasoning_content 全 present；点开看摘要→gone OK）+ audit-isa cfstring auth 411 / plain 0 全过——
 就差装机实测。**接手第一件事见 §5。
 
 > run ID 备注：49866363943（缺 4638744 补丁）已主动取消；49866580300 被 GitHub 侧偶发取消
-> （workflow 无 concurrency 配置、脚本也不取消，纯属 infra flake）。**以 49870150089 为准。**
+> （workflow 无 concurrency 配置、脚本也不取消，纯属 infra flake）；49870150089 = build.48（已实机验证）；
+> **49890954823 = build.49（当前最新，待实机）。**
 
 ## 2. 坐标
 
@@ -59,43 +66,45 @@ commits `5bf0d61` + `4638744`，CI run **49870150089** 绿，
 
 ## 5. 接手第一步：交付装机 + 等实机日志（§5 其余验证判据照用）
 
-**产物已过全部本地门禁**（2026-12-17）：
+**build.49 产物已过全部本地门禁**（2026-12-17）：
 
-- CI run 49870150089 success，artifact 已下载：
-  `_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.48/com.chenlin8023.dafeiyupetai_0.2.0-1+build.48_iphoneos-arm64e.deb`（63 KB）
-- `verify-deb.sh build.48`：0 MISSING——build.46 新串（web_search / lite.duckduckgo.com /
-  function_call_output / 联网搜索 / ctx trim / result-snippet / 存档仅 / 点开看摘要 /
-  记忆摘要已复制到剪贴板 / 聊天记录视图已打开）全 present；退役串（BaseActions-claude /
-  dfy_confirmRespring / 现在注销 / 见管理视图 / 当前仅 %lu 条有效对话）全部 gone OK；
-  皮肤负载与 sidecar ABSENT；dylib 231 KB、双切片。
-- `audit-isa.py`：arm64e 切片，cfstring **auth 403 / plain 0**，LC_CODE_SIGNATURE 完整——硬门禁过。
+- CI run 49890954823 success，artifact 已下载：
+  `_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.49/com.chenlin8023.dafeiyupetai_0.2.0-1+build.49_iphoneos-arm64e.deb`（64 KB）
+- `verify-deb.sh build.49`：0 MISSING——新串（format=rss / 必应与 DuckDuckGo /
+  无响应或 0 条结果 / reasoning_content）全 present；退役串（点开看摘要 → gone OK；
+  记忆摘要：未生成 / 展开后可手动压缩 / 旧超时文案 / DuckDuckGo 搜索「%@」的结果 均 gone）。
+- `audit-isa.py`：arm64e 切片，cfstring **auth 411 / plain 0**，LC_CODE_SIGNATURE 完整——硬门禁过。
 
 **接下来只剩交付用户装机**（Filza 装 deb → 注销），按下表对照 `.status` 日志逐项验收；
-web_search 实测重点看中继站是否接受 `tools`（预期日志行见下表，400 处置见下）。
+web_search 实测重点：必应 RSS 是否真回结果、chat 协议工具轮是否不再 400。
 
 | 操作 | 预期 |
 |---|---|
-| 任意发消息 | `ctx trim: 存档 N 条 → 发送 M 条（已压缩舍弃 X，窗口 6 轮）`（有摘要时） |
-| 聊满后点「立即压缩记忆」 | `记忆压缩：开始（N 条旧对话）`——**不再出现「仅 0 条」**（面板关着也能压） |
-| 不足 3 轮就点压缩 | `记忆压缩：存档仅 N 条有效对话，聊满 3 轮再试` + 菜单重建（有视觉反馈） |
-| 菜单行「聊天记录管理」 | 视图打开，默认「聊天记录」页，顶部双 Tab 可切换 |
-| 菜单行「记忆摘要：…」 | 同一视图，默认停在「记忆摘要」页 |
-| 问时效性问题 | `web_search tool: 搜索「…」` → `web_search tool: N 条结果回传模型（N 字）` → 回答带事实 |
-| 切「联网搜索：关」再问 | 无 web_search 行，模型自称离线 |
+| 菜单「更多设置」展开 | **无「碎碎念」任何行**（间隔/离线开关/听一句，原版菜单组整体下架）；**无「记忆摘要：…」状态行** |
+| 任意发消息（已有摘要时） | `ctx trim: 存档 N 条 → 发送 M 条（已压缩舍弃 X，窗口 N 轮）` |
+| 问时效性问题（联网搜索开） | `web_search tool: 搜索「…」` → `web_search tool: N 条结果回传模型（N 字，必应）` → 回答带事实 |
+| 切「协议：Chat」再问时效性问题 | 工具轮正常推进，**不再出现 `mirror fail: (code 400) reasoning_content`** |
+| 必应失败时（海外代理网络） | 自动落到 `（…字，DuckDuckGo）`——两级端点兜底 |
+| 双端点都失败 | `web_search tool: 无响应或 0 条结果（必应与 DuckDuckGo 均未返回）` + 模型收到失败说明文本 |
 
-**已知风险（留给实测裁决）**：中继站是否接受 `tools` 参数未知。若 400，`mirror fail` +
-`mirror request` 日志带服务端原文——届时把 `DPYWebSearchTools()` 请求改走 chat 协议试验，
-或在 body 组装处对 responses 分支去掉 tools（代码保留、日志自证，勿盲改）。
+**仍属已知风险（留给实测裁决）**：①必应 RSS 对中文 query 的返回质量（HTML 实体/CDATA
+解析已处理，但 query 语言相关性未实测）；②reasoning_content 只在 chat 协议流式线补齐——
+若中转站对 chat 请求也强制 stream（现配置如此），链路已通；若后续切非流式 chat，非流式响应
+里 reasoning_content 在 message 上直接可得，extract 已顺带兼容。400 若仍现，`mirror request`
+日志带服务端原文，把原文发回来再定。
 
 工具轮图片回读（`4638744`）：带图消息触发 function_call 时，round>0 从绑定表回读图片，
 历史图回填上限 2 张照常生效。
 
 ## 6. 更远期待办（用户已提出、未排期）
 
-1. **设置去重/重构**：旧版官方记忆设置与增强设置语义重叠（DEV-NOTES §7.1）。
-2. **官方菜单其余节折叠**：需深挖 DFYPetMenu 节构建流程（§7.2）。
-3. **多会话/清理规则细分**：按会话粒度清理聊天记录与图片绑定（§7.3）。
-4. **系统提示词/常驻记忆编辑 UI**：引擎 memoryPrefix 通道已具备，缺编辑 UI + 独立存储（§7.4）。
+1. **设置面板调整一直是失败的（用户原话，待排期最高优先）**：旧版官方记忆设置与增强设置
+   语义重叠（DEV-NOTES §7.1）；目标是「完全可掌控」。具体方向待用户拍板后展开。
+2. **提示词管理/可见化（用户需求，build.49 遗留）**：用户无法确定每次发送的是「摘要+最近几轮」
+   还是「全部对话」——ctx trim 日志行已能自证，但用户要的是面板级的发送预览/编辑能力；
+   与 §7.4 memoryPrefix 编辑 UI 可合并做。
+3. **官方菜单其余节折叠**：需深挖 DFYPetMenu 节构建流程（§7.2）。
+4. **多会话/清理规则细分**：按会话粒度清理聊天记录与图片绑定（§7.3）。
 5. **B–D 阶段规划**（五类深读成文→设计→实施）待用户拍板（DEV-NOTES §8）。
 
 ## 7. 硬禁区（违反即返工，细节见 DEV-NOTES）
