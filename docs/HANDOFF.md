@@ -1,29 +1,24 @@
-# HANDOFF — DafeiyuPetAI 交接文档（2026-12-17，build.49 产物已验证待装机）
+# HANDOFF — DafeiyuPetAI 交接文档（2026-12-17，build.49 已实机验证，下一阶段=设置面板+工具扩展）
 
 > 给接手的模型/开发者：本文是唯一需要先读的状态总览；坑与定案细节在 `docs/DEV-NOTES.md`
 > （§10 = build.46 定案），硬规则在仓库根 `AGENTS.md`（iOS-Tweaks 工作区级，每次会话自动加载）。
 
 ## 1. 一句话现状
 
-**build.48 实机验证（2026-12-17）**：压缩链 ✅（开始→完成→防重入全过）、ctx trim ✅
-（存档 42 条 → 发送 2 条，随轮次增长）、双 Tab 管理视图 ✅；**暴露两个新实锤**：
-①web_search 调用链通但 DuckDuckGo 国内不可达（`无响应（超时或网络不可达）`，端点选型问题，
-非 tools 参数问题——中继站收了 tools 且模型正常发 tool_calls）；②chat 协议工具轮 400
-（DeepSeek 原文 `The reasoning_content in the thinking mode must be passed back to the API`——
-流式装配只还 content，reasoning_content 没累积没回传）。
-**build.49 已修四项**（commit `f388228`，CI run **49890954823** 绿）：
-①web_search 端点换必应 RSS（`www.bing.com/search?q=…&format=rss`，国内直连可达；DDG lite 降兜底）；
-②chat 工具轮回传 reasoning_content（流内累积→streamResult 并回 message→extract 捕出→followUp assistant 条目带上）；
-③桌宠菜单「碎碎念」组整体下架（按标题过滤 dfyStack 行，设置面板已有入口）；
-④菜单「记忆摘要」状态行移除（管理视图双 Tab 已覆盖，用户定案）。
-产物 `_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.49/com.chenlin8023.dafeiyupetai_0.2.0-1+build.49_iphoneos-arm64e.deb`
-（64 KB）。**verify-deb 0 MISSING（format=rss / 必应与 DuckDuckGo / 无响应或 0 条结果 /
-reasoning_content 全 present；点开看摘要→gone OK）+ audit-isa cfstring auth 411 / plain 0 全过——
-就差装机实测。**接手第一件事见 §5。
+**build.49 实机验证（2026-12-17 05:16–05:29，.status+chat.json 实锤）**：三修全过——
+①菜单精简 ✅（碎碎念组/摘要状态行全没了）；②web_search ✅（必应 RSS 出结果：
+`5 条结果回传模型（1031/1436/1439 字，必应）` 多次复现；DDG 兜底逻辑在，一次双端点失败有正确文案）；
+③chat 协议 reasoning_content 400 ✅ 消失（chat 工具轮正常推进）。
+**新实锤一条**：chat 协议回复被截——`max_tokens:420` 只在 chat 分支发送（DFYAI.m:980），
+DeepSeek thinking 模型把额度烧在 reasoning 上 → content 空（两次 `mirror fail: (code -4)
+响应内容为空或超过 8192 字符`）或正文截断（26/31/96 字符超短回复，chat.json 里模型自述
+「两次断」）；responses 协议不带 max_tokens（05:27 一次 712 字符长回复正常）——
+这就是「chat 有字数限制、responses 没有」的根因，**不是中继站限制，是我们自己发的 420**。
+清空对话行为正常（图片仓库+存档+摘要全清）。**记忆+压缩链用户判定「初步完成」。**
+下一阶段目标见 §6（重排序过）。
 
-> run ID 备注：49866363943（缺 4638744 补丁）已主动取消；49866580300 被 GitHub 侧偶发取消
-> （workflow 无 concurrency 配置、脚本也不取消，纯属 infra flake）；49870150089 = build.48（已实机验证）；
-> **49890954823 = build.49（当前最新，待实机）。**
+> run ID 备注：49866363943 已取消；49866580300 infra flake；49870150089 = build.48；
+> **49890954823 = build.49（已实机验证，当前实机在用）。**
 
 ## 2. 坐标
 
@@ -96,16 +91,24 @@ web_search 实测重点：必应 RSS 是否真回结果、chat 协议工具轮�
 工具轮图片回读（`4638744`）：带图消息触发 function_call 时，round>0 从绑定表回读图片，
 历史图回填上限 2 张照常生效。
 
-## 6. 更远期待办（用户已提出、未排期）
+## 6. 下一阶段任务目标（2026-12-17 用户确认排序）
 
-1. **设置面板调整一直是失败的（用户原话，待排期最高优先）**：旧版官方记忆设置与增强设置
-   语义重叠（DEV-NOTES §7.1）；目标是「完全可掌控」。具体方向待用户拍板后展开。
-2. **提示词管理/可见化（用户需求，build.49 遗留）**：用户无法确定每次发送的是「摘要+最近几轮」
-   还是「全部对话」——ctx trim 日志行已能自证，但用户要的是面板级的发送预览/编辑能力；
-   与 §7.4 memoryPrefix 编辑 UI 可合并做。
-3. **官方菜单其余节折叠**：需深挖 DFYPetMenu 节构建流程（§7.2）。
-4. **多会话/清理规则细分**：按会话粒度清理聊天记录与图片绑定（§7.3）。
-5. **B–D 阶段规划**（五类深读成文→设计→实施）待用户拍板（DEV-NOTES §8）。
+1. **chat 协议 max_tokens 修正（小修快赢，建议先做）**：`max_tokens:420` 是我们自己发的
+   （DFYAI.m:980，chat 分支专属；默认 kDFYAIMaxTokens=420）。thinking 模型把额度烧在
+   reasoning → content 空（-4 报错）或正文截断。候选修法：thinking 模型/带 tools 时调大
+   （如 2048+）或干脆不发 max_tokens；`maxTokens` 偏好键已存在但设置面板写不进去
+   （DFYAIMaxTokensPreference，0x2000=8192 封顶）。
+2. **设置面板「完全可掌控」重构（用户原话最高优先）**：旧版官方记忆设置与增强设置语义重叠
+   （DEV-NOTES §7.1）；max_tokens 调不了就是面板失败的直接代价。目标=所有可调项
+   （协议/引擎/联网/ctxRounds/maxTokens/autoCompress/皮肤）都能在面板读写。
+3. **工具扩展（用户需求：只联网不够做信息搜集与分析）**：候选按价值排——
+   ①`fetch_url`：GET 网页正文喂给模型（搜索只给摘要，抓原文才能「分析」）；
+   ②时间感知：请求里注入当前日期时间（模型现在不知道今天几号）；
+   ③记忆笔记读写（notes/，模型自己列的愿望清单第一位）；
+   ④本地文件读取（只读沙箱）。参考 chat.json 里模型自述的排序。
+4. **提示词可见化/编辑**：发送内容预览（用户无法确定发的是摘要+窗口还是全部——ctx trim
+   日志已能自证，但要面板级）+ memoryPrefix 编辑 UI（§7.4 通道已具备）。
+5. **官方菜单其余节折叠**（§7.2）、**多会话/清理规则细分**（§7.3）、**B–D 阶段**（§8）随后。
 
 ## 7. 硬禁区（违反即返工，细节见 DEV-NOTES）
 
