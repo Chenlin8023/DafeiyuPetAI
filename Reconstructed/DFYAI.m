@@ -325,6 +325,10 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
 @property (nonatomic, copy) NSString *protocolName;  // responses / chat：决定还原成哪种 JSON
 @property (nonatomic, strong, nullable) NSMutableData *pending;      // 还没切出完整事件的 SSE 字节
 @property (nonatomic, strong, nullable) NSMutableString *streamText; // 累积的正文
+// DPYEXT：chat 流里 thinking 模型的 reasoning_content 增量。工具轮回传 assistant 条目时
+// 必须原样带上（DeepSeek 400 实锤：The reasoning_content in the thinking mode must be
+// passed back to the API——build.48 chat 协议工具轮翻车根因）。
+@property (nonatomic, strong, nullable) NSMutableString *streamReasoning;
 @property (nonatomic, copy, nullable) NSString *streamError;         // 流内错误事件带的原因
 @property (nonatomic, assign) unsigned long long streamBytes;
 @property (nonatomic, assign) NSUInteger streamEvents;               // 排障：处理过的事件数
@@ -522,6 +526,12 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
             id delta = ((NSDictionary *)first)[@"delta"];
             if ([delta isKindOfClass:[NSDictionary class]]) {
                 [self dfyai_appendStreamText:((NSDictionary *)delta)[@"content"]];
+                // DPYEXT：thinking 模型增量还带 reasoning_content——工具轮回传必带（否则 400）
+                id reasoning = ((NSDictionary *)delta)[@"reasoning_content"];
+                if ([reasoning isKindOfClass:[NSString class]] && [(NSString *)reasoning length]) {
+                    if (!self.streamReasoning) self.streamReasoning = [NSMutableString string];
+                    [self.streamReasoning appendString:reasoning];
+                }
             }
         }
         return;
@@ -543,7 +553,11 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
         [output addObjectsFromArray:self.functionCalls ?: @[]];
         return @{ @"output": output };
     }
-    return @{ @"choices": @[ @{ @"message": @{ @"role": @"assistant", @"content": text } } ] };
+    // DPYEXT：chat 分支把 reasoning_content 并回 message，工具轮提取链才有料可回传
+    NSMutableDictionary *message = [NSMutableDictionary dictionaryWithDictionary:
+        @{ @"role": @"assistant", @"content": text }];
+    if (self.streamReasoning.length) message[@"reasoning_content"] = [self.streamReasoning copy];
+    return @{ @"choices": @[ @{ @"message": message } ] };
 }
 
 - (void)URLSession:(NSURLSession *)session
@@ -1135,11 +1149,15 @@ didCompleteWithError:(NSError * _Nullable)error {
         if (![fn isKindOfClass:[NSDictionary class]]) continue;
         id name = ((NSDictionary *)fn)[@"name"];
         if (![name isKindOfClass:[NSString class]] || ![(NSString *)name length]) continue;
+        // DPYEXT：把 reasoning_content 一并捕出——thinking 模型工具轮回传 assistant 条目时必带
+        id reasoning = [message isKindOfClass:[NSDictionary class]]
+            ? ((NSDictionary *)message)[@"reasoning_content"] : nil;
         return @{@"name": name,
                  @"arguments": [((NSDictionary *)fn)[@"arguments"] isKindOfClass:[NSString class]]
                      ? ((NSDictionary *)fn)[@"arguments"] : @"{}",
                  @"call_id": [((NSDictionary *)tc)[@"id"] isKindOfClass:[NSString class]]
-                     ? ((NSDictionary *)tc)[@"id"] : @"call_0"};
+                     ? ((NSDictionary *)tc)[@"id"] : @"call_0",
+                 @"reasoning": [reasoning isKindOfClass:[NSString class]] ? reasoning : @""};
     }
     return nil;
 }
@@ -1155,10 +1173,16 @@ didCompleteWithError:(NSError * _Nullable)error {
                  @{@"type": @"function_call_output",
                     @"call_id": call[@"call_id"], @"output": output ?: @""}];
     }
-    return @[@{@"role": @"assistant", @"content": @"",
-               @"tool_calls": @[@{@"id": call[@"call_id"], @"type": @"function",
-                                  @"function": @{@"name": call[@"name"],
-                                                @"arguments": call[@"arguments"] ?: @"{}}"}}]},
+    // chat：assistant 条目带 tool_calls；thinking 模型（DeepSeek reasoner 线）还必须原样回传
+    // reasoning_content，否则服务端 400（build.48 实测），非 thinking 模型无该字段、行为不变
+    NSString *reasoning = [call[@"reasoning"] isKindOfClass:[NSString class]] ? call[@"reasoning"] : nil;
+    NSMutableDictionary *assistant = [NSMutableDictionary dictionaryWithDictionary:
+        @{@"role": @"assistant", @"content": @"",
+          @"tool_calls": @[@{@"id": call[@"call_id"], @"type": @"function",
+                            @"function": @{@"name": call[@"name"],
+                                          @"arguments": call[@"arguments"] ?: @"{}"}}]}];
+    if (reasoning.length) assistant[@"reasoning_content"] = reasoning;
+    return @[assistant,
              @{@"role": @"tool", @"tool_call_id": call[@"call_id"],
                @"content": output ?: @""}];
 }

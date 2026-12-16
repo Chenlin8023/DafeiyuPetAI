@@ -1161,7 +1161,8 @@ static NSArray<NSDictionary *> *DPYApplyContextPolicy(DFYAICompat *ai, NSArray *
 //
 // 模型侧（引擎 DFYAICompat）：请求体带 tools；响应是 function_call 时回调本节的执行器，
 // 把结果作为 function_call_output 回传，模型最终轮的正文才送回聊天面板。工具最多 2 轮。
-// 执行器在后台队列同步跑（引擎保证），DuckDuckGo lite 页 GET + 正则抓前 5 条。
+// 执行器在后台队列同步跑（引擎保证）。搜索端点两级：必应 RSS → DuckDuckGo lite 兜底
+// （build.48 实测：DuckDuckGo 在国内网络 15s 超时恒失败，必应 RSS 直连可达）。
 
 static BOOL DPYWebSearchOn(void) {
     id value = DPYPref(@"webSearch");
@@ -1219,7 +1220,71 @@ static NSString *DPYWebSearchUnwrapURL(NSString *href) {
     return [param stringByRemovingPercentEncoding] ?: param;
 }
 
-/// 工具执行器：引擎在后台队列调用。返回的文本整段作为 function_call_output 回传模型。
+/// 共用取回器：后台队列同步 GET（信号量等结果），返回 UTF-8 正文，失败 nil。
+/// 端点两级：①必应 RSS（国内直连可达，&format=rss 返回结构稳定的 XML）
+/// ②DuckDuckGo lite（海外网络才可达——build.48 实测国内 15s 超时恒失败，降为备选）。
+static NSString *DPYWebSearchGet(NSString *urlString) {
+    NSURL *url = [NSURL URLWithString:urlString];
+    if (!url) return nil;
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    req.timeoutInterval = 15.0;
+    [req setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 17_2_1 like Mac OS X) AppleWebKit/605.1.15"
+              " (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1"
+        forHTTPHeaderField:@"User-Agent"];
+    // 只在后台队列被调（引擎保证），信号量等结果不会卡主线程
+    __block NSData *data = nil;
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req
+        completionHandler:^(NSData *d, NSURLResponse *resp, NSError *err) {
+            if (!err) data = d;
+            dispatch_semaphore_signal(sem);
+        }];
+    [task resume];
+    dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20 * NSEC_PER_SEC)));
+    return data.length ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+}
+
+/// RSS 单字段提取：<![CDATA[…]]> 与 HTML 实体一并清掉；找不到返回 nil
+static NSString *DPYWebSearchXMLTag(NSString *xml, NSString *tag) {
+    if (![xml isKindOfClass:[NSString class]] || !xml.length) return nil;
+    NSRange open = [xml rangeOfString:[NSString stringWithFormat:@"<%@>", tag]];
+    if (open.location == NSNotFound) return nil;
+    NSRange searchRange = NSMakeRange(open.location + open.length, xml.length - open.location - open.length);
+    NSRange close = [xml rangeOfString:[NSString stringWithFormat:@"</%@>", tag]
+                                options:0 range:searchRange];
+    if (close.location == NSNotFound) return nil;
+    NSString *inner = [xml substringWithRange:NSMakeRange(open.location + open.length,
+                                                          close.location - open.location - open.length)];
+    if ([inner hasPrefix:@"<![CDATA["] && [inner hasSuffix:@"]]>"]) {
+        inner = [inner substringWithRange:NSMakeRange(9, inner.length - 12)];
+    }
+    return DPYStripHTMLTags(inner);
+}
+
+/// 必应 RSS 解析 → @[ @[title, href, snippet] …]（item 不足三字段的行丢弃）
+static NSArray *DPYWebSearchParseBingRSS(NSString *rss) {
+    if (![rss isKindOfClass:[NSString class]] || !rss.length) return nil;
+    NSMutableArray *items = [NSMutableArray array];
+    NSUInteger pos = 0;
+    while (pos < rss.length) {
+        NSRange open = [rss rangeOfString:@"<item>" options:0 range:NSMakeRange(pos, rss.length - pos)];
+        if (open.location == NSNotFound) break;
+        NSRange close = [rss rangeOfString:@"</item>"
+                                  options:0 range:NSMakeRange(open.location, rss.length - open.location)];
+        if (close.location == NSNotFound) break;
+        NSString *item = [rss substringWithRange:NSMakeRange(open.location,
+                                                             close.location + 7 - open.location)];
+        NSString *title = DPYWebSearchXMLTag(item, @"title");
+        NSString *href = DPYWebSearchXMLTag(item, @"link");
+        if (title.length && href.length) {
+            NSString *snippet = DPYWebSearchXMLTag(item, @"description") ?: @"";
+            [items addObject:@[title, href, snippet]];
+        }
+        pos = close.location + 7;
+    }
+    return items;
+}
+
 static NSString *DPYWebSearchPerform(NSString *name, NSString *arguments) {
     if (![name isEqualToString:@"web_search"]) {
         dsm_status([NSString stringWithFormat:@"web_search tool: 未知工具「%@」", name]);
@@ -1244,75 +1309,70 @@ static NSString *DPYWebSearchPerform(NSString *name, NSString *arguments) {
 
     NSString *encoded = [query stringByAddingPercentEncodingWithAllowedCharacters:
                          [NSCharacterSet URLQueryAllowedCharacterSet]] ?: query;
-    NSURL *url = [NSURL URLWithString:
-                  [@"https://lite.duckduckgo.com/lite/?q=" stringByAppendingString:encoded]];
-    if (!url) return @"(搜索 URL 构造失败)";
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
-    req.timeoutInterval = 15.0;
-    [req setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 17_2_1 like Mac OS X) AppleWebKit/605.1.15"
-              " (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1"
-        forHTTPHeaderField:@"User-Agent"];
 
-    // 本函数只在后台队列被调（引擎保证），信号量等结果不会卡主线程
-    __block NSData *data = nil;
-    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req
-        completionHandler:^(NSData *d, NSURLResponse *resp, NSError *err) {
-            if (!err) data = d;
-            dispatch_semaphore_signal(sem);
-        }];
-    [task resume];
-    dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20 * NSEC_PER_SEC)));
+    // 端点①：必应 RSS（国内可达；www.bing.com 302 到 cn.bing.com 由系统会话自动跟）
+    NSArray *results = DPYWebSearchParseBingRSS(DPYWebSearchGet(
+        [NSString stringWithFormat:@"https://www.bing.com/search?q=%@&format=rss", encoded]));
+    NSString *source = results.count ? @"必应" : nil;
 
-    NSString *html = data.length ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
-    if (![html isKindOfClass:[NSString class]] || !html.length) {
-        dsm_status(@"web_search tool: 无响应（超时或网络不可达）");
-        return @"(搜索无响应：设备网络不可达或超时)";
+    // 端点②：DuckDuckGo lite（海外网络兜底）
+    if (!results.count) {
+        NSString *html = DPYWebSearchGet(
+            [@"https://lite.duckduckgo.com/lite/?q=" stringByAppendingString:encoded]);
+        if ([html isKindOfClass:[NSString class]] && html.length) {
+            static NSRegularExpression *linkRe = nil;
+            static NSRegularExpression *snipRe = nil;
+            static dispatch_once_t once;
+            dispatch_once(&once, ^{
+                linkRe = [NSRegularExpression regularExpressionWithPattern:
+                         @"<a([^>]*?href=\"([^\"]+)\"[^>]*)>(.*?)</a>"
+                         options:NSRegularExpressionCaseInsensitive | NSRegularExpressionDotMatchesLineSeparators
+                           error:NULL];
+                snipRe = [NSRegularExpression regularExpressionWithPattern:
+                         @"<td[^>]*class=['\"]result-snippet['\"][^>]*>(.*?)</td>"
+                         options:NSRegularExpressionCaseInsensitive | NSRegularExpressionDotMatchesLineSeparators
+                           error:NULL];
+            });
+            NSMutableArray *rows = [NSMutableArray array];
+            for (NSTextCheckingResult *m in [linkRe matchesInString:html options:0
+                                                              range:NSMakeRange(0, html.length)]) {
+                NSString *attrs = [html substringWithRange:[m rangeAtIndex:1]];
+                if ([attrs rangeOfString:@"result-link"].location == NSNotFound) continue;   // 滤掉导航链接
+                [rows addObject:@[DPYStripHTMLTags([html substringWithRange:[m rangeAtIndex:3]]),
+                                  DPYWebSearchUnwrapURL([html substringWithRange:[m rangeAtIndex:2]])]];
+            }
+            NSMutableArray *snippets = [NSMutableArray array];
+            for (NSTextCheckingResult *m in [snipRe matchesInString:html options:0
+                                                           range:NSMakeRange(0, html.length)]) {
+                [snippets addObject:DPYStripHTMLTags([html substringWithRange:[m rangeAtIndex:1]])];
+            }
+            if (rows.count) {
+                NSMutableArray *merged = [NSMutableArray array];
+                for (NSUInteger i = 0; i < rows.count; i++) {
+                    NSString *snippet = (i < snippets.count) ? snippets[i] : @"";
+                    [merged addObject:@[rows[i][0], rows[i][1], snippet]];
+                }
+                results = merged;
+                source = @"DuckDuckGo";
+            }
+        }
     }
 
-    static NSRegularExpression *linkRe = nil;
-    static NSRegularExpression *snipRe = nil;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        linkRe = [NSRegularExpression regularExpressionWithPattern:
-                 @"<a([^>]*?href=\"([^\"]+)\"[^>]*)>(.*?)</a>"
-                 options:NSRegularExpressionCaseInsensitive | NSRegularExpressionDotMatchesLineSeparators
-                   error:NULL];
-        snipRe = [NSRegularExpression regularExpressionWithPattern:
-                 @"<td[^>]*class=['\"]result-snippet['\"][^>]*>(.*?)</td>"
-                 options:NSRegularExpressionCaseInsensitive | NSRegularExpressionDotMatchesLineSeparators
-                   error:NULL];
-    });
-    NSMutableArray *titles = [NSMutableArray array];
-    NSMutableArray *hrefs = [NSMutableArray array];
-    for (NSTextCheckingResult *m in [linkRe matchesInString:html options:0
-                                                      range:NSMakeRange(0, html.length)]) {
-        NSString *attrs = [html substringWithRange:[m rangeAtIndex:1]];
-        if ([attrs rangeOfString:@"result-link"].location == NSNotFound) continue;   // 滤掉导航链接
-        [hrefs addObject:DPYWebSearchUnwrapURL([html substringWithRange:[m rangeAtIndex:2]])];
-        [titles addObject:DPYStripHTMLTags([html substringWithRange:[m rangeAtIndex:3]])];
+    if (!results.count) {
+        dsm_status(@"web_search tool: 无响应或 0 条结果（必应与 DuckDuckGo 均未返回）");
+        return @"(搜索无响应或无结果：必应与 DuckDuckGo 两个端点均失败)";
     }
-    NSMutableArray *snippets = [NSMutableArray array];
-    for (NSTextCheckingResult *m in [snipRe matchesInString:html options:0
-                                                       range:NSMakeRange(0, html.length)]) {
-        [snippets addObject:DPYStripHTMLTags([html substringWithRange:[m rangeAtIndex:1]])];
-    }
-
-    if (!titles.count) {
-        dsm_status(@"web_search tool: 0 条结果（页面结构变化或被拦截）");
-        return @"(搜索无结果)";
-    }
-    NSMutableString *out = [NSMutableString stringWithFormat:@"DuckDuckGo 搜索「%@」的结果：\n", query];
-    NSUInteger n = MIN(titles.count, (NSUInteger)5);
+    NSMutableString *out = [NSMutableString stringWithFormat:@"%@搜索「%@」的结果：\n", source, query];
+    NSUInteger n = MIN(results.count, (NSUInteger)5);
     for (NSUInteger i = 0; i < n; i++) {
-        NSString *snippet = (i < snippets.count) ? snippets[i] : @"";
+        NSString *snippet = results[i][2];
         if (snippet.length > 200) snippet = [snippet substringToIndex:200];
         [out appendFormat:@"\n%lu. %@\n   %@\n   %@",
-            (unsigned long)(i + 1), titles[i], snippet, hrefs[i] ?: @""];
+            (unsigned long)(i + 1), results[i][0], snippet, results[i][1]];
         if (out.length > 3500) break;
     }
-    dsm_status([NSString stringWithFormat:@"web_search tool: %lu 条结果回传模型（%lu 字）",
-                (unsigned long)n, (unsigned long)out.length]);
+    dsm_status([NSString stringWithFormat:@"web_search tool: %lu 条结果回传模型（%lu 字，%@）",
+                (unsigned long)n, (unsigned long)out.length, source]);
     return out;
 }
 
@@ -2282,7 +2342,6 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
     DPYMenuTagMemNow = 0x9007,
     DPYMenuTagChatMgr = 0x9008,
     DPYMenuTagMore = 0x9009,
-    DPYMenuTagMemView = 0x900A,   // 打开管理视图并停在「记忆摘要」页
     DPYMenuTagWebSearch = 0x900B,
 };
 
@@ -2594,9 +2653,6 @@ static void dsm_presentChatViewer(id anchorView, BOOL memoryTab) {
         } else if (sender.tag == DPYMenuTagChatMgr) {
             dsm_presentChatViewer(sender.superview.superview, NO);   // 菜单卡片本体做挂点
             return;
-        } else if (sender.tag == DPYMenuTagMemView) {
-            dsm_presentChatViewer(sender.superview.superview, YES);   // 同一视图，默认停在摘要页
-            return;
         } else if (sender.tag == DPYMenuTagWebSearch) {
             BOOL on = !DPYWebSearchOn();
             DPYSetPref(@"webSearch", on ? @"1" : @"0");
@@ -2641,6 +2697,22 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
     @try {
         // 子页面（间隔 / 心情 / 返回）不追加
         if (DPYFlag(menu, "dfyIntervals") || DPYFlag(menu, "dfyMoods")) return;
+        // 原版「碎碎念」组整体下架（设置面板已有入口，菜单腾位）：
+        // heading 是 UILabel、行为 UIButton（dfy_heading/dfy_button 反编译实锤），
+        // 按标题含「碎碎念」过滤（碎碎念/碎碎念间隔/离线碎碎念/听一句碎碎念全覆盖）
+        id stackView = ((id (*)(id, SEL))objc_msgSend)(menu, sel_registerName("dfyStack"));
+        if ([stackView isKindOfClass:[UIStackView class]]) {
+            for (UIView *row in [((UIStackView *)stackView).arrangedSubviews copy]) {
+                NSString *rowTitle = [row isKindOfClass:[UIButton class]]
+                    ? ((UIButton *)row).currentTitle
+                    : ([row isKindOfClass:[UILabel class]] ? ((UILabel *)row).text : nil);
+                if ([rowTitle isKindOfClass:[NSString class]] &&
+                    [rowTitle rangeOfString:@"碎碎念"].location != NSNotFound) {
+                    [((UIStackView *)stackView) removeArrangedSubview:row];
+                    [row removeFromSuperview];
+                }
+            }
+        }
         ((void (*)(id, SEL, id))objc_msgSend)(menu, sel_registerName("dfy_heading:"), @"AI 增强");
         BOOL advanced = [DPYPref(@"menuAdvanced") isEqual:@"1"];
         if (DPYSkinDir()) {
@@ -2672,16 +2744,7 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
             dsm_menu_row(menu, [NSString stringWithFormat:@"自动记忆压缩：%@",
                                 DPYAutoCompressOn() ? @"开" : @"关"], DPYMenuTagMemToggle);
             dsm_menu_row(menu, @"立即压缩记忆", DPYMenuTagMemNow);
-            NSDictionary *memNow = DPYMemoryLoad();
-            NSString *memSummary = [memNow isKindOfClass:[NSDictionary class]] ? memNow[@"summary"] : nil;
-            NSInteger memSrc = [memNow isKindOfClass:[NSDictionary class]]
-                ? [(NSNumber *)memNow[@"srcCount"] integerValue] : 0;
-            NSString *memTitle = ([memSummary isKindOfClass:[NSString class]] && memSummary.length)
-                ? [NSString stringWithFormat:@"记忆摘要：%lu 字 · %ld 条旧对话（点开看摘要）",
-                    (unsigned long)memSummary.length, (long)memSrc]
-                : @"记忆摘要：未生成（展开后可手动压缩）";
-            // build.46：摘要行与聊天记录行是同一个视图的两个 Tab，摘要行默认停在摘要页
-            dsm_menu_row(menu, memTitle, DPYMenuTagMemView);
+            // 摘要查看入口不单列：聊天记录管理视图里就有双 Tab（build.48 用户定案）
             dsm_menu_row(menu, @"清除聊天记录与图片", DPYMenuTagClearChat);
             dsm_menu_row(menu, @"收起高级项 ▲", DPYMenuTagMore);
         } else {
