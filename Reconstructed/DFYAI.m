@@ -31,7 +31,10 @@ static const NSUInteger kDFYAIMaxBodyBytes        = 0x40000;  // 262144（原版
 static const NSUInteger kDFYAIMaxBodyBytesMedia   = 0x400000; // DPYEXT：带图请求放宽到 4 MiB
 static const NSUInteger kDFYAIMaxResponseBytes    = 0x10000;  // 65536
 static const NSUInteger kDFYAIMaxModelLength      = 0x80;     // 128
-static const NSInteger  kDFYAIMaxTokens           = 420;      // 0x1a4
+// DPYEXT（build.50）：420 是原版给非思考模型的默认；DeepSeek thinking 模型把 max_tokens 烧在
+// reasoning 上 → content 空（mirror fail code -4）或正文截断（build.49 实测 chat 协议两次）。
+// responses 分支当年就不带 max_output_tokens（同理）；chat 分支默认提到 4096，maxTokens 偏好可覆盖。
+static const NSInteger  kDFYAIMaxTokens           = 4096;
 static const NSTimeInterval kDFYAIChatTimeout     = 45.0;
 static const NSTimeInterval kDFYAIModelsTimeout   = 20.0;
 // DPYEXT：流式（SSE）——每个增量各带一层 JSON 包装，completed 事件再带一遍全文，字节量远大于正文

@@ -1171,6 +1171,14 @@ static BOOL DPYWebSearchOn(void) {
     return YES;   // 默认开
 }
 
+/// chat 协议回复字数上限的当前生效值（菜单显示与引擎 DFYAIMaxTokensPreference 同逻辑）
+static NSInteger DPYMaxTokensCurrent(void) {
+    id value = DPYPref(@"maxTokens");
+    NSInteger n = [value respondsToSelector:@selector(integerValue)]
+        ? [value integerValue] : 0;
+    return (n > 0) ? MIN(MAX(n, 16), 8192) : 4096;
+}
+
 /// 通用形状 {name, description, parameters}；引擎按协议整形（responses 扁平 / chat 嵌套）
 static NSArray<NSDictionary *> *DPYWebSearchTools(void) {
     return @[@{@"name": @"web_search",
@@ -1450,6 +1458,9 @@ static id dsm_hooked_request(id self, SEL _cmd, id text, id history, id completi
 
     dsm_status([NSString stringWithFormat:@"engine: %@ (protocol=%@%@)",
                 @"mirror", protocol, hasPendingImage ? @", 带图" : @""]);
+    if (![protocol isEqualToString:@"responses"]) {
+        dsm_status([NSString stringWithFormat:@"max tokens: %ld（chat 协议生效）", (long)DPYMaxTokensCurrent()]);
+    }
 
     NSURLSessionDataTask *task = [ai request:text history:sendHistory complete:^(id content, NSError *error) {
         if ([content isKindOfClass:[NSString class]]) {
@@ -2343,6 +2354,7 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
     DPYMenuTagChatMgr = 0x9008,
     DPYMenuTagMore = 0x9009,
     DPYMenuTagWebSearch = 0x900B,
+    DPYMenuTagMaxTokens = 0x900C,   // chat 协议回复字数上限（responses 协议不受此限）
 };
 
 // ------------------------------------------------------------
@@ -2657,6 +2669,21 @@ static void dsm_presentChatViewer(id anchorView, BOOL memoryTab) {
             BOOL on = !DPYWebSearchOn();
             DPYSetPref(@"webSearch", on ? @"1" : @"0");
             dsm_status([NSString stringWithFormat:@"菜单：联网搜索 → %@", on ? @"开" : @"关"]);
+        } else if (sender.tag == DPYMenuTagMaxTokens) {
+            // chat 协议回复字数上限：512 → 2048 → 4096 → 8192 → 512 循环（默认 4096）
+            static const NSInteger kToks[] = {512, 2048, 4096, 8192};
+            NSInteger cur = [DPYPref(@"maxTokens") respondsToSelector:@selector(integerValue)]
+                ? [(id)DPYPref(@"maxTokens") integerValue] : 4096;
+            if (cur <= 0) cur = 4096;
+            NSInteger next = kToks[0];
+            for (NSUInteger i = 0; i < sizeof(kToks) / sizeof(kToks[0]); i++) {
+                if (kToks[i] == cur) {
+                    next = kToks[(i + 1) % (sizeof(kToks) / sizeof(kToks[0]))];
+                    break;
+                }
+            }
+            DPYSetPref(@"maxTokens", [NSString stringWithFormat:@"%ld", (long)next]);
+            dsm_status([NSString stringWithFormat:@"菜单：回复字数 → %ld（chat 协议生效）", (long)next]);
         } else if (sender.tag == DPYMenuTagMore) {
             // 折叠/展开高级行（上下文/压缩/清除/皮肤）
             BOOL advanced = [DPYPref(@"menuAdvanced") isEqual:@"1"];
@@ -2730,6 +2757,9 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
         dsm_menu_row(menu, [NSString stringWithFormat:@"协议：%@",
                             [DPYProtocolPref() isEqualToString:@"responses"] ? @"Responses" : @"Chat Completions"],
                      DPYMenuTagProtocol);
+        dsm_menu_row(menu, [NSString stringWithFormat:@"回复字数：%ld",
+                            (long)DPYMaxTokensCurrent()],
+                     DPYMenuTagMaxTokens);
         dsm_menu_row(menu, [NSString stringWithFormat:@"实现引擎：%@",
                             [DPYEnginePref() isEqualToString:@"original"] ? @"原版 DFYAI" : @"复原引擎"],
                      DPYMenuTagEngine);
