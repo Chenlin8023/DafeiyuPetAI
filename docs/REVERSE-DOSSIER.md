@@ -185,3 +185,122 @@ revision（多处调用，键链读取）。
 3. baseURL 键 0x8d888 / allowHTTP 0x8dde8 / prompt 0x8e008 / model 0x8df68 /
    temperature 0x8e068 / provider 0x8dda8——**面板逐键可读写的完整键位表已齐**。
 4. prompt 上限 8193 字符、baseURL 上限 2048——面板输入框校验参数照抄即可。
+
+## §4 DFYChatPanel / DFYChatSurface — B4 完成 2026-12-18
+
+方法区 17334–31321（~90 方法 + 150 存取器）；DFYChatSurface = 气泡卡视图（17334–17600）；
+DFYWindow 仅 makeKey/interactiveView/dfyChatActive/dfyMenu 包装（31443–31770）。
+本节只录 C 阶段相关核心；语音/听写全家桶（dfy_voice*/dictation*，约半数方法）未逐行读。
+
+### 4.1 面板结构（buildUI 17725）
+
+- `card` = DFYChatSurface（dark 模式强制 override=1），tint rgb(0.207,0.434,0.635)；
+- `dfyChatStack`：竖排 spacing 4，边距 L/R 12、T/B 15（存 `dfyStackEdges`）；
+- `dfyHeader`：标题（systemFont 13.5 semibold）+ `dfyMore` 按钮（icon 0x90bc8 → `dfy_more:`）
+  + dismiss（icon 0x8fde8）；
+- `dfyReply`：UITextView 14pt 灰、不可编辑、高 49（约束优先级 900 + ≥49）——**回复区=富文本容器**；
+- `field` = DFYDictationTextView 15pt、圆角 14、高 46、inset(11.5,9,9,9)，挂 dictation 回调；
+- `dfyEntryStack` spacing 6：mic(0x90c68→toggleVoice) / field / paste(0x90ca8) /
+  send(0x90ce8→sendCurrentText，tint 底白图标)；
+- **buildUI 即注册 `notify_register_dispatch("com.minis.dafeiyupet.changed")`**（dfyPreferencesToken）——
+  偏好一变面板实时刷新（§2 通知的消费端实锤）。
+
+### 4.2 发送链路（sendCurrentText 19149 → sendMessage_ 19211 → FUN_00020b50 完成块）
+
+1. `sendCurrentText`：markedTextRange（拼音合成中）不发；voice 状态守卫；
+   **输入 trim 后 ≤2048 字符（0x800）**，超限 status(0x910c8)。
+2. `sendMessage_`：generation++ → cancel 旧 task → 清 thinking/语音 → trim 再校验 2048；
+   ⭐ **`DFYAI.providerIdentity` ≠ `panel.dfyIdentity` 时：`messages.removeAllObjects`
+   + 重设 identity + renderHistory + saveMemory——换配置=清空对话（官方语义实锤）**；
+   然后 `DFYAI request:history:complete:`（text, messages.copy, block）。
+3. 完成块 FUN_00020b50（generation/identity 三重守卫）：
+   - 成功：messages 追加 `{role:user,content}` + `{role:assistant,content}` →
+     **FUN_0001ef54(messages) 归一化后 mutableCopy 回写 setMessages_**（上限/清洗逻辑在此函数）→
+     renderHistory → presentChatText → memory 时 saveMemory → 朗读/连续轮 queueNextRound；
+   - **回复长度上限 `>0x2002（8194）` 视为异常路径**（与 kDFYAIMaxTextLength 8192 对上）；
+   - NSURLErrorDomain code **-999（取消）静默**；其余错误：桌宠播 error 动画 clip +
+     回复气泡显示 localizedDescription。
+4. `dfy_refreshReturnKey`：键 0x91208（0–1）控制回车键样式。
+
+### 4.3 记忆（官方实现，可与我们 memory.json 互通对照）
+
+- `dfy_saveMemory`（19055）：enabled 时写 **偏好键 0x90d68** =
+  `{enabled:true, history:FUN_0001ef54(messages), identity:panel.dfyIdentity}`，
+  走 `dfy_writeValue:forKey:`（§2 机制）；失败 status(0x91048)。
+  **官方记忆 = 单键 dict 存整个历史 + identity 指纹**；我们的 chat.json 分键存档+摘要
+  是超集实现，语义兼容（identity 字段可作为未来互通的校验位）。
+- `dfy_renderHistory`（18906）：普通态=全部 messages 拼进 dfyReply；mini 态=最后一条 content；
+  气泡输入态=最后一条 assistant；messages 空 → dfy_clearChatBubble。
+- 记忆开关 handler（FUN_0002233c）：toggle → saveMemory → **失败回滚 toggle** → setStatus。
+
+### 4.4 面板内设置菜单（dfy_more_ 19825，UIAlertController 8+1 动作）
+
+| # | 动作（按出现序） | handler | 语义 |
+|---|---|---|---|
+| 1 | 连续对话：开/关 | FUN_00021f44→21ffc/221e4 | toggle dfyContinuous，generation 守卫防弹窗叠窗 |
+| 2 | 记忆：开/关 | FUN_0002233c | toggle+saveMemory+失败回滚 |
+| 3 | 朗读：开/关 | FUN_000223d0 | toggle dfyReadReplies，关时 stopVoice |
+| 4 | 选择声音 | FUN_0002241c→dfy_chooseVoice: | 带 sender（popover 锚点） |
+| 5 | 试听 | FUN_00022458→dfy_previewVoice | |
+| 6 | 停止朗读 | FUN_00022484→dfy_stopVoice | |
+| 7 | 清空对话 | FUN_000224b0 | cancelRequest → messages 清 → field 清 → setBubbleEditing:1 → renderHistory → saveMemory |
+| 8 | 停止回答 | FUN_0002254c→dfy_cancelRequest | generation++/cancel/stopVoice/endPending |
+| 9 | 关闭/取消（style 1+2 两个） | — | |
+
+⭐ **面板内"聊天设置"= `dfy_showChatSettings`（19790）→ 直接调 `dfy_more_`**——
+菜单（长按 0x76）与面板内按钮殊途同归，全走这一个 UIAlertController。
+**C 阶段若做"AI 增强设置"并入此菜单，hook `dfy_more_` 追加 UIAlertAction 即可**，
+比自建面板更贴官方交互。
+
+### 4.5 对 C 阶段挂载点结论
+
+1. `dfy_more_` 是唯一设置入口聚合点（菜单 0x76 + 面板按钮），hook 它追加动作行最优。
+2. 官方"清空对话/换配置清空"语义与我们已实现的行为一致——无需改。
+3. 发送守卫链（generation+identity+2048）解释了部分"发送无反应"类现象；
+   我们 engine 侧无需复刻，但 UI 侧提示可参考。
+4. 记忆键 0x90d68 可读（用于"官方记忆迁移"候选功能：一次性 import 到 chat.json）。
+
+## §5 DFYHost — B5 完成 2026-12-18（定向精读：方法全枚举 + 关键路径逐行）
+
+方法区 31965–36310+（~60 方法 + 存取器）。DFYHost = 单例宿主，持有
+window(DFYWindow)/pet(DFYPetView)/panel(DFYChatPanel)/dfyMenu(DFYPetMenu)/dfyLibrary(动作库)/container(DFYOrientationSurface)。
+
+### 5.1 启动（start 32289）
+
+`DFYAssets.rootPath` 无值 → `scheduleRetry`；`activeScene` 拿到后：
+DFYWindow(windowScene)（clear/opaque=0，**level=StatusBar+40**）→ DFYHostController 为 rootVC →
+**DFYOrientationSurface 即 container**（挂 dfyGeometryChanged 回调）→ DFYPetView（designSize 定帧，delegate=host）…
+
+### 5.2 reloadPreferences（33160）——偏好变更的总响应
+
+configureEvents → 读 **0x8f328（PositionResetRevision 字符串）**，与缓存 dfyPositionResetRevision 不等
+→ 动画清空 + restorePosition + idle clip（否则仅 clamp 中心）→ pet.refreshAppearance →
+panel.dfy_restorePetLift / dfy_restoreActionLibraryPosition → **updateVisibility** →
+**dfyMenu dfy_rebuild** → ActionLibrary 避让。
+⭐ 菜单 `dfy_save_key_` 成功后调的就是它；`broadcastChange` 通知则喂给 panel（§4.1）等监听方。
+**本插件 hook 后追加的「AI 增强」节随官方 rebuild 全量重建——重建时 hook 必须幂等（现状已满足）。**
+
+### 5.3 presenters（菜单动作的宿主侧落点）
+
+- `dfy_presentChatSettings`（34743）：守卫链（pet/container/library 未开/未锁/pet 可见/enabled/
+  touchEnabled）→ `dfyMenu dfy_close` → 孤儿 panel 清 onClose 后置 nil →
+  **`dfy_presentChatForPet:way:gesture:` 开聊天面板 → `panel dfy_showChatSettings`**（= §4.4 的 more 菜单）。
+- `dfy_presentActionLibrary`（35376）：动作库浮窗（dfyLibrary），位置可拖拽记忆
+  （dfy_adoptActionLibraryDragPosition → normalizedPosition，§2 同键）。
+- `dfy_sayWhisper`（35600）/`dfy_clearWhisper`/`dfy_flushPendingWhisper`：碎碎念气泡三件套。
+- `dfy_resetPetPosition`（35497）→ DFYPreferences dfy_resetPosition（§2）。
+
+### 5.4 B 阶段收官汇总（B1–B5 全部完成）
+
+C 阶段设计可直接引用的挂载点清单：
+1. **设置聚合点**：`DFYChatPanel dfy_more_`（hook 追加 UIAlertAction）+ `DFYPetMenu dfy_rebuild`
+   （hook 追加节，tag 用 0x9001+ 段位；过滤官方行按 tag 0x6b/0x6c）。
+2. **AI 配置读写**：键位表 §3.3 + 校验走 `DFYAIConfiguration dfy_current_` + key 走
+   `DFYAICredentials dfy_saveKey:...`；写偏好统一走 `dfy_writeValue:forKey:`（白名单键自动刷 revision）。
+3. **感知变更**：Darwin 通知 `com.minis.dafeiyupet.changed`（注册即收）+ 读
+   `AIConfigurationRevision`/`PositionResetRevision` 对比。
+4. **勿碰区**：`DFYHost.reloadPreferences` 会全量 dfy_rebuild 菜单 + restorePosition——
+   我们的菜单 hook 必须幂等；panel.dfyReply 是富文本容器，别当普通 label 用。
+5. **可复用组件**：DFYChatSurface（气泡卡）、DFYDictationTextView（听写输入框）、
+   dfy_button/dfy_heading 样式参数（§1.1）、UIAlertController + dfy_presentSheet_sender_（弹窗路径，
+   SpringBoard modal 禁区结论仍优先——它挂在 window.rootVC 的 presentSheet 上）。

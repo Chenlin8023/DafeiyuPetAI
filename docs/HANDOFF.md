@@ -140,12 +140,20 @@ web_search 实测重点：必应 RSS 是否真回结果、chat 协议工具轮�
 归 C 阶段「设置面板统一」定案。修复内容：entry plist 对齐邻居结构（补 detail/isController/icon、
 移除 Filter）+ bundle 补 icon.png。诊断代码（PL diag v1–v4）保留在包内，后续排查可复用。
 
-**B1 完成（2026-12-18）**：DFYPetMenu 全类深读（decompiled.c 37905–38590），
-产出 **`docs/REVERSE-DOSSIER.md` §1**（方法表/tag 语义图/三页面结构/挂载点）。
-要点：`dfy_choose:` tag 全解码（0x6b=WhisperEnabled、0x6c=dfy_sayWhisper、0x76=**官方
-dfy_presentChatSettings 聊天设置页**、200-205=间隔子页、300-302=心情子页）；偏好键名
-PositionLocked/AutoRoam/WhisperEnabled/PhysicsEnabled 实锤。待办引用：hook 按标题过滤
-碎碎念应改按 **tag 0x6b/0x6c** 过滤（build.57 候选）。B2（DFYPreferences）未开始。
+**B 阶段完成（2026-12-18，B1–B5 全部入档）**：`docs/REVERSE-DOSSIER.md` §1–§5。
+B1=DFYPetMenu（tag 语义图/三页面）；B2=DFYPreferences（写白名单→AIConfigurationRevision、
+通知名 com.minis.dafeiyupet.changed）；B3=DFYAIConfiguration+Credentials（AI 配置键位表、
+Keychain 凭证、identity 指纹）；B4=DFYChatPanel（发送链路/官方记忆键 0x90d68/dfy_more_ 8 动作=
+唯一设置聚合点，hook 追加 UIAlertAction 最优）；B5=DFYHost（reloadPreferences 全量 rebuild、
+presenters、启动链）。**C 阶段挂载点清单见 §5.4。**
+
+**推送通道变更（2026-12-18）**：git 走代理/直连均不稳（代理握手失败、直连 git 端点不通），
+但 **`gh api` 直连 api.github.com 可用**（gh 已登录 Chenlin8023，repo+workflow 权限）。
+已按 REST API 方式推送（blob→tree→commit→PATCH ref，脚本在会话 workspace api-push.ps1），
+**API 造的提交 SHA 与本地不同（树相同）**：远端 81fd71c/ed870a3/758069f ↔ 本地
+1398495/c588327/8385dcf。代理可用时跑 `git pull --rebase` 对齐（等价补丁会被自动丢弃）。
+后续推送优先试 `git push`（代理），失败则走 api-push.ps1（gh api，blob 需从
+`git cat-file blob <sha>` 取，不能读工作区文件）。
 
 ## 6. 下一阶段任务目标（2026-12-17 用户确认排序）
 
