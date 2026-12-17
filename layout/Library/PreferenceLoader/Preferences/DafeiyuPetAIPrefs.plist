@@ -8,15 +8,13 @@
 		<string>DafeiyuPetAIPrefs</string>
 		<key>cell</key>
 		<string>PSLinkCell</string>
+		<key>detail</key>
+		<string>DafeiyuPetAIPrefsRootListController</string>
+		<key>icon</key>
+		<string>icon.png</string>
+		<key>isController</key>
+		<true/>
 		<key>label</key>
 		<string>大肥鱼 AI 增强</string>
 	</dict>
-	<key>Filter</key>
-	<dict>
-		<key>Bundles</key>
-		<array>
-			<string>com.apple.Preferences</string>
-		</array>
-	</dict>
-</dict>
 </plist>
