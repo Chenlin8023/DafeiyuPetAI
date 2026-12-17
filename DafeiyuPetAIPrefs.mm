@@ -1,8 +1,93 @@
 #import <Preferences/PSListController.h>
+#import <Preferences/PSSpecifier.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
+#import <dispatch/dispatch.h>
 
-// 面板多级结构（C1 重排）：
-// 根页 = 基础开关（联网/压缩/轮数）+ 三个分类子页入口；
-// 子页控制器只差 plistName，逻辑全由 plist 数据驱动。
+// ============================================================
+// C2：入口合体——把「AI 增强」分组注入官方「大肥鱼Pet」面板尾部
+// ============================================================
+// 官方 DFYRootListController（DFYPrefs.bundle 内，PSListController 子类）
+// 的 specifiers 返回值尾部追加我们的 Root.plist 分组（基础 + 分类设置）。
+// 行为数据驱动：PSSwitch/PSEdit 按 key/defaults 直接读写偏好域，
+// PSLinkCell 的 detail 类名运行时解析（本 bundle 已随 PL 加载进 Settings 进程）。
+// specifiers 的 target 统一传官方 controller 实例（push 走官方导航栈）。
+//
+// 本版我们自己的 entry（大肥鱼 AI 增强）仍保留作保底；实机确认注入成功后下版移除。
+
+// 隐式加载器：仅为了在「我们的 bundle」上下文里解析 Root.plist（plist 的查找
+// 以执行 loadSpecifiersFromPlistName 的实例所属 bundle 为准）。
+@interface DFYAIInjectedLoader : PSListController
+@end
+
+@implementation DFYAIInjectedLoader
+- (NSArray *)specifiers { return nil; }
+@end
+
+static IMP g_orig_specifiers = NULL;
+static DFYAIInjectedLoader *g_loader = nil;
+
+static NSArray *DFYAI_HookedSpecifiers(id self, SEL _cmd) {
+    NSArray *base = nil;
+    if (g_orig_specifiers) {
+        base = ((NSArray *(*)(id, SEL))g_orig_specifiers)(self, _cmd);
+    } else {
+        // 类上新增的方法（官方未 override specifiers 时走此分支）→ 调 super
+        struct objc_super su = { self, class_getSuperclass(object_getClass(self)) };
+        base = ((NSArray *(*)(struct objc_super *, SEL))objc_msgSendSuper)(&su, _cmd);
+    }
+    if (!base) return nil;
+
+    // 防重：标记行已存在则直接返回（specifiers getter 可能被多次调用）
+    static NSString *const mark = @"DFYAIInjectedRoot";
+    for (PSSpecifier *s in base) {
+        if ([[s identifier] isEqualToString:mark]) return base;
+    }
+
+    @try {
+        if (!g_loader) g_loader = [[DFYAIInjectedLoader alloc] init];
+        // target 传官方 controller：push/写值全部由官方实例执行
+        NSArray *ours = [g_loader loadSpecifiersFromPlistName:@"Root" target:self];
+        if ([ours count] > 0) {
+            [ours[0] setIdentifier:mark];
+            NSMutableArray *all = [base mutableCopy];
+            [all addObjectsFromArray:ours];
+            return all;
+        }
+    } @catch (NSException *e) {
+        // 注入失败不影响官方面板本身
+    }
+    return base;
+}
+
+static BOOL DFYAI_InstallInject(void) {
+    Class cls = objc_getClass("DFYRootListController");
+    if (!cls) return NO;
+    Method m = class_getInstanceMethod(cls, @selector(specifiers));
+    if (m) {
+        g_orig_specifiers = method_setImplementation(m, (IMP)DFYAI_HookedSpecifiers);
+    } else {
+        // 官方未 override → 给官方类新增方法（super 路径）
+        class_addMethod(cls, @selector(specifiers), (IMP)DFYAI_HookedSpecifiers, "@@:");
+    }
+    return YES;
+}
+
+static void DFYAI_TryInstall(int attempt) {
+    if (DFYAI_InstallInject()) return;
+    if (attempt >= 8) return;   // 官方 bundle 一直没加载则放弃（我们自己的 entry 仍可用）
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{ DFYAI_TryInstall(attempt + 1); });
+}
+
+__attribute__((constructor))
+static void DFYAI_Init(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{ DFYAI_TryInstall(0); });
+}
+
+// ============================================================
+// 我们自己的面板（本版仍保留 entry 保底；Root.plist 同时用于注入）
+// ============================================================
 
 @interface DafeiyuPetAIPrefsRootListController : PSListController
 @end
