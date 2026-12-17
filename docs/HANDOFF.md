@@ -21,7 +21,22 @@ DeepSeek thinking 模型把额度烧在 reasoning 上 → content 空（两次 `
 自证行。**待装机验证：chat 协议长回复不再截断。**下一阶段目标见 §6（重排序过）。
 
 > run ID 备注：49866363943 已取消；49866580300 infra flake；49870150089 = build.48；
-> 49890954823 = build.49；**49912044046 = build.50（当前最新）。**
+> 49890954823 = build.49；49912044046 = build.50；**49953664238 = build.51（B0 诊断包，待实机）。**
+
+## 2. B0：设置.app 入口修复（进行中，2026-12-17 启动）
+
+**用户定案**：设置.app 入口不显示是**待修 bug**（此前误判为设备限制），设置面板是管理源头，
+桌宠长按菜单只做快捷入口。
+
+**已排除（deb 侧全合规）**：入口 plist 在（entry/Filter 格式合规）、bundle Info 合规
+（NSPrincipalClass=RootListController）、bundle 二进制 PAC 断言过（auth 1/plain 0、签名全）。
+问题必然在设备侧。候选根因：①PL 目录落点（roothide jbroot 映射）②Settings 沙盒读不到
+③RootHide bootstrap 的 PL 组件没装 ④Settings 对 PL 快照缓存。
+
+**build.51（commit 740d1d3，run 49953664238）**：diag 扩展——启动时把 PL 诊断整段落
+`.diag-sb`：`/var/jb` readlink 反解、两套路径（/var/jb 前缀与裸 /Library）下
+PL 目录/plist/bundle 的 stat 结果、PL Preferences 目录 entry 清点（判断 PL 组件在不在装）。
+**待办：用户装 build.51 → 开一次设置.app → 回传 .diag-sb → 按证据修 → 修复包出 build.52。**
 
 ## 2. 坐标
 
