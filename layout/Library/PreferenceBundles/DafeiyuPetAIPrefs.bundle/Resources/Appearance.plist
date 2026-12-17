@@ -34,7 +34,7 @@
 			<key>label</key>
 			<string>Claude 全量动作</string>
 			<key>key</key>
-			<string>skinActions</key>
+			<string>skinActions</string>
 			<key>defaults</key>
 			<string>com.chenlin8023.dafeiyupetai</string>
 			<key>default</key>
