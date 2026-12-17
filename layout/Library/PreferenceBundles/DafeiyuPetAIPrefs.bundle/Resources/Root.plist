@@ -111,6 +111,62 @@
 			<string>420</string>
 			<key>keyboardType</key>
 			<integer>4</integer>
+			<key>footerText</key>
+			<string>chat 协议生效（16–8192 封顶）；responses 协议不发此参数。桌宠菜单「回复字数」行同步此键。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>联网搜索</string>
+			<key>key</key>
+			<string>webSearch</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>自动记忆压缩</string>
+			<key>key</key>
+			<string>autoCompress</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>label</key>
+			<string>上下文轮数</string>
+			<key>key</key>
+			<string>ctxRounds</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<string>6</string>
+			<key>placeholder</key>
+			<string>6</string>
+			<key>keyboardType</key>
+			<integer>4</integer>
+			<key>footerText</key>
+			<string>0 = 发送全部历史对话（不截断）。桌宠菜单「上下文」行同步此键。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>菜单高级项</string>
+			<key>key</key>
+			<string>menuAdvanced</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<false/>
 		</dict>
 	</array>
 	<key>title</key>

@@ -1171,6 +1171,13 @@ static BOOL DPYWebSearchOn(void) {
     return YES;   // 默认开
 }
 
+/// C0：menuAdvanced 从设置面板 PSSwitch 写入 NSNumber，菜单写 NSString——双读（硬规则）
+static BOOL DPYMenuAdvancedOn(void) {
+    id value = DPYPref(@"menuAdvanced");
+    if ([value isKindOfClass:[NSNumber class]]) return [(NSNumber *)value boolValue];
+    return [value isEqual:@"1"];
+}
+
 /// chat 协议回复字数上限的当前生效值（菜单显示与引擎 DFYAIMaxTokensPreference 同逻辑）
 static NSInteger DPYMaxTokensCurrent(void) {
     id value = DPYPref(@"maxTokens");
@@ -2912,7 +2919,7 @@ static void dsm_presentChatViewer(id anchorView, BOOL memoryTab) {
             dsm_status([NSString stringWithFormat:@"菜单：回复字数 → %ld（chat 协议生效）", (long)next]);
         } else if (sender.tag == DPYMenuTagMore) {
             // 折叠/展开高级行（上下文/压缩/清除/皮肤）
-            BOOL advanced = [DPYPref(@"menuAdvanced") isEqual:@"1"];
+            BOOL advanced = DPYMenuAdvancedOn();
             DPYSetPref(@"menuAdvanced", advanced ? @"0" : @"1");
             dsm_status([NSString stringWithFormat:@"菜单：高级项 → %@", advanced ? @"收起" : @"展开"]);
         } else {
@@ -2951,23 +2958,29 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
         // 子页面（间隔 / 心情 / 返回）不追加
         if (DPYFlag(menu, "dfyIntervals") || DPYFlag(menu, "dfyMoods")) return;
         // 原版「碎碎念」组整体下架（设置面板已有入口，菜单腾位）：
-        // heading 是 UILabel、行为 UIButton（dfy_heading/dfy_button 反编译实锤），
-        // 按标题含「碎碎念」过滤（碎碎念/碎碎念间隔/离线碎碎念/听一句碎碎念全覆盖）
+        // C0 起按钮按 tag 下架（REVERSE-DOSSIER §1.2 实锤 0x6b=碎碎念开关、0x6c=听一句；
+        // 按钮标题动态变体「碎碎念：开/关」对标题过滤脆弱）；组标题是静态 UILabel 文案
+        // （不含动态值），标题含「碎碎念」的 UILabel 一并移除。两判据互补，任一命中即删。
         id stackView = ((id (*)(id, SEL))objc_msgSend)(menu, sel_registerName("dfyStack"));
         if ([stackView isKindOfClass:[UIStackView class]]) {
             for (UIView *row in [((UIStackView *)stackView).arrangedSubviews copy]) {
-                NSString *rowTitle = [row isKindOfClass:[UIButton class]]
-                    ? ((UIButton *)row).currentTitle
-                    : ([row isKindOfClass:[UILabel class]] ? ((UILabel *)row).text : nil);
-                if ([rowTitle isKindOfClass:[NSString class]] &&
-                    [rowTitle rangeOfString:@"碎碎念"].location != NSNotFound) {
+                BOOL remove = NO;
+                if ([row isKindOfClass:[UIButton class]]) {
+                    NSInteger tag = ((UIButton *)row).tag;
+                    remove = (tag == 0x6b || tag == 0x6c);
+                } else if ([row isKindOfClass:[UILabel class]]) {
+                    NSString *text = ((UILabel *)row).text;
+                    remove = [text isKindOfClass:[NSString class]] &&
+                             [text rangeOfString:@"碎碎念"].location != NSNotFound;
+                }
+                if (remove) {
                     [((UIStackView *)stackView) removeArrangedSubview:row];
                     [row removeFromSuperview];
                 }
             }
         }
         ((void (*)(id, SEL, id))objc_msgSend)(menu, sel_registerName("dfy_heading:"), @"AI 增强");
-        BOOL advanced = [DPYPref(@"menuAdvanced") isEqual:@"1"];
+        BOOL advanced = DPYMenuAdvancedOn();
         if (DPYSkinDir()) {
             BOOL claudeNow = [DPYBootSkin() isEqualToString:@"claude"];
             BOOL claudeNext = [DPYSkinPref() isEqualToString:@"claude"];
@@ -3011,6 +3024,59 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
         DPYDiagLine([NSString stringWithFormat:@"menu append exception: %@", e]);
     }
 }
+
+// ============================================================
+#pragma mark - C0：官方聊天面板「更多」菜单并入 AI 增强（REVERSE-DOSSIER §4.4/§5.4）
+// ============================================================
+//
+// 官方 dfy_more_ 的 UIAlertController 有 9 个动作且全面板唯一使用破坏性样式（清空对话）；
+// 选声音表无破坏性项 → 以「≥8 动作 + 含 style=2」识别 more 菜单，在呈现前追加两行动作。
+// 不自建任何弹窗（SpringBoard modal 禁区），只往官方表里加行，UIAlertAction 自带 copy。
+
+static IMP dsm_orig_presentSheet = NULL;
+
+static void dsm_hooked_presentSheet(id panel, SEL _cmd, id alert, id sender) {
+    @try {
+        if ([(id)alert isKindOfClass:[UIAlertController class]]) {
+            NSUInteger count = 0;
+            BOOL hasDestructive = NO;
+            for (UIAlertAction *act in [(UIAlertController *)alert actions]) {
+                if (act.style == UIAlertActionStyleDestructive) hasDestructive = YES;
+                count++;
+            }
+            if (count >= 8 && hasDestructive) {
+                [(UIAlertController *)alert addAction:
+                    [UIAlertAction actionWithTitle:[NSString stringWithFormat:@"联网搜索：%@",
+                                     DPYWebSearchOn() ? @"开" : @"关"]
+                                      style:UIAlertActionStyleDefault
+                                    handler:^(__unused UIAlertAction *act) {
+                        BOOL on = !DPYWebSearchOn();
+                        DPYSetPref(@"webSearch", on ? @"1" : @"0");
+                        dsm_status([NSString stringWithFormat:@"面板：联网搜索 → %@", on ? @"开" : @"关"]);
+                    }]];
+                [(UIAlertController *)alert addAction:
+                    [UIAlertAction actionWithTitle:[NSString stringWithFormat:@"自动记忆压缩：%@",
+                                     DPYAutoCompressOn() ? @"开" : @"关"]
+                                      style:UIAlertActionStyleDefault
+                                    handler:^(__unused UIAlertAction *act) {
+                        BOOL on = !DPYAutoCompressOn();
+                        DPYSetPref(@"autoCompress", on ? @"1" : @"0");
+                        dsm_status([NSString stringWithFormat:@"面板：自动记忆压缩 → %@", on ? @"开" : @"关"]);
+                    }]];
+                static BOOL sheetLogged = NO;
+                if (!sheetLogged) {
+                    sheetLogged = YES;
+                    DPYDiagLine([NSString stringWithFormat:@"panel sheet hooked: %lu actions, title=%@",
+                                 (unsigned long)count, [(UIAlertController *)alert title]]);
+                }
+            }
+        }
+    } @catch (NSException *e) {
+        DPYDiagLine([NSString stringWithFormat:@"panel sheet hook exception: %@", e]);
+    }
+    ((void (*)(id, SEL, id, id))dsm_orig_presentSheet)(panel, _cmd, alert, sender);
+}
+
 
 // ============================================================
 #pragma mark - Claude 全量动作自动导入（skin=claude → 批量补齐 ImportedActions）
@@ -3208,6 +3274,9 @@ static void dsm_install(void) {
                                 (IMP)dsm_hooked_baseConfigure, &dsm_orig_baseConfigure);
         pending |= !dsm_swizzle(objc_getClass("DFYPetMenu"), "dfy_rebuild",
                                 (IMP)dsm_hooked_menuRebuild, &dsm_orig_menuRebuild);
+        // C0：官方聊天面板 more 菜单并入 AI 增强开关（识别特征见上方注释）
+        pending |= !dsm_swizzle(objc_getClass("DFYChatPanel"), "dfy_presentSheet:sender:",
+                                (IMP)dsm_hooked_presentSheet, &dsm_orig_presentSheet);
         // 官方 dylib 晚到时，configure 可能发生在挂钩之前 → 兜一次起点。
         // 延迟 5 秒再碰 shared：constructor 里提前初始化官方单例的时序风险不值得冒
         static BOOL baseKick = NO;
