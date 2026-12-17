@@ -1765,6 +1765,12 @@ static void DPYDiagPreferenceLoader(void) {
         }
         const char *r2 = jbr("/");
         [out appendFormat:@"  jbroot(\"/\") → %s\n", r2 ?: "(返回 NULL)"];
+        // build.53：jbroot() 命中即以前缀为准（dladdr 反查在 TweakInject 布局下推不出）
+        if (r2) {
+            NSString *p = [NSString stringWithUTF8String:r2];
+            if ([p hasSuffix:@"/"]) p = [p substringToIndex:p.length - 1];
+            jbPrefix = p;
+        }
     } else {
         [out appendString:@"  jbroot() API: 未命中（dlsym NULL）\n"];
     }
@@ -1791,6 +1797,49 @@ static void DPYDiagPreferenceLoader(void) {
         } else {
             [out appendFormat:@"  opendir jbroot 失败 errno=%d\n", errno];
         }
+
+        // ---- v3（build.53）：三个定谳清点
+        [out appendString:@"\nPL diag v3 begin\n"];
+        // ① PL Preferences 目录里都有谁的 entry（判断 PL 是否在用、别的插件面板可见吗）
+        NSString *plDir = [jbPrefix stringByAppendingPathComponent:
+                           @"Library/PreferenceLoader/Preferences"];
+        DIR *d3 = opendir(plDir.UTF8String);
+        if (d3) {
+            NSMutableString *names = [NSMutableString string];
+            struct dirent *e;
+            while ((e = readdir(d3))) {
+                if (e->d_name[0] == '.') continue;
+                [names appendFormat:@"%@ ", [NSString stringWithUTF8String:e->d_name]];
+            }
+            closedir(d3);
+            [out appendFormat:@"  PL Preferences 全量: %@\n", names];
+        } else {
+            [out appendFormat:@"  opendir PL Preferences 失败 errno=%d\n", errno];
+        }
+        // ② TweakInject 目录全量清点：找 PreferenceLoader 组件本体
+        NSString *tiDir = [jbPrefix stringByAppendingPathComponent:@"usr/lib/TweakInject"];
+        DIR *d4 = opendir(tiDir.UTF8String);
+        if (d4) {
+            NSMutableString *names = [NSMutableString string];
+            struct dirent *e;
+            while ((e = readdir(d4))) {
+                if (e->d_name[0] == '.') continue;
+                [names appendFormat:@"%@ ", [NSString stringWithUTF8String:e->d_name]];
+            }
+            closedir(d4);
+            [out appendFormat:@"  TweakInject 全量: %@\n", names];
+        } else {
+            [out appendFormat:@"  opendir TweakInject 失败 errno=%d\n", errno];
+        }
+        // ③ bundle 在不在 jbroot 的 PreferenceBundles 下
+        NSString *bundleDir = [jbPrefix stringByAppendingPathComponent:
+                               @"Library/PreferenceBundles/DafeiyuPetAIPrefs.bundle"];
+        DPYDiagStatPath(bundleDir.UTF8String, out);
+        DPYDiagStatPath([bundleDir stringByAppendingPathComponent:
+                         @"DafeiyuPetAIPrefs"].UTF8String, out);
+        DPYDiagStatPath([bundleDir stringByAppendingPathComponent:
+                         @"Info.plist"].UTF8String, out);
+        [out appendString:@"PL diag v3 end"];
     }
     [out appendString:@"PL diag v2 end"];
     DPYDiagLine(out);
