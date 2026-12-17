@@ -52,12 +52,17 @@ DafeiyuPetAIPrefs.plist` 存在（184 字节）——入口文件落点正确**�
 Info.plist 524B）+ entry plist 184B（被 dpkg 转成 binary plist）。**一切都在位，唯独不显示
 → 唯一剩余可能：entry plist 内容/格式与邻居有差异**。
 
-**build.54（commit e9543f8，run 49976421805，verify+audit 全过）**：PL diag v4——
-反序列化 dump 我们的 entry plist + 两个邻居（com.minis.dafeiyupet.prefs.plist /
-CranePrefs.plist）逐字段对比 + PL 注入 Filter dump。
-**待办：用户装 build.54 → 回传 .diag-sb → 按字段差异修 entry plist → 修复包出 build.55。**
-**并行问用户**：设置.app 里其他插件面板（Crane 等）显示吗？若全都不显示则是 Settings 侧
-（如 SettingsRevamp 重排版干扰），修复方向完全不同。
+**build.54（commit e9543f8，run 49976421805）实测定谳（2026-12-17 13:34）**：用户确认
+**其他插件面板在设置.app 全部显示** → PL/Settings 侧全排除。v4 逐字段对比抓到差异：
+**我们的 entry plist 多一个 `Filter`（邻居都没有）、缺 `detail`/`isController`/`icon`
+三字段，bundle 里连 icon.png 都没有**。
+
+**build.56（commits 0f632c1+458ed52，run 49985233120 失败=plist 漏闭合标签已修 + 49992014631 绿）**：
+entry plist 逐字段对齐邻居结构（bundle/cell/detail=DafeiyuPetAIPrefsRootListController/
+icon=icon.png/isController=1/label，Filter 移除）+ bundle 补 icon.png（蓝底小白鲸 883B）。
+deb 内已人工确认：entry plist 六字段全齐、icon.png/二进制/Info.plist 三件在位、audit-isa plain 0。
+**待办：用户装 build.56 → 开设置.app 看入口 → 显示即 B0 完成（后续把设置面板做成管理源头，
+桌宠菜单保持快捷入口）；不显示则回传 .diag-sb 继续。**
 
 ## 2. 坐标
 
