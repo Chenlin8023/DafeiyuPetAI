@@ -39,11 +39,16 @@ DeepSeek thinking 模型把额度烧在 reasoning 上 → content 空（两次 `
 被隐藏，二进制里的 `/var/jb` 字面量不是有效路径（本包 roothide native 直装不过转换器，
 字面量原样保留）。
 
-**build.52（commit 900483f，run 49967125502，verify+audit 全过）**：PL diag v2——
-①dladdr 反查 dylib 真实加载路径，从 `/Library/MobileSubstrate/` 前缀推出 jbroot 真身；
-②dlsym 探测 RootHide `jbroot()` API（命中才用，文档签名 `const char *jbroot(const char *)`）；
-③反查前缀下 PL Preferences/plist/bundle stat + jbroot 顶层目录清点。
-**待办：用户装 build.52 → 回传 .diag-sb → 按 jbroot 真身定谳 PL 落点 → 修复包出 build.53。**
+**build.52（commit 900483f，run 49967125502）实测定谳（2026-12-17 11:54）**：jbroot 真身 =
+`/var/containers/Bundle/Application/.jbroot-274E246E91791CD7`（RootHide 藏在 Application 容器）；
+dylib 加载自 `<jbroot>/usr/lib/TweakInject/`（RootHide 布局，非 MobileSubstrate）；
+RootHide `jbroot()` API dlsym 命中；**`<jbroot>/Library/PreferenceLoader/Preferences/
+DafeiyuPetAIPrefs.plist` 存在（184 字节）——入口文件落点正确**。
+
+**build.53（commit 727c333，run 49971723548，verify+audit 全过）**：PL diag v3——
+①PL Preferences 目录全量清点（PL 是否在用/别的插件面板可见吗）②TweakInject 全量清点
+（找 PreferenceLoader 组件本体）③jbroot 下 bundle 三件 stat。
+**待办：用户装 build.53 → 回传 .diag-sb → 定谳 PL 组件缺位还是 Settings 侧问题 → 修复包出 build.54。**
 
 ## 2. 坐标
 
