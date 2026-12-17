@@ -140,6 +140,13 @@ web_search 实测重点：必应 RSS 是否真回结果、chat 协议工具轮�
 归 C 阶段「设置面板统一」定案。修复内容：entry plist 对齐邻居结构（补 detail/isController/icon、
 移除 Filter）+ bundle 补 icon.png。诊断代码（PL diag v1–v4）保留在包内，后续排查可复用。
 
+**B1 完成（2026-12-18）**：DFYPetMenu 全类深读（decompiled.c 37905–38590），
+产出 **`docs/REVERSE-DOSSIER.md` §1**（方法表/tag 语义图/三页面结构/挂载点）。
+要点：`dfy_choose:` tag 全解码（0x6b=WhisperEnabled、0x6c=dfy_sayWhisper、0x76=**官方
+dfy_presentChatSettings 聊天设置页**、200-205=间隔子页、300-302=心情子页）；偏好键名
+PositionLocked/AutoRoam/WhisperEnabled/PhysicsEnabled 实锤。待办引用：hook 按标题过滤
+碎碎念应改按 **tag 0x6b/0x6c** 过滤（build.57 候选）。B2（DFYPreferences）未开始。
+
 ## 6. 下一阶段任务目标（2026-12-17 用户确认排序）
 
 1. **chat 协议 max_tokens 修正（小修快赢，建议先做）**：`max_tokens:420` 是我们自己发的
