@@ -165,6 +165,22 @@ prefs bundle 增 3 个 ListController（DafeiyuPetAIPrefs.mm），清掉死链 D
 **验收（装机后）**：设置入口 → 根页两组四行 + 三个子页全部可进、值可改；子页改动照旧
 生效（键与 C0 相同，仅换了页面容器）。
 
+**C2 完成（2026-12-18，build.60 就绪待装机）**：run 50136752263 绿，verify/audit 过
+（auth 463/plain 0），注入符号（DFYAIInjectedRoot/DFYRootListController）确认进
+Prefs 二进制。**两入口合二为一**：hook 官方 `DFYRootListController.specifiers`
+（method hook + super 兜底 + 8 秒重试等官方 bundle 加载），把「AI 增强」基础组 +
+分类设置注入「大肥鱼Pet」面板尾部；防重标记行 DFYAIInjectedRoot。**本版独立 entry
+「大肥鱼 AI 增强」仍保留作保底**（注入失败时兜底入口可用）——实机确认注入成功后
+下版移除 entry plist 即完成合体。
+**验收（装机后）**：设置 → 大肥鱼Pet → 面板尾部出现「基础」「分类设置」两组；
+两组行与子页全部可用 = 注入成功 → 可放心删独立入口。注入失败则官方面板照旧
+（hook try/catch 保护），独立入口兜底。
+**用户三项遗留诉求（记入待办）**：①官方面板自身布局占空间（供应商页等）——官方
+plist 在 DFYPrefs.bundle 内，可后续注入重排，暂缓；②官方「供应商」协议与增强协议
+未打通——C3 可让引擎读官方 AI 配置键（键位表 REVERSE-DOSSIER §3.3）；③选项气泡
+依赖人设提示词 JSON 段——C3/C4 计划：指令挪进系统提示固定段 + 引擎层兜底解析，
+不依赖人设可删改。
+
 **B 阶段完成（2026-12-18，B1–B5 全部入档）**：`docs/REVERSE-DOSSIER.md` §1–§5。
 B1=DFYPetMenu（tag 语义图/三页面）；B2=DFYPreferences（写白名单→AIConfigurationRevision、
 通知名 com.minis.dafeiyupet.changed）；B3=DFYAIConfiguration+Credentials（AI 配置键位表、
