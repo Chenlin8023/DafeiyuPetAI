@@ -1840,6 +1840,57 @@ static void DPYDiagPreferenceLoader(void) {
         DPYDiagStatPath([bundleDir stringByAppendingPathComponent:
                          @"Info.plist"].UTF8String, out);
         [out appendString:@"PL diag v3 end"];
+
+        // ---- v4（build.54）：邻居逐字段对比。v3 实锤 PL 在跑、邻居 24 个 entry 都在列、
+        // bundle 三件在位——剩下唯一可能是我们 entry plist 的内容/格式与邻居有差异
+        // （v2 观察到安装后被转成 binary plist：184B vs 源 XML ~650B）。
+        [out appendString:@"\nPL diag v4 begin\n"];
+        NSArray *cmpPaths = @[
+            [plDir stringByAppendingPathComponent:@"DafeiyuPetAIPrefs.plist"],
+            [plDir stringByAppendingPathComponent:@"com.minis.dafeiyupet.prefs.plist"],
+            [plDir stringByAppendingPathComponent:@"CranePrefs.plist"],
+        ];
+        for (NSString *p in cmpPaths) {
+            NSData *d4 = [NSData dataWithContentsOfFile:p];
+            if (!d4.length) {
+                [out appendFormat:@"  [%@] 读取失败或空\n", p.lastPathComponent];
+                continue;
+            }
+            id obj = nil;
+            NSError *err = nil;
+            NSPropertyListFormat fmt = NSPropertyListXMLFormat_v1_0;
+            obj = [NSPropertyListSerialization propertyListWithData:d4
+                                                            options:NSPropertyListImmutable
+                                                             format:&fmt
+                                                              error:&err];
+            if (!obj) {
+                [out appendFormat:@"  [%@] %lu 字节，反序列化失败: %@\n",
+                    p.lastPathComponent, (unsigned long)d4.length, err.localizedDescription ?: @""];
+                continue;
+            }
+            NSString *desc = [obj description];
+            if (desc.length > 700) desc = [[desc substringToIndex:700] stringByAppendingString:@" …"];
+            [out appendFormat:@"  [%@] %lu 字节 fmt=%lu → %@\n",
+                p.lastPathComponent, (unsigned long)d4.length,
+                (unsigned long)fmt, desc];
+        }
+        // PL 本体的注入 Filter（确认它注入 com.apple.Preferences）
+        NSString *plFilter = [jbPrefix stringByAppendingPathComponent:
+                              @"usr/lib/TweakInject/PreferenceLoader.plist"];
+        NSData *pd = [NSData dataWithContentsOfFile:plFilter];
+        if (pd.length) {
+            id pf = [NSPropertyListSerialization propertyListWithData:pd
+                                                              options:NSPropertyListImmutable
+                                                               format:NULL
+                                                                error:NULL];
+            NSString *pdesc = [(id)pf description] ?: @"(非 plist)";
+            if (pdesc.length > 400) pdesc = [[pdesc substringToIndex:400] stringByAppendingString:@" …"];
+            [out appendFormat:@"  [PreferenceLoader.plist] %lu 字节 → %@\n",
+                (unsigned long)pd.length, pdesc];
+        } else {
+            [out appendFormat:@"  [PreferenceLoader.plist] 读取失败 errno=%d\n", errno];
+        }
+        [out appendString:@"PL diag v4 end"];
     }
     [out appendString:@"PL diag v2 end"];
     DPYDiagLine(out);
