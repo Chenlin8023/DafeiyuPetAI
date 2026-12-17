@@ -73,3 +73,115 @@
 - 主页各按钮的**字面文案**（0x92908/0x92968/0x92a88/0x92b08/0x92bc8/0x92be8/0x914a8 等
   常量地址）未解码——语义已由动作推断，字面串可由运行期 hook dump 或二进制 strings 提取。
 - `DFYPreferences dfy_writeValue_forKey_` 的白名单机制（哪些 key 可写）——B2 深读时确认。
+
+## §2 DFYPreferences — B2 完成 2026-12-18
+
+核心定义区 decompiled.c 7359–7964（shared 7359；valueForKey 7407；setValue 7422；
+dfy_writeValue 7440；broadcastChange 7462；fallback 族 7481–7667；set 族 7679–7727；
+removeKey 7734；resetAll 7752；dfy_resetPosition 7827；属性访问器 7849–7964）。
+
+### 2.1 存储与通知机制
+
+- **域**：`com.minis.dafeiyupet`（CFPreferences，CurrentUser/AnyHost）。
+- `valueForKey:` = `CFPreferencesAppSynchronize` + `CFPreferencesCopyAppValue`——每次读都同步。
+- `setValue:forKey:` = 静默写 + `broadcastChange`。
+- ⭐ **`dfy_writeValue:forKey:`（菜单/面板写路径专用）**：`CFPreferencesSetAppValue` 后，
+  **若 key ∈ 白名单常量数组（0x95d18，二进制数据段，内容待提取）→ 顺带写
+  `AIConfigurationRevision = 新 UUID`**；然后 AppSynchronize，返回同步成功 bool。
+  ⇒ **官方引擎靠读 AIConfigurationRevision 变化感知 AI 配置被改**（B3 验证）。
+  我们 hook 改配置若想被官方引擎感知，必须走同一机制（或自己发通知）。
+- `broadcastChange` = `notify_post("com.minis.dafeiyupet.changed")`——**Darwin 通知名实锤**。
+- `resetAll`：枚举域内**全部键逐一置 nil** → `PositionResetRevision=新UUID` →
+  ⭐ `AILegacyDisabled=true`（重置即启用新 AI 线）→ `AIConfigurationRevision=新UUID` → sync+broadcast。
+- `dfy_resetPosition`：PosX/PosY=出厂常量（0x96610/0x96620）→ PositionResetRevision=新UUID → sync+broadcast。
+
+### 2.2 类型容错 fallback 族（我们 hook 可直接复用的坑位清单）
+
+- `boolForKey:fallback:`：NSNumber/NSString 都接（`boolValue`）；⭐ 特例：键
+  `ChatMiniComposerEnabled` 缺失时**回退 OR 两个旧键**（0x8f2c8/0x8f2e8）——双键兼容先例。
+- `integerForKey:fallback:min:max:`：NSNumber 为主；⭐ 特例：键 `IdleInterval` 允许
+  NSString（NSScanner scanInteger，整串必须是整数才算数）；min/max 夹紧。
+- `doubleForKey:`：夹紧 + **NaN 防御**（|v|>DBL_MAX 时回落 fallback）。
+- `stringForKey:fallback:`：NSString 直返；NSNumber → stringValue。
+- 写入族 `setBool/setDouble/setInteger:forKey:` 全走 `setValue:forKey:`（即都 broadcast）。
+
+### 2.3 属性访问器键名/默认值（部分键名为地址常量，字面名待提取）
+
+| 属性 | 键 | 默认 | 范围 |
+|---|---|---|---|
+| `scope` | 0x8f3a8 | 0 | 0–2 |
+| `scale` | 0x8f3c8 | 0.92 | 0.45–1.9 |
+| `alpha` | 0x8f3e8 | 1.0 | 0.3–1.0 |
+| `enabled` | 0x8f408 | YES | — |
+| `touchEnabled` | 0x8f428 | YES | — |
+| `voiceEnabled` | 0x8f448 | YES | — |
+| `normalizedPosition` | x:0x8f368 y:0x8f388 | 0.7 / 0.76 | 0–1 |
+| 写路径白名单 | 0x95d18（数组） | — | 触发 AIConfigurationRevision 刷新 |
+
+已实锤字面键名：`ChatMiniComposerEnabled`、`IdleInterval`、`AIConfigurationRevision`、
+`PositionResetRevision`、`AILegacyDisabled`、`PosX`、`PosY`；域 `com.minis.dafeiyupet`；
+通知名 `com.minis.dafeiyupet.changed`。
+
+### 2.4 对本插件的直接可用结论
+
+1. 我们的偏好读写本就走 DFYPreferences（等价 API），通知/broadcast 语义一致——无需改。
+2. **若要官方引擎感知我们的配置修改（C 阶段设置面板写 AI 配置）**：必须走
+   `dfy_writeValue:forKey:`（自动刷 AIConfigurationRevision）——B3 时确认引擎读哪个键。
+3. 新增自研键（maxTokens/DPYEXT 族）不在官方白名单，不会误触 revision——安全。
+4. fallback 双键/字符串兼容先例 = 我们 pref 双读兼容做法与官方同构，保持。
+
+## §3 DFYAIConfiguration + DFYAICredentials — B3 完成 2026-12-18
+
+定义区：`dfy_current_` 1530–1750（配置解析器，~220 行核心）；属性 ivar 存取器 1757–1956
+（provider/chatURL/modelsURL/model/scope/identity/prompt/temperature 及对应 setter，
+全部普通 ivar 读写）。DFYAICredentials：keyForScope 3341、saveKey 3674、reset 3785、
+revision（多处调用，键链读取）。
+
+### 3.1 `dfy_current_`（配置解析器，每次调用现场构造实例）
+
+流程（全部键名=地址常量，语义已实锤）：
+
+1. **provider**：int 键 0x8dda8，0–1，默认 0 → `"openai_compatible"` / `"ollama"`。
+2. **baseURL**：字符串键 0x8d888，fallback 常量 0x8d8a8；trim 后空 → `https://api.deepseek.com`；
+   **长度 >0x800 直接判失败**。
+3. **URL 严格校验**：scheme ∈ 白名单数组 0x95c70（http/https）；禁止 user/password/query/
+   fragment/控制字符；⭐ **scheme=http 需布尔键 0x8dde8（允许不安全连接）=true**，否则报错 -3；
+   默认端口 443/80 剥除；host 小写化。
+4. **路径规范化**：剥尾部 `/`；
+   - openai_compatible：剥 `/models` 尾缀 → 不以 `/chat/completions` 结尾时，host≠
+     `api.deepseek.com` 且 path 不匹配 beta 正则（`/v\d(beta)?` 类）则补 `/v1` →
+     补 `/chat/completions`；modelsURL = path+`/models`；默认模型 `deepseek-chat`。
+   - ollama：剥 `/api_tags`/`/api` 尾缀 → 补 `/api/chat`；models=`/api/tags`；
+     默认模型 `llama3.2`。
+5. **model**：字符串键 0x8df68（默认如上）；须过 `_DFYAIValidModel`。
+6. **scope** = format(provider|chatURL 绝对串)——**scope 是配置指纹的一部分**。
+7. **prompt**：字符串键 0x8e008，fallback 常量 0x8de28；trim 空则另一默认常量；
+   **长度 ≥0x2001（8193）判失败**。
+8. **temperature**：double 键 0x8e068，默认 0.85，范围 0–2。
+9. **identity** = format(scope|model|credentials.revision|prompt|temperature|allowHTTP键0x8dde8)
+   + 追加字符串键 0x8e0c8（fallback 0x8e0e8）——⭐ **identity 是全配置指纹，Keychain key 按
+   identity 存取；改任何一项都会使旧 key "失联"**（须重新存 API key 或 revision 未变时才命中）。
+10. 失败一律返回 nil + error（code -3 / -40，带文案常量）。
+
+### 3.2 DFYAICredentials（API key = Keychain，非偏好域）
+
+- `dfy_keyForScope:error:`：scope → identity（先试 DFYAIConfiguration.dfy_current_，
+  再试 **DFYAITTSConfiguration.dfy_current_**——TTS 与 AI 共用凭证机制）；
+  有原生 entitlement 时走 app-group operation 路径（operation=read + nonce=新UUID 防重放），
+  否则 **SecItem 精确匹配读 kSecReturnData**；itemNotFound 容忍为 nil。
+- `dfy_saveKey:scope:identity:completion:`：operation=save + nonce，global queue(QOS0x19) 异步，
+  completion 回 main。
+- `dfy_resetWithCompletion:`：清除全部凭证。
+- `dfy_revision`：凭证代次（进 identity 组成）——**改 key 会带动 identity 变化**。
+
+### 3.3 对 C 阶段（设置面板统一/完全可掌控）的直接结论
+
+1. ⭐ **设置面板写 AI 配置的正确姿势 = 组装偏好键后调 `DFYAIConfiguration dfy_current_` 校验
+   + `DFYAICredentials dfy_saveKey:...` 存 key**——全部复用官方类，不必自研校验；
+   官方聊天设置页（§1 0x76）大概率就是这么做的。
+2. 我们引擎（Reconstructed/DFYAI.m）自读偏好不走 dfy_current_——保持现状可行，
+   但若想与官方面板互通（用户在官方页改配置我们即刻生效），应监听
+   `com.minis.dafeiyupet.changed` 通知 + 读 AIConfigurationRevision（§2）。
+3. baseURL 键 0x8d888 / allowHTTP 0x8dde8 / prompt 0x8e008 / model 0x8df68 /
+   temperature 0x8e068 / provider 0x8dda8——**面板逐键可读写的完整键位表已齐**。
+4. prompt 上限 8193 字符、baseURL 上限 2048——面板输入框校验参数照抄即可。
