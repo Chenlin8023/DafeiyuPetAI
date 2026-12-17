@@ -45,10 +45,19 @@ dylib 加载自 `<jbroot>/usr/lib/TweakInject/`（RootHide 布局，非 MobileSu
 RootHide `jbroot()` API dlsym 命中；**`<jbroot>/Library/PreferenceLoader/Preferences/
 DafeiyuPetAIPrefs.plist` 存在（184 字节）——入口文件落点正确**。
 
-**build.53（commit 727c333，run 49971723548，verify+audit 全过）**：PL diag v3——
-①PL Preferences 目录全量清点（PL 是否在用/别的插件面板可见吗）②TweakInject 全量清点
-（找 PreferenceLoader 组件本体）③jbroot 下 bundle 三件 stat。
-**待办：用户装 build.53 → 回传 .diag-sb → 定谳 PL 组件缺位还是 Settings 侧问题 → 修复包出 build.54。**
+**build.53（commit 727c333，run 49971723548）实测定谳（2026-12-17 12:29）**：
+①**PL 组件在跑**：TweakInject 有 `PreferenceLoader.dylib` + `PreferenceLoader.plist`；
+②**PL Preferences 目录 24 个邻居 entry 全在列**（Crane/BioProtect/MUtool/官方桌宠
+`com.minis.dafeiyupet.prefs.plist` 等）；③**我们的 bundle 三件全在位**（二进制 68208B +
+Info.plist 524B）+ entry plist 184B（被 dpkg 转成 binary plist）。**一切都在位，唯独不显示
+→ 唯一剩余可能：entry plist 内容/格式与邻居有差异**。
+
+**build.54（commit e9543f8，run 49976421805，verify+audit 全过）**：PL diag v4——
+反序列化 dump 我们的 entry plist + 两个邻居（com.minis.dafeiyupet.prefs.plist /
+CranePrefs.plist）逐字段对比 + PL 注入 Filter dump。
+**待办：用户装 build.54 → 回传 .diag-sb → 按字段差异修 entry plist → 修复包出 build.55。**
+**并行问用户**：设置.app 里其他插件面板（Crane 等）显示吗？若全都不显示则是 Settings 侧
+（如 SettingsRevamp 重排版干扰），修复方向完全不同。
 
 ## 2. 坐标
 
