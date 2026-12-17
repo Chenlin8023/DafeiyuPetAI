@@ -1671,6 +1671,71 @@ static void DPYDiagLine(NSString *s) {
 
 static IMP dsm_orig_validatedImports = NULL;
 
+// ============================================================
+// B0：设置.app PreferenceLoader 入口诊断（这台设备上入口从未显示——用户定案：
+// 设置面板是管理源头，必须修好，桌宠菜单只做快捷入口）
+// deb 侧产物已验证合规（入口 plist / bundle Info / bundle PAC 断言全过），
+// 问题必然在设备侧：PL 目录落点 / Settings 沙盒可见性 / PL 组件本身。
+// 证据落 .diag-sb，回传后按证据修。
+// ============================================================
+#include <sys/stat.h>
+#include <dirent.h>
+#include <unistd.h>
+#include <errno.h>
+#include <string.h>
+
+static void DPYDiagStatPath(const char *p, NSMutableString *out) {
+    struct stat st;
+    if (stat(p, &st) == 0) {
+        [out appendFormat:@"  [ok] %s (%s, %ld bytes)\n",
+            p, S_ISDIR(st.st_mode) ? "dir" : "file", (long)st.st_size];
+    } else {
+        [out appendFormat:@"  [--] %s (errno=%d: %s)\n", p, errno, strerror(errno)];
+    }
+}
+
+static void DPYDiagPreferenceLoader(void) {
+    NSMutableString *out = [NSMutableString stringWithString:@"PL diag begin\n"];
+    // jbroot 反解：roothide 把 /var/jb 做成指向真身的符号链接
+    char buf[512];
+    ssize_t n = readlink("/var/jb", buf, sizeof(buf) - 1);
+    if (n > 0) { buf[n] = 0; [out appendFormat:@"  /var/jb -> %s\n", buf]; }
+    else [out appendFormat:@"  /var/jb readlink 失败 errno=%d\n", errno];
+
+    DPYDiagStatPath("/var/jb", out);
+    DPYDiagStatPath("/var/jb/Library/PreferenceLoader", out);
+    DPYDiagStatPath("/var/jb/Library/PreferenceLoader/Preferences", out);
+    DPYDiagStatPath("/var/jb/Library/PreferenceLoader/Preferences/DafeiyuPetAIPrefs.plist", out);
+    DPYDiagStatPath("/var/jb/Library/PreferenceBundles/DafeiyuPetAIPrefs.bundle", out);
+    DPYDiagStatPath("/var/jb/Library/PreferenceBundles/DafeiyuPetAIPrefs.bundle/DafeiyuPetAIPrefs", out);
+    DPYDiagStatPath("/Library/PreferenceLoader/Preferences/DafeiyuPetAIPrefs.plist", out);
+    DPYDiagStatPath("/Library/PreferenceBundles/DafeiyuPetAIPrefs.bundle", out);
+
+    // PL Preferences 目录清点：判断 PL 组件是否在装、别的插件条目是否可见
+    const char *dirs[] = {"/var/jb/Library/PreferenceLoader/Preferences",
+                          "/Library/PreferenceLoader/Preferences"};
+    for (NSUInteger i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
+        DIR *d = opendir(dirs[i]);
+        if (!d) {
+            [out appendFormat:@"  opendir %s 失败 errno=%d\n", dirs[i], errno];
+            continue;
+        }
+        NSUInteger cnt = 0;
+        NSMutableString *names = [NSMutableString string];
+        struct dirent *e;
+        while ((e = readdir(d))) {
+            if (e->d_name[0] == '.') continue;
+            cnt++;
+            [names appendFormat:@"%s ", e->d_name];
+        }
+        closedir(d);
+        [out appendFormat:@"  %s: %lu 项: %@\n", dirs[i], (unsigned long)cnt, names];
+    }
+    [out appendString:@"PL diag end"];
+    DPYDiagLine(out);
+}
+
+
 static id dsm_hooked_validatedImports(id self, SEL _cmd, id candidates) {
     id result = ((id (*)(id, SEL, id))dsm_orig_validatedImports)(self, _cmd, candidates);
     NSUInteger inC = 0, outC = 0;
@@ -3006,6 +3071,7 @@ static void dsm_install(void) {
                      (unsigned long)DPYClaudeCatalogEntries().count,
                      DPYSkinDir() ? @"yes" : @"no",
                      dsm_orig_baseStore ? @"hooked" : @"official"]);
+        DPYDiagPreferenceLoader();   // B0：设置.app 入口缺失诊断
     }
 
     // 20 秒还没到齐就不再等（官方包没装时不至于每半秒空转一次）
