@@ -1732,6 +1732,67 @@ static void DPYDiagPreferenceLoader(void) {
         [out appendFormat:@"  %s: %lu 项: %@\n", dirs[i], (unsigned long)cnt, names];
     }
     [out appendString:@"PL diag end"];
+
+    // ---- v2（build.52）：/var/jb 不存在（build.51 实锤 errno=2）→ 改从 dylib 自身
+    // 加载路径反查 jbroot 真身；并探测 RootHide 的 jbroot() API（dlsym 命中才用，
+    // 文档签名 const char *jbroot(const char *path)）
+    [out appendString:@"\nPL diag v2 begin\n"];
+    Dl_info info;
+    const char *dylibPath = (dladdr((void *)&DPYDiagPreferenceLoader, &info) && info.dli_fname)
+        ? info.dli_fname : NULL;
+    [out appendFormat:@"  dylib: %s\n", dylibPath ?: "(dladdr 失败)"];
+
+    NSString *jbPrefix = nil;
+    if (dylibPath) {
+        NSString *p = [NSString stringWithUTF8String:dylibPath];
+        NSRange libRange = [p rangeOfString:@"/Library/MobileSubstrate/"];
+        if (libRange.location != NSNotFound) {
+            jbPrefix = [p substringToIndex:libRange.location];
+        }
+    }
+    [out appendFormat:@"  jbroot(反查): %@\n", jbPrefix ?: @"(未能从 dylib 路径推出)"];
+
+    // RootHide jbroot() API 探测：命中则拿官方口径的真实前缀
+    typedef const char *(*jbr_t)(const char *);
+    jbr_t jbr = (jbr_t)dlsym(RTLD_DEFAULT, "jbroot");
+    if (jbr) {
+        const char *r = jbr("/Library/PreferenceLoader/Preferences");
+        [out appendFormat:@"  jbroot() API: 命中 → %s\n", r ?: "(返回 NULL)"];
+        if (r) {
+            DPYDiagStatPath(r, out);
+            NSString *ns = [NSString stringWithUTF8String:r];
+            DPYDiagStatPath([ns stringByAppendingPathComponent:@"DafeiyuPetAIPrefs.plist"].UTF8String, out);
+        }
+        const char *r2 = jbr("/");
+        [out appendFormat:@"  jbroot(\"/\") → %s\n", r2 ?: "(返回 NULL)"];
+    } else {
+        [out appendString:@"  jbroot() API: 未命中（dlsym NULL）\n"];
+    }
+
+    if ([jbPrefix isKindOfClass:[NSString class]] && jbPrefix.length) {
+        // 反查前缀下的 PL 目录 + 顶层清点
+        NSString *plPrefs = [jbPrefix stringByAppendingPathComponent:
+                             @"Library/PreferenceLoader/Preferences"];
+        DPYDiagStatPath(plPrefs.UTF8String, out);
+        DPYDiagStatPath([plPrefs stringByAppendingPathComponent:
+                         @"DafeiyuPetAIPrefs.plist"].UTF8String, out);
+        DPYDiagStatPath([jbPrefix stringByAppendingPathComponent:
+                         @"Library/PreferenceBundles/DafeiyuPetAIPrefs.bundle"].UTF8String, out);
+        DIR *d = opendir(jbPrefix.UTF8String);
+        if (d) {
+            NSMutableString *names = [NSMutableString string];
+            struct dirent *e;
+            while ((e = readdir(d))) {
+                if (e->d_name[0] == '.') continue;
+                [names appendFormat:@"%s ", e->d_name];
+            }
+            closedir(d);
+            [out appendFormat:@"  jbroot 顶层: %@\n", names];
+        } else {
+            [out appendFormat:@"  opendir jbroot 失败 errno=%d\n", errno];
+        }
+    }
+    [out appendString:@"PL diag v2 end"];
     DPYDiagLine(out);
 }
 
