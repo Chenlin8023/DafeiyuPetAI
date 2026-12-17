@@ -34,9 +34,16 @@ DeepSeek thinking 模型把额度烧在 reasoning 上 → content 空（两次 `
 ③RootHide bootstrap 的 PL 组件没装 ④Settings 对 PL 快照缓存。
 
 **build.51（commit 740d1d3，run 49953664238）**：diag 扩展——启动时把 PL 诊断整段落
-`.diag-sb`：`/var/jb` readlink 反解、两套路径（/var/jb 前缀与裸 /Library）下
-PL 目录/plist/bundle 的 stat 结果、PL Preferences 目录 entry 清点（判断 PL 组件在不在装）。
-**待办：用户装 build.51 → 开一次设置.app → 回传 .diag-sb → 按证据修 → 修复包出 build.52。**
+`.diag-sb`。**build.51 实测定谳（2026-12-17 11:18）：`/var/jb` 在这台设备上根本不存在**
+（readlink/stat/opendir 全 errno=2，连裸 `/Library/...` 也 stat 不到）——roothide jbroot
+被隐藏，二进制里的 `/var/jb` 字面量不是有效路径（本包 roothide native 直装不过转换器，
+字面量原样保留）。
+
+**build.52（commit 900483f，run 49967125502，verify+audit 全过）**：PL diag v2——
+①dladdr 反查 dylib 真实加载路径，从 `/Library/MobileSubstrate/` 前缀推出 jbroot 真身；
+②dlsym 探测 RootHide `jbroot()` API（命中才用，文档签名 `const char *jbroot(const char *)`）；
+③反查前缀下 PL Preferences/plist/bundle stat + jbroot 顶层目录清点。
+**待办：用户装 build.52 → 回传 .diag-sb → 按 jbroot 真身定谳 PL 落点 → 修复包出 build.53。**
 
 ## 2. 坐标
 
