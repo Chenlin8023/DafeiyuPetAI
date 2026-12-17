@@ -140,6 +140,23 @@ web_search 实测重点：必应 RSS 是否真回结果、chat 协议工具轮�
 归 C 阶段「设置面板统一」定案。修复内容：entry plist 对齐邻居结构（补 detail/isController/icon、
 移除 Filter）+ bundle 补 icon.png。诊断代码（PL diag v1–v4）保留在包内，后续排查可复用。
 
+**C0 完成（2026-12-18，build.57 已过门禁待装机）**：run 50110021144 绿，
+`_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.57/…deb`（68 KB），verify 全 present、
+audit auth 463/plain 0。内容：
+①Root.plist 5→9 项：+联网搜索/自动记忆压缩（PSSwitch，默认开）、+上下文轮数（PSEdit，
+0=全部）、+菜单高级项（PSSwitch）——「完全可掌控」目标达成（所有可调项面板可读写）。
+②官方聊天面板「···」more 菜单（dfy_more_ 9 动作特征识别）尾部并入
+「联网搜索：开/关」「自动记忆压缩：开/关」两行（dfy_presentSheet:sender: hook，追加
+UIAlertAction，不自建弹窗）。
+③碎碎念下架改按 tag（0x6b/0x6c 按钮 + UILabel 标题兜底）。
+④menuAdvanced 双读（DPYMenuAdvancedOn，PSSwitch 写 NSNumber）。
+**验收（装机后）**：A. 设置.app「大肥鱼 AI 增强」出现 5 新行且开关可写（面板改后桌宠
+菜单行同步变化即证双读闭环）；B. 聊天面板「···」菜单出现两行 AI 增强开关，点击后
+.status 出现 `面板：联网搜索 → 开/关` + 首次 `panel sheet hooked: 9 actions` 诊断行；
+C. 桌宠菜单碎碎念组照旧全无（tag 过滤回归验证）。
+**注意**：面板 PSSwitch 改 webSearch 后无需注销即生效（引擎每次请求现读偏好）；
+改协议/引擎/皮肤仍需注销（加载期读取）。
+
 **B 阶段完成（2026-12-18，B1–B5 全部入档）**：`docs/REVERSE-DOSSIER.md` §1–§5。
 B1=DFYPetMenu（tag 语义图/三页面）；B2=DFYPreferences（写白名单→AIConfigurationRevision、
 通知名 com.minis.dafeiyupet.changed）；B3=DFYAIConfiguration+Credentials（AI 配置键位表、
