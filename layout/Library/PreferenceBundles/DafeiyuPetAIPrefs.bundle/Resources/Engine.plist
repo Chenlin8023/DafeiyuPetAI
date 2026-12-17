@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>协议</string>
+			<key>key</key>
+			<string>protocol</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<string>chat</string>
+			<key>validTitles</key>
+			<array>
+				<string>Chat Completions</string>
+				<string>Responses</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>chat</string>
+				<string>responses</string>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>实现引擎</string>
+			<key>key</key>
+			<string>engine</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<string>mirror</string>
+			<key>validTitles</key>
+			<array>
+				<string>复原引擎（多协议/图片/选项）</string>
+				<string>原版 DFYAI（仅 chat 纯文本）</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>mirror</string>
+				<string>original</string>
+			</array>
+			<key>footerText</key>
+			<string>复原引擎 = 本插件自带完整 AI 线（chat/responses 协议、联网、图片、记忆压缩）；原版 = 回退官方引擎（仅 chat 协议纯文本）。切换需注销生效。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>label</key>
+			<string>最大输出 tokens</string>
+			<key>key</key>
+			<string>maxTokens</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<string>420</string>
+			<key>placeholder</key>
+			<string>420</string>
+			<key>keyboardType</key>
+			<integer>4</integer>
+			<key>footerText</key>
+			<string>chat 协议生效（16–8192 封顶）；responses 协议不发送此参数。桌宠菜单「回复字数」行同步此键。</string>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>引擎与协议</string>
+</dict>
+</plist>

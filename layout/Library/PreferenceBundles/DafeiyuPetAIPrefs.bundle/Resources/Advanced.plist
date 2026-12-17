@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>桌宠菜单</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>菜单高级行</string>
+			<key>key</key>
+			<string>menuAdvanced</string>
+			<key>defaults</key>
+			<string>com.chenlin8023.dafeiyupetai</string>
+			<key>default</key>
+			<false/>
+			<key>footerText</key>
+			<string>展开桌宠长按菜单里「AI 增强」节的高级行（皮肤/协议/引擎/清除记录等）。日常只留「联网搜索/记忆压缩/上下文」三行常用项，菜单更精简。</string>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>高级选项</string>
+</dict>
+</plist>

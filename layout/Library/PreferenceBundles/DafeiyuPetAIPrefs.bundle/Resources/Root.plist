@@ -6,113 +6,9 @@
 	<array>
 		<dict>
 			<key>cell</key>
-			<string>PSLinkListCell</string>
+			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>协议</string>
-			<key>key</key>
-			<string>protocol</string>
-			<key>defaults</key>
-			<string>com.chenlin8023.dafeiyupetai</string>
-			<key>default</key>
-			<string>chat</string>
-			<key>validTitles</key>
-			<array>
-				<string>Chat Completions</string>
-				<string>Responses</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<string>chat</string>
-				<string>responses</string>
-			</array>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>label</key>
-			<string>实现引擎</string>
-			<key>key</key>
-			<string>engine</string>
-			<key>defaults</key>
-			<string>com.chenlin8023.dafeiyupetai</string>
-			<key>default</key>
-			<string>mirror</string>
-			<key>validTitles</key>
-			<array>
-				<string>复原引擎（多协议/图片/选项）</string>
-				<string>原版 DFYAI（仅 chat 纯文本）</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<string>mirror</string>
-				<string>original</string>
-			</array>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>label</key>
-			<string>桌宠皮肤</string>
-			<key>key</key>
-			<string>skin</string>
-			<key>defaults</key>
-			<string>com.chenlin8023.dafeiyupetai</string>
-			<key>default</key>
-			<string>off</string>
-			<key>validTitles</key>
-			<array>
-				<string>鲸鱼娘（原版）</string>
-				<string>Claude（本地皮肤）</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<string>off</string>
-				<string>claude</string>
-			</array>
-			<key>footerText</key>
-			<string>桌宠长按菜单 →「AI 增强」里也能切换。切换后需注销（respring）生效；首次启用会自动安装 16 个基础动作。</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>label</key>
-			<string>Claude 全量动作</string>
-			<key>key</key>
-			<string>skinActions</string>
-			<key>defaults</key>
-			<string>com.chenlin8023.dafeiyupetai</string>
-			<key>default</key>
-			<string>on</string>
-			<key>validTitles</key>
-			<array>
-				<string>自动批量导入（166 条，去重）</string>
-				<string>关闭（手动去动作库导）</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<string>on</string>
-				<string>off</string>
-			</array>
-			<key>footerText</key>
-			<string>皮肤为 Claude 时生效：从 fork Releases 批量下载已缺的动作，已有条目自动跳过。</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSEditTextCell</string>
-			<key>label</key>
-			<string>最大输出 tokens</string>
-			<key>key</key>
-			<string>maxTokens</string>
-			<key>defaults</key>
-			<string>com.chenlin8023.dafeiyupetai</string>
-			<key>default</key>
-			<string>420</string>
-			<key>placeholder</key>
-			<string>420</string>
-			<key>keyboardType</key>
-			<integer>4</integer>
-			<key>footerText</key>
-			<string>chat 协议生效（16–8192 封顶）；responses 协议不发此参数。桌宠菜单「回复字数」行同步此键。</string>
+			<string>基础</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -154,22 +50,40 @@
 			<key>keyboardType</key>
 			<integer>4</integer>
 			<key>footerText</key>
-			<string>0 = 发送全部历史对话（不截断）。桌宠菜单「上下文」行同步此键。</string>
+			<string>0 = 发送全部历史对话（不截断）。立即生效，无需注销。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSwitchCell</string>
+			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>菜单高级项</string>
-			<key>key</key>
-			<string>menuAdvanced</string>
-			<key>defaults</key>
-			<string>com.chenlin8023.dafeiyupetai</string>
-			<key>default</key>
-			<false/>
+			<string>分类设置</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
+			<string>引擎与协议</string>
+			<key>detail</key>
+			<string>DafeiyuPetAIEngineListController</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
+			<string>外观与皮肤</string>
+			<key>detail</key>
+			<string>DafeiyuPetAIAppearanceListController</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
+			<string>高级选项</string>
+			<key>detail</key>
+			<string>DafeiyuPetAIAdvancedListController</string>
 		</dict>
 	</array>
 	<key>title</key>
-	<string>大肥鱼桌宠 AI 增强</string>
+	<string>大肥鱼 AI 增强</string>
 </dict>
 </plist>
