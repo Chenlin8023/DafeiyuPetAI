@@ -25,10 +25,9 @@
 // 避免与声明中的 nullable 冲突（clang 对实现体默认 nonnull 会报错）。
 
 // ===== 原版常量 =====
-// 批次 2.1：8192 → 32768。build.70 实机：联网搜索长回复触顶直接报错（04:16:19，
-// 两轮搜索结果让回答变长，用户要求大幅提高）。流式文本上限 65536 仍是它的 2 倍够用；
-// 历史条目 / 记忆前缀共用此常量，同步放宽。
-static const NSUInteger kDFYAIMaxTextLength       = 0x8000;   // 32768
+// 批次 2.2：32768 → 65536。build.71 实机 05:03：chat 协议 max_tokens 65536 时模型真能写
+// 3 万多字（两轮搜索结果），32768 仍触顶（用户要求拉满）。历史条目 / 记忆前缀共用此常量。
+static const NSUInteger kDFYAIMaxTextLength       = 0x10000;  // 65536
 static const NSUInteger kDFYAIMaxHistoryItems     = 12;
 // 批次 2.1：256 KiB → 1 MiB。长回复会进存档并在后续请求里作为历史重发，纯文本体放宽；
 // 实际体量由 ctxTokens / 轮数 / 压缩控制。
@@ -47,7 +46,7 @@ static const NSTimeInterval kDFYAIModelsTimeout   = 20.0;
 static const NSTimeInterval kDFYAIStreamTimeout   = 150.0;   // 总时长
 static const NSTimeInterval kDFYAIStreamIdleTimeout = 90.0;  // 包间空闲
 static const unsigned long long kDFYAIMaxStreamBytes = 0x400000;        // 4 MiB
-static const NSUInteger kDFYAIMaxStreamText       = 0x10000;            // 65536 字符（调用方再按 8192 截判）
+static const NSUInteger kDFYAIMaxStreamText       = 0x20000;            // 131072 字符（批次 2.2：回复上限的 2 倍余量）
 
 static NSString * const kDFYAIErrorDomain = @"DafeiyuPet.AI";
 

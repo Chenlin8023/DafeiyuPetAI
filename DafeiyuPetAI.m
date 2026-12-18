@@ -1554,6 +1554,9 @@ static NSString *DPYWebSearchPerform(NSString *name, NSString *arguments) {
 
 static IMP dsm_orig_request = NULL;
 
+// 前置声明（定义在 DPYSetPref 前）：mirror 失败时从服务端 422 原文里学 reasoning_effort 档位表
+static void DPYLearnEffortVariants(NSString *message);
+
 static id dsm_hooked_request(id self, SEL _cmd, id text, id history, id completion) {
     // 新一轮请求开始：上一轮没来得及展示的选项一律作废
     g_pendingOptions = nil;
@@ -1636,6 +1639,7 @@ static id dsm_hooked_request(id self, SEL _cmd, id text, id history, id completi
         if (error) {
             dsm_status([NSString stringWithFormat:@"mirror fail: (code %ld) %@",
                         (long)error.code, error.localizedDescription ?: @"?"]);
+            DPYLearnEffortVariants(error.localizedDescription);
             // HTTP 失败时带出发出去的 URL 和请求体结构：服务端拒了什么，一轮日志就能定位
             NSString *info = error.userInfo[DFYAIErrorRequestInfoKey];
             if ([info isKindOfClass:[NSString class]] && [(NSString *)info length]) {
@@ -2124,6 +2128,39 @@ static id DPYSharedStore(void) {
 static id DPYBaseStore(void) {
     Class cls = objc_getClass("DFYFrameImportStore");
     return cls ? ((id (*)(id, SEL))objc_msgSend)(cls, sel_registerName("baseActionsStore")) : nil;
+}
+
+/// 从服务端校验错误里学「reasoning_effort 的合法档位表」（build.71 实机：DeepSeek 422 原文
+/// 「unknown variant `4`, expected one of `none`, `minimal`, …」——服务端自己把合法枚举写在
+/// 报错里，比任何硬编码 / /models 元数据都权威；标准 /models 只有模型 id 拿不到能力信息）。
+/// 学到的表写自己域 effortVariants（逗号分隔），设置面板的档位点选优先用它。
+static void DPYLearnEffortVariants(NSString *message) {
+    if (![message isKindOfClass:[NSString class]]) return;
+    NSRange oneOf = [message rangeOfString:@"expected one of "];
+    if (oneOf.location == NSNotFound) return;
+    NSString *tail = [message substringFromIndex:NSMaxRange(oneOf)];
+    NSArray *parts = [tail componentsSeparatedByString:@"`"];   // 反引号里是档位，隔位取
+    NSMutableArray<NSString *> *variants = [NSMutableArray array];
+    NSCharacterSet *bad = [[NSCharacterSet alphanumericCharacterSet] invertedSet];
+    for (NSUInteger i = 1; i < parts.count; i += 2) {
+        if (![parts[i] isKindOfClass:[NSString class]]) break;
+        NSString *v = [(NSString *)parts[i] stringByTrimmingCharactersInSet:
+                       [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (!v.length || v.length > 16) break;
+        NSString *lower = v.lowercaseString;
+        NSRange underscore = [lower rangeOfString:@"_"];
+        NSMutableString *check = [lower mutableCopy];
+        if (underscore.location != NSNotFound) [check replaceOccurrencesOfString:@"_"
+                                             withString:@"a" options:0 range:underscore];
+        if ([check rangeOfCharacterFromSet:bad].location != NSNotFound) break;
+        if (![variants containsObject:lower]) [variants addObject:lower];
+    }
+    if (variants.count < 2) return;
+    NSString *joined = [variants componentsJoinedByString:@","];
+    CFPreferencesSetAppValue(CFSTR("effortVariants"), (__bridge CFStringRef)joined,
+                             (__bridge CFStringRef)kPrefsDomain);
+    CFPreferencesAppSynchronize((__bridge CFStringRef)kPrefsDomain);
+    dsm_status([NSString stringWithFormat:@"推理强度：服务端档位表 %@（设置里已可直接点选）", joined]);
 }
 
 static void DPYSetPref(NSString *key, NSString *value) {

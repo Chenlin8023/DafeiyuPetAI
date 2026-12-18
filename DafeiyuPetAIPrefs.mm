@@ -182,6 +182,86 @@ static id DFYAI_MultilineItem(NSString *title, NSString *subtitle, NSString *key
     return it;
 }
 
+// ---- 推理强度：点选弹窗，不再手输（build.71 实机：数字档位服务端不收，用户也不该背枚举）----
+// 档位表来自服务端校验错误的自动学习：主 dylib 在 mirror 失败时从 422 原文（unknown variant `X`,
+// expected one of `none`, …）里抠出合法枚举写 effortVariants；没学过就用常见默认表。
+
+static void DFYAI_Reload(id vc);   // 前置声明（定义在下方）
+
+static NSArray<NSString *> *DFYAI_EffortVariants(void) {
+    id v = (__bridge_transfer id)CFPreferencesCopyAppValue(CFSTR("effortVariants"),
+                                                          (__bridge CFStringRef)kOwnDomain);
+    NSMutableArray *out = [NSMutableArray array];
+    if ([v isKindOfClass:[NSString class]] && [(NSString *)v length]) {
+        for (NSString *part in [(NSString *)v componentsSeparatedByString:@","]) {
+            NSString *s = [part stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+            if (s.length && s.length <= 16 && ![out containsObject:s]) [out addObject:s];
+        }
+    }
+    if (out.count < 2) return @[@"low", @"medium", @"high", @"max", @"none", @"minimal", @"xhigh", @"ultra"];
+    return out;
+}
+
+static NSString *DFYAI_EffortPrefValue(void) {
+    id v = DFYAI_Pref(@"reasoningEffort");
+    if ([v isKindOfClass:[NSString class]] && [(NSString *)v length]) return (NSString *)v;
+    if ([v isKindOfClass:[NSNumber class]]) {   // 旧 choice 行索引兼容
+        static NSArray<NSString *> *legacy;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            legacy = @[@"auto", @"none", @"minimal", @"low", @"medium", @"high", @"xhigh", @"max"];
+        });
+        NSInteger i = [v integerValue];
+        return (i >= 0 && (NSUInteger)i < legacy.count) ? legacy[i] : @"";
+    }
+    return @"";
+}
+
+static void DFYAI_WriteEffort(NSString *gear) {
+    CFPreferencesSetAppValue(CFSTR("reasoningEffort"), (__bridge CFStringRef)(gear ?: @""),
+                             CFSTR("com.minis.dafeiyupet"));
+    CFPreferencesAppSynchronize(CFSTR("com.minis.dafeiyupet"));
+    PrefDiag([NSString stringWithFormat:@"设置：推理强度 → %@",
+              gear.length ? gear : @"服务默认（不发送该字段）"]);
+}
+
+static id DFYAI_EffortItem(id rootVC) {
+    id it = DFYAI_Item(@"推理强度", @"action", nil);
+    __weak id weakItem = it;
+    __weak id weakRoot = rootVC;
+    void (^refresh)(void) = ^{
+        id live = weakItem;
+        if (!live) return;
+        DFYAI_Set(live, "setSubtitle:", DFYAI_EffortPrefValue().length ? DFYAI_EffortPrefValue()
+                                                                       : @"服务默认（不发送该字段）");
+        id r = weakRoot;
+        if (r) DFYAI_Reload(r);
+    };
+    void (^handler)(void) = ^{
+        id root = weakRoot;
+        if (!root) return;
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"推理强度"
+            message:@"档位表来自服务端校验错误的自动学习（发错一次就学全）。选了模型不支持的档位会 422，日志带原文，换一个即可；服务默认 = 请求里不发该字段。"
+                                                     preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"服务默认（不发送）"
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(__unused UIAlertAction *a) { DFYAI_WriteEffort(@""); refresh(); }]];
+        for (NSString *gear in DFYAI_EffortVariants()) {
+            [alert addAction:[UIAlertAction actionWithTitle:gear
+                                                      style:UIAlertActionStyleDefault
+                                                    handler:^(__unused UIAlertAction *a) { DFYAI_WriteEffort(gear); refresh(); }]];
+        }
+        [alert addAction:[UIAlertAction actionWithTitle:@"取消"
+                                                  style:UIAlertActionStyleCancel handler:nil]];
+        ((void (*)(id, SEL, id, BOOL, id))objc_msgSend)(root,
+            sel_registerName("presentViewController:animated:completion:"), alert, YES, nil);
+    };
+    DFYAI_Set(it, "setSubtitle:", DFYAI_EffortPrefValue().length ? DFYAI_EffortPrefValue()
+                                                                 : @"服务默认（不发送该字段）");
+    DFYAI_Set(it, "setHandler:", [handler copy]);
+    return it;
+}
+
 /// choice：值 = 选项索引（官方 DFYChoiceController 写 NSNumber 索引，storeInteger）
 static id DFYAI_ChoiceItem(NSString *title, NSString *subtitle, NSString *key, NSArray<NSString *> *titles) {
     id it = DFYAI_Item(title, @"choice", key);
@@ -276,10 +356,10 @@ static id DFYAI_MemorySection(void) {
         "全量发送也可能撞本插件的请求体上限，窗口与摘要是两层保险。",
         @[
             DFYAI_SwitchItem(@"自动记忆压缩", ruleNote, @"autoCompress"),
-            DFYAI_TextItem(@"压缩触发条数", @"攒够多少条窗口外旧对话才压缩；0 = 只手动", @"compressThreshold", @"6"),
+            DFYAI_TextItem(@"压缩触发条数", @"窗口外攒够 M 条旧对话才刷新一次摘要；只决定压缩节奏，不改变发送范围", @"compressThreshold", @"6"),
             DFYAI_MultilineItem(@"压缩规则补充", @"追加给压缩模型的额外要求，与默认规则冲突时以这里为准；留空用默认",
                                 @"compressRules", @"如：保留所有偏好与禁忌"),
-            DFYAI_TextItem(@"上下文轮数", @"随请求携带最近 N 轮；0 或留空 = 不截断", @"ctxRounds", @"6"),
+            DFYAI_TextItem(@"上下文轮数", @"每次请求携带最近 N 轮（2N 条）对话；0 = 不限。与触发条数没有大小关系", @"ctxRounds", @"6"),
         ]);
 }
 
@@ -468,7 +548,7 @@ static BOOL DFYAI_Restructure(id vc) {
 
     PrefDiagOnce(@"restructure", ^NSString *{
         return [NSString stringWithFormat:
-            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：记忆 4 / 皮肤 1 / 调校 1 / 关于 %ld（v6.4）",
+            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：记忆 4 / 皮肤 1 / 调校 1 / 关于 %ld（v6.5）",
             (unsigned long)sections.count, (unsigned long)all.count,
             (unsigned long)tuningItems.count, (long)droppedActions, aboutSec ? 1L : 0L];
     });
@@ -516,15 +596,14 @@ static BOOL DFYAI_InjectProviderPage(id vc) {
                            @"ctxTokens", @"例如 32768"),
             DFYAI_ChoiceItem(@"思维链", @"服务默认 = 不发该字段；关闭 = 明确要求服务端不要推理（Responses 协议或支持的服务商生效）",
                              @"thinking", @[@"服务默认", @"启用", @"关闭"]),
-            DFYAI_TextItem(@"推理强度", @"各服务商档位不同（如 low / high / max），原样下发；留空 = 服务默认；填错服务端会 400（日志带原文）",
-                           @"reasoningEffort", @"如 low / high / max；留空 = 服务默认"),
+            DFYAI_EffortItem(vc),
         ]);
     NSMutableArray *all = [sections mutableCopy];
     [all addObject:ours];
     DFYAI_Set(vc, "setSections:", all);
     DFYAI_Reload(vc);
     PrefDiagOnce(@"provider-inject", ^NSString *{
-        return @"供应商页：并入 6 项（联网 / 协议 / 字数 / 上限 / 思维链 / 强度）（v6.4）";
+        return @"供应商页：并入 6 项（联网 / 协议 / 字数 / 上限 / 思维链 / 强度）（v6.5）";
     });
     return YES;
 }
@@ -802,7 +881,7 @@ static void DFYAI_Poll(int attempt) {
 
 __attribute__((constructor))
 static void DFYAI_Init(void) {
-    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C3 注入器 v6.4：回复上限放宽 + 推理强度自由档位）");
+    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C3 注入器 v6.5：推理强度档位表自动学习 + 点选弹窗）");
     dispatch_async(dispatch_get_main_queue(), ^{
         DFYAI_InstallBundleHooks();
         DFYAI_Poll(0);
