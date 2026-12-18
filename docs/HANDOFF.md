@@ -187,6 +187,25 @@ Prefs 二进制。**两入口合二为一**：hook 官方 `DFYRootListController
 **验收（装机后）**：设置 → 大肥鱼Pet → 面板尾部出现「基础」「分类设置」两组；
 两组行与子页全部可用 = 注入成功 → 可放心删独立入口。注入失败则官方面板照旧
 （hook try/catch 保护），独立入口兜底。
+**C2-fix v4 定案（2026-12-18，build.62 实机 diag 证据 + 反编译定谳，build.63 构建中）**：
+build.62（v3）实机 diag 只有 loaded/install 两行、点进「大肥鱼Pet」仍只有原版开关、无任何
+注入日志——结合 `analysis/minis-dafeiyupet-172/work/decompiled_prefs.c` 定谳：
+**官方 `DFYRootListController` 不是 PSListController**，而是自定义 UIViewController 直接当
+UITableView 数据源（viewDidLoad / viewWillAppear: → `rebuild`；rebuild 构建
+`DFYMenuSection/DFYMenuItem` 模型数组 → `[prefsTable reloadData]`；didSelectRow 对
+kind==@"action" 的 item 直接调 handler block，无参）。v2/v3 挂 PSListController 的
+`specifiers` / `loadSpecifiersFromPlistName:target:` 对官方面板永远不会命中。
+v4 锚点改为 `-[DFYRootListController rebuild]`（官方 bundle 惰性加载：DFYRootListController
+类出现前 0.5s 轮询，10 分钟上限）：原 rebuild 跑完后往 `sections` 追加「大肥鱼 AI 增强」
+section（4 个 action 行：联网与记忆 / 引擎与协议 / 外观与皮肤 / 高级选项），handler 用官方
+`pushPage:` 推我们自己的 4 个列表页（新增 DFYAIBaseListController 基类：specifiers 优先走
+`loadSpecifiersFromPlistName:target:bundle:` 3 参显式传本 bundle，2 参+KVC 兜底）。
+**验收**：设置 → 大肥鱼Pet → 面板最底部出现「大肥鱼 AI 增强」分组 4 行 → 点「联网与记忆」
+进我们面板（基础组 + 三个子页）；diag 尾部应出现
+`install: hook DFYRootListController.rebuild 已挂（v4 主锚点）` 与
+`注入：官方面板 N 节 + 增强 1 节（4 行）（v4 rebuild 钩子）`。
+注入确认后即可删独立 entry（DafeiyuPetAIPrefs.plist）。
+
 **用户三项遗留诉求（记入待办）**：①官方面板自身布局占空间（供应商页等）——官方
 plist 在 DFYPrefs.bundle 内，可后续注入重排，暂缓；②官方「供应商」协议与增强协议
 未打通——C3 可让引擎读官方 AI 配置键（键位表 REVERSE-DOSSIER §3.3）；③选项气泡
