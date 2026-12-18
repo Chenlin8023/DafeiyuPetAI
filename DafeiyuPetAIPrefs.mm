@@ -195,9 +195,16 @@ static void DFYAI_Init(void) {
 
 - (NSArray *)specifiers {
     if (!_specifiers) {
-        // plist 查找按 bundle 属性走：显式钉到本 bundle，不依赖 PL 是否已设置
-        @try { [self setValue:[NSBundle bundleForClass:[self class]] forKey:@"bundle"]; } @catch (NSException *e) {}
-        _specifiers = [self loadSpecifiersFromPlistName:[self dfyai_plistName] target:self];
+        // plist 查找按 bundle 走：优先显式传 bundle 的 3 参版本（PSListController.h:13），
+        // 不存在则退回 2 参 + KVC 钉 bundle —— 不依赖 PL / 官方页面替我们设置
+        NSBundle *b = [NSBundle bundleForClass:[self class]];
+        NSString *name = [self dfyai_plistName];
+        if ([self respondsToSelector:@selector(loadSpecifiersFromPlistName:target:bundle:)]) {
+            _specifiers = [self loadSpecifiersFromPlistName:name target:self bundle:b];
+        } else {
+            @try { [self setValue:b forKey:@"bundle"]; } @catch (NSException *e) {}
+            _specifiers = [self loadSpecifiersFromPlistName:name target:self];
+        }
     }
     return _specifiers;
 }
