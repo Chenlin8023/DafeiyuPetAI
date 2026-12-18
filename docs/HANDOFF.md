@@ -1,18 +1,15 @@
-# HANDOFF — DafeiyuPetAI 交接文档（2026-12-20，build.69 已装机验证，批次 2 = build.70 待装机）
+# HANDOFF — DafeiyuPetAI 交接文档（2026-12-20，批次 2 已实机验证，2.1 = build.71 待装机）
 
 > 给接手的模型/开发者：本文是唯一需要先读的状态总览；坑与定案细节在 `docs/DEV-NOTES.md`
 > （§10 = build.46 定案），硬规则在仓库根 `AGENTS.md`（iOS-Tweaks 工作区级，每次会话自动加载）。
 
 ## 1. 一句话现状
 
-**当前（2026-12-20）**：设备在用 **build.69**（`c3a0076`，1.2 全部实机验证：数字键盘与校验拦截、
-四文字页单保存、`只包官方「新对话」`、`会话已重置（官方新对话）` 后干净开新会话）。
-**批次 2 = build.70（`4db5f7e`，run 50374076814）待装机**：reasoning 回传修复 + 思维链/推理强度/
-上下文上限三字段 + 去 Ollama——见 §5「批次 2」。**build.67 实机另抓到两个引擎实锤：
-①供应商误切 Ollama 时请求发成 `api.deepseek.com/api/chat + options.num_predict`（401，Ollama 形状陷阱）
-——已随批次 2 删除该接口；②responses 协议 + DeepSeek thinking 的工具轮 400
-`reasoning_text must be passed back`——修复在本批，待实机裁决。**
-下面 12-17 的 build.49/50 记录是历史背景。
+**当前（2026-12-20）**：设备在用 **build.70**（`4db5f7e`，批次 2 实机验证：DeepSeek responses 连续两轮
+web_search 全 `mirror ok`，**reasoning_text 400 已消失**；供应商页 6 项 / ctxTokens 文字页 / v6.3 标记全对）。
+**2.1 = build.71（`23177a0`，run 50382202695）待装机**：回复上限放宽（8192→32768 等四项）+
+推理强度改自由档位——见 §5「2.1」。build.70 实机唯一失败正是 04:16:19 回复触 8192 上限
+（`响应内容为空或超过 8192 字符`），本批修。
 
 **build.49 实机验证（2026-12-17 05:16–05:29，.status+chat.json 实锤）**：三修全过——
 ①菜单精简 ✅（碎碎念组/摘要状态行全没了）；②web_search ✅（必应 RSS 出结果：
@@ -326,6 +323,28 @@ build.69 备份在 `_ci/prev-build.69/`。
 ②联网搜索 + DeepSeek thinking + responses：工具轮不再 400（`mirror ok`）；③思维链选「关闭」→
 `mirror request` 出现 `"reasoning":{"effort":"none"}`，选回服务默认后消失；④上下文上限填小值（如 2000）→
 `ctx token trim` 出现且旧对话被裁；⑤openminds 线回归：默认不发新字段，`mirror ok` 照旧。
+**批次 2 实机回执（2026-12-20）**：①③⑤全过——DeepSeek responses 连续两轮 web_search `mirror ok`
+（400 消失）、供应商页 6 项、ctxTokens 文字页、openminds 线照常；唯一失败 = 04:16:19 回复触
+8192 字符上限（两轮搜索结果把回答拉长）→ 2.1 修。
+
+**2.1（2026-12-20，build.71，`23177a0`，run 50382202695）——待装机**：
+- **回复上限放宽**：`kDFYAIMaxTextLength` 8192→**32768**（历史条目 / 记忆前缀共用）；非流式响应体
+  64 KiB→**512 KiB**（chat 3 万字 CJK 回复的 JSON 约 96 KB）；纯文本请求体 256 KiB→**1 MiB**；
+  `maxTokens` 钢位 8192→**65536**（引擎夹紧 + 面板校验 + 文案同步）。流式文本上限 65536 不变（2 倍余量）。
+- **推理强度改自由档位**：choice 八档 → 文本行（用户 2026-12-20：现在各模型的思考强度一般是
+  关闭 / low / high / max，minimal、medium 早已取消；固定七级枚举必有冲突风险，且不同服务端对
+  非法值是 400 还是静默忽略没有保证）。档位词校验（字母数字 _-，≤16 字）后原样下发；留空 / auto =
+  服务默认；引擎接字符串 + 旧索引兼容。思维链开关（服务默认 / 启用 / 关闭）不变。
+**验收（装机后，需注销）**：①同一问题触发联网搜索，长回复正常返回不再报「超过字符上限」；
+②推理强度填 `high` → `mirror request` 里出现 `"effort":"high"`（responses）或 `"reasoning_effort":"high"`
+（chat）或 `"reasoning_effort":"high"`
+（chat）；填 `abc!` 被拦；留空不出现该字段；③回复字数上限可填 16384 并生效。
+产物：`_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.71/com.chenlin8023.dafeiyupetai_0.2.0-1+build.71_iphoneos-arm64e.deb`
+（build.71），sha256 `212a941e1869b03f74ffb793e8f946b5a9c25e57d22065ba6bd2216e7f8db688`；
+build.70 备份在 `_ci/prev-build.70/`。
+**门禁（2026-12-20）**：CI run 50382202695 绿；`verify-deb.sh build.71` 0 MISSING（v6.4 / 16–65536 /
+如 low / high / max 在，v6.3 / 16–8192 已消失）；`audit-isa.py`：主 dylib **auth 481 / plain 0**、
+Prefs **auth 157 / plain 0**。动了主 dylib 与引擎 → **必须注销**。
 
 **C3 v6 真重构（2026-12-18，build.66，用户否决 v5「拼凑」后定案）**：用户三条：①「联网与记忆」
 内「分类设置」三链接与外层三子页重复；②一个设置只出现一次——设置面板 = 一次性配置，
@@ -415,9 +434,19 @@ presenters、启动链）。**C 阶段挂载点清单见 §5.4。**
 
 - **批次 1.1 入口补齐（build.68，已实机验证）**：记忆与上下文独立成节 + 皮肤入口回设置 +
   压缩阈值可配与自定义规则——见 §5「面板 1.1」。
-- **批次 1.2 回执修复（build.69 待装机）**：数字键盘与保存校验 / 规则多行 / 补键去双保存 /
-  官方「新对话」整会话重置 / 压缩后清图——见 §5「面板 1.2」。build.67 回执另抓到两个引擎实锤
-  （Ollama 形状陷阱 401 / responses 工具轮 reasoning_text 400）都归批次 2 修。
+- **批次 2（build.70，✅ 实机验证）**：reasoning 回传修复（DeepSeek responses 两轮工具 `mirror ok`）+
+  三字段 + 去 Ollama——见 §5「批次 2」。
+- **2.1（build.71 待装机）**：回复上限放宽 + 推理强度自由档位——见 §5「2.1」。
+- **批次 3（2026-12-20 设计已提交，待用户批准）**：人设与常驻记忆——
+  ①根面板新节「人设与记忆」：人设提示词（官方 `AISystemPrompt` 键，多行，留空=内置人设；供应商页原行移除）；
+  ②常驻记忆三格（角色性格与习惯 / 关键记忆：重要偏好与互动习惯 / 用户资料与长期印象），多行编辑，
+  存自己的文件 `.dafeiyupetai.resident.json`（官方「重置」清不掉），经 `memoryPrefix` 注入（人设后、
+  滚动摘要前），每请求必带不参与压缩，单格 ≤2000 字；三路清空不动三格，另设「清空常驻记忆」确认项；
+  ③**桌宠自主记忆**（用户 2026-12-20 点名的核心）：记忆工具 `memory_list/read/write/append`，工作区
+  限定插件自己的 `<数据目录>/memory-workspace/`（PetDFY 记忆工作区同思路），工具循环 2→4 轮，
+  开关「允许桌宠自主记忆」默认开 + 逐笔日志；这套 function-calling 框架就是后续设备操控的载体，
+  设备操控（截屏 / 点击）另行开关与排期，不与记忆工具混装；
+  ④压缩时顺带整理三格（结构化输出、解析失败保留旧值）。
 - **批次 2 供应商字段完善**：~~模型分组~~ **已取消**（用户 2026-12-19：密钥明文落盘有风险，不做；
   官方 Keychain 按整套配置指纹存，换分组必然要重存密钥）。改为参考 PetDFY
   （`PetDFY-merged/prefs-src/Provider.plist` 字段表 + `PDChatService.m` 请求组装）在供应商页补齐
