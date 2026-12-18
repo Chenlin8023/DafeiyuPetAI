@@ -25,11 +25,17 @@
 // 避免与声明中的 nullable 冲突（clang 对实现体默认 nonnull 会报错）。
 
 // ===== 原版常量 =====
-static const NSUInteger kDFYAIMaxTextLength       = 0x2000;   // 8192
+// 批次 2.1：8192 → 32768。build.70 实机：联网搜索长回复触顶直接报错（04:16:19，
+// 两轮搜索结果让回答变长，用户要求大幅提高）。流式文本上限 65536 仍是它的 2 倍够用；
+// 历史条目 / 记忆前缀共用此常量，同步放宽。
+static const NSUInteger kDFYAIMaxTextLength       = 0x8000;   // 32768
 static const NSUInteger kDFYAIMaxHistoryItems     = 12;
-static const NSUInteger kDFYAIMaxBodyBytes        = 0x40000;  // 262144（原版，纯文本）
+// 批次 2.1：256 KiB → 1 MiB。长回复会进存档并在后续请求里作为历史重发，纯文本体放宽；
+// 实际体量由 ctxTokens / 轮数 / 压缩控制。
+static const NSUInteger kDFYAIMaxBodyBytes        = 0x100000; // 1 MiB（纯文本）
 static const NSUInteger kDFYAIMaxBodyBytesMedia   = 0x400000; // DPYEXT：带图请求放宽到 4 MiB
-static const NSUInteger kDFYAIMaxResponseBytes    = 0x10000;  // 65536
+// 批次 2.1：64 KiB → 512 KiB。chat 非流式响应体上限——3 万字 CJK 回复的 JSON 约 96 KB。
+static const NSUInteger kDFYAIMaxResponseBytes    = 0x80000;  // 512 KiB
 static const NSUInteger kDFYAIMaxModelLength      = 0x80;     // 128
 // DPYEXT（build.50）：420 是原版给非思考模型的默认；DeepSeek thinking 模型把 max_tokens 烧在
 // reasoning 上 → content 空（mirror fail code -4）或正文截断（build.49 实测 chat 协议两次）。
@@ -162,7 +168,7 @@ static NSInteger DFYAIMaxTokensPreference(void) {
     id value = DFYAIOwnPref(@"maxTokens");
     if ([value respondsToSelector:@selector(integerValue)]) {
         NSInteger n = [value integerValue];
-        if (n > 0) return MIN(MAX(n, 16), 8192);
+        if (n > 0) return MIN(MAX(n, 16), 65536);   // 批次 2.1：钢位 8192 → 65536（chat max_tokens 可拉满）
     }
     return kDFYAIMaxTokens;
 }
@@ -188,11 +194,28 @@ static NSString *DFYAICurrentThinking(void) {
     return DFYAIPrefChoice(@"thinking", @[@"auto", @"on", @"off"], @"auto");
 }
 
-/// 推理强度：auto = 不发字段；其余原样作为 effort 值下发
+/// 推理强度（批次 2.1 改自由档位）：各服务商支持的枚举不同（low / high / max…），原样下发；
+/// 留空 / auto = 不发字段。旧 choice 行写的是 NSNumber 索引，按当时的 8 档表映射兼容。
 static NSString *DFYAICurrentEffort(void) {
-    return DFYAIPrefChoice(@"reasoningEffort",
-                           @[@"auto", @"none", @"minimal", @"low", @"medium", @"high", @"xhigh", @"max"],
-                           @"auto");
+    id value = DFYAIOwnPref(@"reasoningEffort");
+    if ([value isKindOfClass:[NSNumber class]]) {
+        static NSArray<NSString *> *legacy;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            legacy = @[@"auto", @"none", @"minimal", @"low", @"medium", @"high", @"xhigh", @"max"];
+        });
+        NSInteger idx = [value integerValue];
+        return (idx >= 0 && (NSUInteger)idx < legacy.count) ? legacy[idx] : @"auto";
+    }
+    if ([value isKindOfClass:[NSString class]]) {
+        NSString *s = [(NSString *)value stringByTrimmingCharactersInSet:
+                       [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (s.length && s.length <= 16) {
+            if ([s caseInsensitiveCompare:@"auto"] == NSOrderedSame) return @"auto";
+            return s.lowercaseString;
+        }
+    }
+    return @"auto";
 }
 
 // ===== 角色白名单（对应 0x95c58 常量数组：system/assistant/user） =====
@@ -1180,7 +1203,9 @@ didCompleteWithError:(NSError * _Nullable)error {
         if (!outError) {
             NSString *clean = DFYAITrim(content);
             if (clean.length == 0 || clean.length > kDFYAIMaxTextLength) {
-                outError = DFYAIError(DFYAIErrorBadContent, @"响应内容为空或超过 8192 字符");
+                outError = DFYAIError(DFYAIErrorBadContent,
+                                      [NSString stringWithFormat:@"响应内容为空或超过 %lu 字符",
+                                       (unsigned long)kDFYAIMaxTextLength]);
                 clean = nil;
             }
             content = clean;

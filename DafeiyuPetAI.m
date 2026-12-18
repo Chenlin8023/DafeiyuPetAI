@@ -744,7 +744,7 @@ static NSArray<NSDictionary *> *DPYValidPairs(NSArray *items) {
         if (![role isKindOfClass:[NSString class]] || ![content isKindOfClass:[NSString class]]) continue;
         if (![(NSString *)role isEqualToString:@"user"] &&
             ![(NSString *)role isEqualToString:@"assistant"]) continue;
-        if (![(NSString *)content length] || [(NSString *)content length] > 8192) continue;
+        if (![(NSString *)content length] || [(NSString *)content length] > 32768) continue;   // 批次 2.1：对齐引擎 kDFYAIMaxTextLength
         [out addObject:@{@"role": role, @"content": content}];
     }
     return out;
@@ -1340,7 +1340,7 @@ static NSInteger DPYMaxTokensCurrent(void) {
     id value = DPYPref(@"maxTokens");
     NSInteger n = [value respondsToSelector:@selector(integerValue)]
         ? [value integerValue] : 0;
-    return (n > 0) ? MIN(MAX(n, 16), 8192) : 4096;
+    return (n > 0) ? MIN(MAX(n, 16), 65536) : 4096;   // 批次 2.1：钢位 8192 → 65536
 }
 
 /// 通用形状 {name, description, parameters}；引擎按协议整形（responses 扁平 / chat 嵌套）

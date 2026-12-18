@@ -468,7 +468,7 @@ static BOOL DFYAI_Restructure(id vc) {
 
     PrefDiagOnce(@"restructure", ^NSString *{
         return [NSString stringWithFormat:
-            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：记忆 4 / 皮肤 1 / 调校 1 / 关于 %ld（v6.3）",
+            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：记忆 4 / 皮肤 1 / 调校 1 / 关于 %ld（v6.4）",
             (unsigned long)sections.count, (unsigned long)all.count,
             (unsigned long)tuningItems.count, (long)droppedActions, aboutSec ? 1L : 0L];
     });
@@ -511,21 +511,20 @@ static BOOL DFYAI_InjectProviderPage(id vc) {
             DFYAI_SwitchItem(@"联网搜索", @"回复前先检索网页，适合时效性问题", @"webSearch"),
             DFYAI_ChoiceItem(@"协议格式", @"Chat Completions（通用） / Responses（OpenAI 新接口）",
                              @"protocol", @[@"Chat Completions", @"Responses"]),
-            DFYAI_TextItem(@"回复字数上限", @"16–8192；留空使用默认值", @"maxTokens", @"4096"),
+            DFYAI_TextItem(@"回复字数上限", @"16–65536；留空使用默认值", @"maxTokens", @"4096"),
             DFYAI_TextItem(@"上下文上限（Token）", @"按估算裁掉较早的对话；留空或 0 = 不限（仍受轮数与压缩控制）",
                            @"ctxTokens", @"例如 32768"),
             DFYAI_ChoiceItem(@"思维链", @"服务默认 = 不发该字段；关闭 = 明确要求服务端不要推理（Responses 协议或支持的服务商生效）",
                              @"thinking", @[@"服务默认", @"启用", @"关闭"]),
-            DFYAI_ChoiceItem(@"推理强度", @"reasoning effort 参数，控制推理深度；服务默认 = 不发该字段",
-                             @"reasoningEffort",
-                             @[@"服务默认", @"none", @"minimal", @"low", @"medium", @"high", @"xhigh", @"max"]),
+            DFYAI_TextItem(@"推理强度", @"各服务商档位不同（如 low / high / max），原样下发；留空 = 服务默认；填错服务端会 400（日志带原文）",
+                           @"reasoningEffort", @"如 low / high / max；留空 = 服务默认"),
         ]);
     NSMutableArray *all = [sections mutableCopy];
     [all addObject:ours];
     DFYAI_Set(vc, "setSections:", all);
     DFYAI_Reload(vc);
     PrefDiagOnce(@"provider-inject", ^NSString *{
-        return @"供应商页：并入 6 项（联网 / 协议 / 字数 / 上限 / 思维链 / 强度）（v6.3）";
+        return @"供应商页：并入 6 项（联网 / 协议 / 字数 / 上限 / 思维链 / 强度）（v6.4）";
     });
     return YES;
 }
@@ -570,7 +569,7 @@ static NSSet *DFYAI_OwnTextKeys(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         s = [NSSet setWithObjects:@"maxTokens", @"ctxRounds", @"compressThreshold", @"compressRules",
-                                  @"ctxTokens", nil];
+                                  @"ctxTokens", @"reasoningEffort", nil];
     });
     return s;
 }
@@ -595,10 +594,20 @@ static NSString *_Nullable DFYAI_ValidateOwnText(NSString *key, NSString *text) 
     NSScanner *scanner = [NSScanner scannerWithString:s];
     long long v = 0;
     if (![scanner scanLongLong:&v] || !scanner.isAtEnd) return @"请输入整数，或留空用默认值";
-    if ([key isEqualToString:@"maxTokens"] && (v < 16 || v > 8192)) return @"回复字数上限请填 16–8192";
+    if ([key isEqualToString:@"maxTokens"] && (v < 16 || v > 65536)) return @"回复字数上限请填 16–65536";
     if ([key isEqualToString:@"ctxRounds"] && (v < 0 || v > 200)) return @"上下文轮数请填 0–200（0 = 不截断）";
     if ([key isEqualToString:@"compressThreshold"] && (v < 0 || v > 1000)) return @"压缩触发条数请填 0–1000（0 = 只手动）";
     if ([key isEqualToString:@"ctxTokens"] && (v < 0 || v > 2000000)) return @"上下文上限请填 0–2000000（0 或留空 = 不限）";
+    if ([key isEqualToString:@"reasoningEffort"]) {
+        // 自由档位：各服务商支持的枚举不同（low / high / max…），只放行档位词，原样下发
+        for (NSUInteger i = 0; i < s.length; i++) {
+            unichar c = [s characterAtIndex:i];
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_' || c == '-')) {
+                return @"只填档位词（字母，如 low / high / max）；留空 = 服务默认";
+            }
+        }
+    }
     return nil;
 }
 
@@ -793,7 +802,7 @@ static void DFYAI_Poll(int attempt) {
 
 __attribute__((constructor))
 static void DFYAI_Init(void) {
-    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C3 注入器 v6.3：供应商字段完善 + 去 Ollama）");
+    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C3 注入器 v6.4：回复上限放宽 + 推理强度自由档位）");
     dispatch_async(dispatch_get_main_queue(), ^{
         DFYAI_InstallBundleHooks();
         DFYAI_Poll(0);
