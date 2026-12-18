@@ -166,6 +166,8 @@ static NSString *DPYEnginePref(void) {
 - (void)discardPendingImage;
 - (BOOL)hasImageForText:(NSString *)text;
 - (void)resetAll;
+/// 清掉绑定在指定用户文本上的图片（已压缩的旧对话不再随请求发送，图留着只占仓库）
+- (NSUInteger)purgeImagesForUserTexts:(NSArray<NSString *> *)texts;
 @end
 
 @implementation DPYImageStore {
@@ -323,6 +325,29 @@ static NSString *DPYEnginePref(void) {
         self.pendingImage = nil;
     }
     dsm_status(@"图片仓库已清空（历史绑定一并移除）");
+}
+
+- (NSUInteger)purgeImagesForUserTexts:(NSArray<NSString *> *)texts {
+    NSUInteger removed = 0;
+    if (!texts.count) return 0;
+    @synchronized (self) {
+        [self loadIndexIfNeeded];
+        NSSet *wanted = [NSSet setWithArray:texts];
+        NSMutableArray *keep = [NSMutableArray array];
+        for (NSDictionary *record in _index) {
+            if ([wanted containsObject:record[@"text"]]) {
+                [self removeRecord:record];
+                removed++;
+            } else {
+                [keep addObject:record];
+            }
+        }
+        if (removed) {
+            _index = keep;
+            [self saveIndex];
+        }
+    }
+    return removed;
 }
 
 #pragma mark DFYAIMediaSource
@@ -1039,12 +1064,21 @@ static void DPYRenderOptions(id panel, NSArray *options) {
 //   · compressRules pref：用户追加给压缩模型的额外要求（设置面板可填，留空用默认）
 //   · 桌宠菜单可手动触发压缩 / 打开聊天记录管理视图（压缩开关与参数已归设置面板）
 
-static NSInteger DPYCtxRoundsPref(void) {
-    id value = DPYPref(@"ctxRounds");
-    if ([value respondsToSelector:@selector(longLongValue)]) {
-        return (NSInteger)[(NSNumber *)value longLongValue];
+/// 整数偏好：NSNumber 直取；NSString 必须整串是整数才算（官方文字页对非官方键不校验，
+/// build.68 实机曾把汉字存进「上下文轮数」）；其余回落默认值
+static NSInteger DPYIntPref(NSString *key, NSInteger fallback) {
+    id value = DPYPref(key);
+    if ([value isKindOfClass:[NSNumber class]]) return [value integerValue];
+    if ([value isKindOfClass:[NSString class]] && [(NSString *)value length]) {
+        NSScanner *scanner = [NSScanner scannerWithString:(NSString *)value];
+        long long v = 0;
+        if ([scanner scanLongLong:&v] && scanner.isAtEnd) return (NSInteger)v;
     }
-    return 6;   // 默认对齐原版
+    return fallback;
+}
+
+static NSInteger DPYCtxRoundsPref(void) {
+    return DPYIntPref(@"ctxRounds", 6);   // 默认对齐原版；0 = 不截尾
 }
 
 static BOOL DPYAutoCompressOn(void) {
@@ -1095,14 +1129,31 @@ static NSString *DPYMemoryTranscript(NSArray<NSDictionary *> *older) {
     return out;
 }
 
+/// 整会话重置：存档 / 人读导出 / 摘要 / 图片仓库 / 面板内存历史。
+/// 三条清空路径统一走这里——桌宠菜单「清除聊天记录与图片」、聊天记录视图「清空」、
+/// 官方聊天面板「···」→「新对话」（build.68 实机：官方新对话只清面板内存，旧摘要被新会话
+/// 继承、旧图片一直留在仓库）。
+static void DPYResetSession(NSString *reason) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm removeItemAtPath:kChatSavePath error:NULL];
+    [fm removeItemAtPath:kChatTextPath error:NULL];
+    [fm removeItemAtPath:kMemoryPath error:NULL];
+    [[DPYImageStore shared] resetAll];
+    id panel = g_lastPanel;
+    if (panel) {
+        id msgs = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("messages"));
+        if ([msgs isKindOfClass:[NSMutableArray class]]) [msgs removeAllObjects];
+        if ([(id)panel respondsToSelector:sel_registerName("dfy_renderHistory")]) {
+            ((void (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfy_renderHistory"));
+        }
+    }
+    dsm_status([NSString stringWithFormat:@"会话已重置（%@）：存档 / 摘要 / 图片绑定", reason]);
+}
+
 static BOOL g_memCompressing = NO;
 
 static NSInteger DPYCompressThreshold(void) {
-    id value = DPYPref(@"compressThreshold");
-    if ([value respondsToSelector:@selector(longLongValue)]) {
-        return (NSInteger)[(NSNumber *)value longLongValue];
-    }
-    return 6;   // 用户 2026-12-19：触发条数可自行填写；0 = 不自动压缩（只手动）
+    return DPYIntPref(@"compressThreshold", 6);   // 用户 2026-12-19：触发条数可自行填写；0 = 不自动压缩（只手动）
 }
 
 static NSString *_Nullable DPYCompressRules(void) {
@@ -1153,6 +1204,18 @@ static void DPYCompressMemory(NSArray<NSDictionary *> *older, BOOL manual) {
         }
         NSInteger srcCount = (NSInteger)older.count;
         DPYMemorySave(summary, srcCount);
+        // 已压缩的旧对话从此不随请求发送 → 绑定在它们上面的图片一并清掉
+        NSMutableArray<NSString *> *oldTexts = [NSMutableArray array];
+        for (NSDictionary *item in older) {
+            if (![item isKindOfClass:[NSDictionary class]]) continue;
+            if ([item[@"role"] isEqual:@"user"] && [item[@"content"] isKindOfClass:[NSString class]]) {
+                [oldTexts addObject:item[@"content"]];
+            }
+        }
+        NSUInteger purged = [[DPYImageStore shared] purgeImagesForUserTexts:oldTexts];
+        if (purged) {
+            dsm_status([NSString stringWithFormat:@"压缩对应图片已清理：%lu 张", (unsigned long)purged]);
+        }
         NSString *preview = summary.length > 40 ? [summary substringToIndex:40] : summary;
         dsm_status([NSString stringWithFormat:@"记忆压缩完成：%ld 条旧对话 → 摘要 %lu 字（下次请求生效）「%@…」",
                     (long)srcCount, (unsigned long)summary.length, preview]);
@@ -2845,19 +2908,7 @@ static NSInteger const kViewerTagTabMem = 0xDAFE6;
 }
 
 - (void)clearAll:(id)sender {
-    [[NSFileManager defaultManager] removeItemAtPath:kChatSavePath error:NULL];
-    [[NSFileManager defaultManager] removeItemAtPath:kChatTextPath error:NULL];
-    [[NSFileManager defaultManager] removeItemAtPath:kMemoryPath error:NULL];
-    [[DPYImageStore shared] resetAll];
-    id panel = g_lastPanel;
-    if (panel) {
-        id msgs = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("messages"));
-        if ([msgs isKindOfClass:[NSMutableArray class]]) [msgs removeAllObjects];
-        if ([(id)panel respondsToSelector:sel_registerName("dfy_renderHistory")]) {
-            ((void (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfy_renderHistory"));
-        }
-    }
-    dsm_status(@"聊天记录已清空（含图片绑定与记忆摘要）");
+    DPYResetSession(@"聊天记录视图");
     [self dpy_showTab:self.currentMemoryTab];   // 两个页都按清空后的状态重读
 }
 
@@ -2930,20 +2981,8 @@ static void dsm_presentChatViewer(id anchorView, BOOL memoryTab) {
             DPYSetPref(@"engine", next);
             dsm_status([NSString stringWithFormat:@"菜单：实现引擎 → %@", next]);
         } else if (sender.tag == DPYMenuTagClearChat) {
-            // 待办5：清持久化 JSON + 面板内存历史 + 图片绑定 + 摘要缓存（避免老文本/旧摘要残留）
-            [[NSFileManager defaultManager] removeItemAtPath:kChatSavePath error:NULL];
-            [[NSFileManager defaultManager] removeItemAtPath:kChatTextPath error:NULL];
-            [[NSFileManager defaultManager] removeItemAtPath:kMemoryPath error:NULL];
-            [[DPYImageStore shared] resetAll];
-            id panel = g_lastPanel;
-            if (panel) {
-                id msgs = ((id (*)(id, SEL))objc_msgSend)(panel, sel_registerName("messages"));
-                if ([msgs isKindOfClass:[NSMutableArray class]]) [msgs removeAllObjects];
-                if ([(id)panel respondsToSelector:sel_registerName("dfy_renderHistory")]) {
-                    ((void (*)(id, SEL))objc_msgSend)(panel, sel_registerName("dfy_renderHistory"));
-                }
-            }
-            dsm_status(@"菜单：聊天记录已清除（含图片绑定与记忆摘要）");
+            // 清持久化 JSON + 面板内存历史 + 图片绑定 + 摘要缓存（避免老文本/旧摘要残留）
+            DPYResetSession(@"桌宠菜单");
         } else if (sender.tag == DPYMenuTagCtx) {
             // 上下文轮数循环：6 → 12 → 20 → 50 → 全部 → 6（0 = 不截断）
             static const NSInteger kRounds[] = {6, 12, 20, 50, 0};
@@ -3254,6 +3293,37 @@ static BOOL dsm_swizzle(Class cls, const char *selector, IMP replacement, IMP *s
     return YES;
 }
 
+// 官方聊天面板「···」→「新对话」（UIAlertAction，样式 2 破坏性项，标题 CFString@0x91468）：
+// 官方处理器只清面板内存，不碰我们的存档 / 摘要 / 图片仓库——下次开面板存档把旧对话重建回来、
+// 摘要继续注入（build.68 实机）。在 UIAlertAction 创建处包一层：仅 dfy_more: 调用期间、标题
+// 精确匹配才包；点击时先整会话重置，再走官方处理器。
+static IMP dsm_orig_more = NULL;
+static IMP dsm_orig_actionTitle = NULL;
+static BOOL g_inChatMore = NO;
+
+static id dsm_hooked_actionTitle(id cls, SEL _cmd, NSString *title, NSInteger style,
+                                 void (^handler)(UIAlertAction *)) {
+    if (g_inChatMore && [title isKindOfClass:[NSString class]] && [title isEqualToString:@"新对话"]) {
+        // 主包传来的 block 参数：异步使用前显式 copy（build.22 栈块实锤）
+        void (^handlerCopy)(UIAlertAction *) = [handler copy];
+        return ((id (*)(id, SEL, id, NSInteger, id))dsm_orig_actionTitle)(
+            cls, _cmd, title, style, ^(UIAlertAction *action) {
+                DPYResetSession(@"官方新对话");
+                if (handlerCopy) handlerCopy(action);
+            });
+    }
+    return ((id (*)(id, SEL, id, NSInteger, id))dsm_orig_actionTitle)(cls, _cmd, title, style, handler);
+}
+
+static void dsm_hooked_more(id self, SEL _cmd, id sender) {
+    g_inChatMore = YES;
+    @try {
+        if (dsm_orig_more) ((void (*)(id, SEL, id))dsm_orig_more)(self, _cmd, sender);
+    } @finally {
+        g_inChatMore = NO;
+    }
+}
+
 static void dsm_install(void) {
     static NSInteger rounds = 0;
     static BOOL diagLogged = NO;
@@ -3363,6 +3433,19 @@ static void dsm_install(void) {
     }
     if (!dsm_swizzle(panelCls, "dfy_renderHistory", (IMP)dsm_hooked_renderHistory, &dsm_orig_renderHistory)) {
         pending = YES;
+    }
+    if (!dsm_swizzle(panelCls, "dfy_more:", (IMP)dsm_hooked_more, &dsm_orig_more)) {
+        pending = YES;
+    }
+    // 类方法挂 metaclass；是全局钩子，但入口第一句就是 g_inChatMore 判断，平时零开销
+    if (!dsm_orig_actionTitle) {
+        Method actionMethod = class_getClassMethod([UIAlertAction class],
+                                                   @selector(actionWithTitle:style:handler:));
+        if (actionMethod) {
+            dsm_orig_actionTitle = method_getImplementation(actionMethod);
+            method_setImplementation(actionMethod, (IMP)dsm_hooked_actionTitle);
+            dsm_status(@"hooked: UIAlertAction actionWithTitle:style:handler:（只包官方「新对话」）");
+        }
     }
     if (!dsm_swizzle(panelCls, "textViewDidBeginEditing:", (IMP)dsm_hooked_textDidBegin, &dsm_orig_textDidBegin)) {
         pending = YES;

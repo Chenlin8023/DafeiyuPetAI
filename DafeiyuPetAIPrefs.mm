@@ -28,6 +28,10 @@
 //    节级改动在两处面板都实测渲染过（供应商页追加节 / v5 调校节）
 //  · 新增 压缩触发条数（默认 6，0=只手动）/ 压缩规则补充（追加进压缩请求）
 //  · 新增「桌宠皮肤」节（action + 弹窗切换，写自己域 skin 键，注销后生效）
+// v6.2（2026-12-20，用户 build.68 实机反馈）：
+//  · 键集合补上 compressThreshold / compressRules（1.1 漏了 → 这两行又出现双「保存」）
+//  · 数字键（回复字数上限 / 上下文轮数 / 压缩触发条数）换数字键盘 + 保存前整数校验（越界弹提示不落盘）
+//  · 压缩规则补充开多行模式（官方 item.multiline → UITextView，回车换行）
 // ============================================================
 
 static NSString *const kDFYAISectionMark = @"AI 增强";      // 供应商页里我们那一节的标题
@@ -123,10 +127,16 @@ static NSInteger DFYAI_Int(NSString *key, NSInteger fallback) {
     return fallback;
 }
 
-/// 与 DFYAI_Int 的差别：0 是合法值（压缩触发条数 0 = 只手动、上下文轮数 0 = 不截断）
+/// 与 DFYAI_Int 的差别：0 是合法值（压缩触发条数 0 = 只手动、上下文轮数 0 = 不截断）；
+/// 字符串必须整串是整数才算（build.68 实机曾存进汉字），否则回落默认值——与引擎侧 DPYIntPref 同规则
 static NSInteger DFYAI_IntAllowZero(NSString *key, NSInteger fallback) {
     id v = DFYAI_Pref(key);
-    if ([v respondsToSelector:@selector(integerValue)]) return [v integerValue];
+    if ([v isKindOfClass:[NSNumber class]]) return [v integerValue];
+    if ([v isKindOfClass:[NSString class]] && [(NSString *)v length]) {
+        NSScanner *scanner = [NSScanner scannerWithString:(NSString *)v];
+        long long n = 0;
+        if ([scanner scanLongLong:&n] && scanner.isAtEnd) return (NSInteger)n;
+    }
     return fallback;
 }
 
@@ -162,6 +172,13 @@ static id DFYAI_TextItem(NSString *title, NSString *subtitle, NSString *key, NSS
     id it = DFYAI_Item(title, @"text", key);
     DFYAI_Set(it, "setSubtitle:", subtitle);
     DFYAI_Set(it, "setPlaceholder:", placeholder);
+    return it;
+}
+
+/// 多行文字行：官方编辑页按 item.multiline 换成 UITextView（回车换行；官方 AISystemPrompt 同款开关）
+static id DFYAI_MultilineItem(NSString *title, NSString *subtitle, NSString *key, NSString *placeholder) {
+    id it = DFYAI_TextItem(title, subtitle, key, placeholder);
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(it, sel_registerName("setMultiline:"), YES);
     return it;
 }
 
@@ -260,8 +277,8 @@ static id DFYAI_MemorySection(void) {
         @[
             DFYAI_SwitchItem(@"自动记忆压缩", ruleNote, @"autoCompress"),
             DFYAI_TextItem(@"压缩触发条数", @"攒够多少条窗口外旧对话才压缩；0 = 只手动", @"compressThreshold", @"6"),
-            DFYAI_TextItem(@"压缩规则补充", @"追加给压缩模型的额外要求，与默认规则冲突时以这里为准；留空用默认",
-                           @"compressRules", @"如：保留所有偏好与禁忌"),
+            DFYAI_MultilineItem(@"压缩规则补充", @"追加给压缩模型的额外要求，与默认规则冲突时以这里为准；留空用默认",
+                                @"compressRules", @"如：保留所有偏好与禁忌"),
             DFYAI_TextItem(@"上下文轮数", @"随请求携带最近 N 轮；0 或留空 = 不截断", @"ctxRounds", @"6"),
         ]);
 }
@@ -397,7 +414,6 @@ static BOOL DFYAI_Restructure(id vc) {
         if (stay.count == 0) continue;
         if (hasTouch) behaviorSec = sec;
         if (hasAbout) aboutSec = sec;
-        if (stay.count != items.count) DFYAI_Set(sec, "setItems:", stay);
         if (hasAbout) {
             // ④ 关于节：并入增强信息行
             [stay addObject:DFYAI_AboutItem(vc)];
@@ -452,7 +468,7 @@ static BOOL DFYAI_Restructure(id vc) {
 
     PrefDiagOnce(@"restructure", ^NSString *{
         return [NSString stringWithFormat:
-            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：记忆 4 / 皮肤 1 / 调校 1 / 关于 %ld（v6.1）",
+            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：记忆 4 / 皮肤 1 / 调校 1 / 关于 %ld（v6.2）",
             (unsigned long)sections.count, (unsigned long)all.count,
             (unsigned long)tuningItems.count, (long)droppedActions, aboutSec ? 1L : 0L];
     });
@@ -480,7 +496,7 @@ static BOOL DFYAI_InjectProviderPage(id vc) {
     DFYAI_Set(vc, "setSections:", all);
     DFYAI_Reload(vc);
     PrefDiagOnce(@"provider-inject", ^NSString *{
-        return @"供应商页：并入 3 项（联网 / 协议 / 字数）（v6.1）";
+        return @"供应商页：并入 3 项（联网 / 协议 / 字数）（v6.2）";
     });
     return YES;
 }
@@ -489,7 +505,6 @@ static BOOL DFYAI_InjectProviderPage(id vc) {
 
 static IMP g_orig_rebuild = NULL;
 static IMP g_orig_providerRebuild = NULL;
-static IMP g_orig_textLayout = NULL;
 
 static void DFYAI_HookedRebuild(id self, SEL _cmd) {
     if (g_orig_rebuild) ((void (*)(id, SEL))g_orig_rebuild)(self, _cmd);
@@ -513,24 +528,101 @@ static void DFYAI_HookedProviderRebuild(id self, SEL _cmd) {
     }
 }
 
-// ---- 文字编辑页（DFYTextController）：我们自己的键只留页眉右侧「保存」 ----
-// 官方 viewDidLoad 无条件造两个保存控件——页内 120×44 的 UIButton 与导航栏 UIBarButtonItem，
-// 指向同一个 save；viewDidLayoutSubviews 以页内按钮的底边（+16）为基准排下面的说明文字。
-// 这里在官方布局跑完之后把页内按钮移出视图层级，说明文字改以输入卡片底边为基准。
+// ---- 文字编辑页（DFYTextController）：我们自己的键的三件事 ----
+// ① 只留页眉右侧「保存」：官方 viewDidLoad 无条件造两个保存控件——页内 120×44 的 UIButton 与
+//    导航栏 UIBarButtonItem，指向同一个 save；viewDidLayoutSubviews 以页内按钮的底边（+16）为
+//    基准排下面的说明文字。官方布局跑完后把页内按钮移出视图层级，说明文字改以输入卡片底边为基准。
+// ② 数字键换数字键盘：官方文字页对非官方键不校验（build.68 实机「上下文轮数」存进了汉字）。
+// ③ 保存前校验：非整数 / 越界弹提示、不落盘；留空 = 清掉，走默认值。
 // 只动我们自己的键（用户 2026-12-19 定案：删页内、留页眉）；官方文字页原样。
 
-static NSSet *DFYAI_HeaderOnlySaveKeys(void) {
+static NSSet *DFYAI_OwnTextKeys(void) {
     static NSSet *s;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ s = [NSSet setWithObjects:@"maxTokens", @"ctxRounds", nil]; });
+    dispatch_once(&once, ^{
+        s = [NSSet setWithObjects:@"maxTokens", @"ctxRounds", @"compressThreshold", @"compressRules", nil];
+    });
     return s;
+}
+
+/// 其中必须是整数的键（数字键盘 + 范围校验）
+static NSSet *DFYAI_NumericTextKeys(void) {
+    static NSSet *s;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ s = [NSSet setWithObjects:@"maxTokens", @"ctxRounds", @"compressThreshold", nil]; });
+    return s;
+}
+
+/// nil = 可保存；否则是给用户看的提示
+static NSString *_Nullable DFYAI_ValidateOwnText(NSString *key, NSString *text) {
+    NSString *s = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([key isEqualToString:@"compressRules"]) {
+        return s.length > 2000 ? @"压缩规则最多 2000 字" : nil;
+    }
+    if (!s.length) return nil;   // 留空 = 清掉，走默认值
+    NSScanner *scanner = [NSScanner scannerWithString:s];
+    long long v = 0;
+    if (![scanner scanLongLong:&v] || !scanner.isAtEnd) return @"请输入整数，或留空用默认值";
+    if ([key isEqualToString:@"maxTokens"] && (v < 16 || v > 8192)) return @"回复字数上限请填 16–8192";
+    if ([key isEqualToString:@"ctxRounds"] && (v < 0 || v > 200)) return @"上下文轮数请填 0–200（0 = 不截断）";
+    if ([key isEqualToString:@"compressThreshold"] && (v < 0 || v > 1000)) return @"压缩触发条数请填 0–1000（0 = 只手动）";
+    return nil;
+}
+
+static IMP g_orig_textLoad = NULL;
+static IMP g_orig_textSave = NULL;
+static IMP g_orig_textLayout = NULL;
+
+static void DFYAI_HookedTextLoad(id self, SEL _cmd) {
+    if (g_orig_textLoad) ((void (*)(id, SEL))g_orig_textLoad)(self, _cmd);
+    @try {
+        id key = DFYAI_Get(self, "prefKey");
+        if (![key isKindOfClass:[NSString class]] || ![DFYAI_NumericTextKeys() containsObject:key]) return;
+        UITextField *field = DFYAI_Get(self, "field");
+        if ([field isKindOfClass:[UITextField class]] && field.keyboardType != UIKeyboardTypeNumberPad) {
+            field.keyboardType = UIKeyboardTypeNumberPad;   // 官方在 viewDidLoad 末尾异步弹键盘，这里赶在它前面
+            PrefDiagOnce([NSString stringWithFormat:@"numpad-%@", key], ^NSString *{
+                return [NSString stringWithFormat:@"文字页：数字键盘（key=%@）", key];
+            });
+        }
+    } @catch (NSException *e) {
+        PrefDiag([NSString stringWithFormat:@"文字页键盘异常：%@", e]);
+    }
+}
+
+static void DFYAI_HookedTextSave(id self, SEL _cmd) {
+    @try {
+        id key = DFYAI_Get(self, "prefKey");
+        if ([key isKindOfClass:[NSString class]] && [DFYAI_OwnTextKeys() containsObject:key]) {
+            SEL multilineSel = sel_registerName("multiline");   // 官方 save 也按它取 textView / field
+            BOOL multiline = [self respondsToSelector:multilineSel] &&
+                             ((BOOL (*)(id, SEL))objc_msgSend)(self, multilineSel);
+            id input = DFYAI_Get(self, multiline ? "textView" : "field");
+            NSString *text = ([input isKindOfClass:[UITextView class]] || [input isKindOfClass:[UITextField class]])
+                ? [input text] : nil;
+            NSString *problem = DFYAI_ValidateOwnText(key, text);
+            if (problem) {
+                PrefDiag([NSString stringWithFormat:@"文字页：拦下不合法输入（key=%@）", key]);
+                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"无法保存"
+                                                                               message:problem
+                                                                        preferredStyle:UIAlertControllerStyleAlert];
+                [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+                ((void (*)(id, SEL, id, BOOL, id))objc_msgSend)(self,
+                    sel_registerName("presentViewController:animated:completion:"), alert, YES, nil);
+                return;
+            }
+        }
+    } @catch (NSException *e) {
+        PrefDiag([NSString stringWithFormat:@"文字页校验异常：%@", e]);
+    }
+    if (g_orig_textSave) ((void (*)(id, SEL))g_orig_textSave)(self, _cmd);
 }
 
 static void DFYAI_HookedTextLayout(id self, SEL _cmd) {
     if (g_orig_textLayout) ((void (*)(id, SEL))g_orig_textLayout)(self, _cmd);
     @try {
         id key = DFYAI_Get(self, "prefKey");
-        if (![key isKindOfClass:[NSString class]] || ![DFYAI_HeaderOnlySaveKeys() containsObject:key]) return;
+        if (![key isKindOfClass:[NSString class]] || ![DFYAI_OwnTextKeys() containsObject:key]) return;
         // 卡片编辑器分支（dfy_usesCardEditor）没有页内按钮、布局自成一套，不碰
         SEL usesCard = sel_registerName("dfy_usesCardEditor");
         if ([self respondsToSelector:usesCard] &&
@@ -592,6 +684,23 @@ static BOOL DFYAI_InstallHooks(void) {
             PrefDiag(@"install 提示：DFYTextController 未覆写 viewDidLayoutSubviews，页内保存未处理");
         }
     }
+    // 保存前校验 / 数字键盘：save 与 viewDidLoad 都是 DFYTextController 自己覆写的方法
+    if (!g_orig_textSave) {
+        Method m = class_getInstanceMethod(objc_getClass("DFYTextController"), sel_registerName("save"));
+        if (m) {
+            g_orig_textSave = method_getImplementation(m);
+            method_setImplementation(m, (IMP)DFYAI_HookedTextSave);
+            PrefDiag(@"install: hook DFYTextController.save 已挂（我们自己的键保存前校验）");
+        }
+    }
+    if (!g_orig_textLoad) {
+        Method m = class_getInstanceMethod(objc_getClass("DFYTextController"), sel_registerName("viewDidLoad"));
+        if (m) {
+            g_orig_textLoad = method_getImplementation(m);
+            method_setImplementation(m, (IMP)DFYAI_HookedTextLoad);
+            PrefDiag(@"install: hook DFYTextController.viewDidLoad 已挂（数字键换数字键盘）");
+        }
+    }
     return YES;
 }
 
@@ -651,7 +760,7 @@ static void DFYAI_Poll(int attempt) {
 
 __attribute__((constructor))
 static void DFYAI_Init(void) {
-    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C3 注入器 v6.1：记忆与上下文独立成节 + 皮肤入口）");
+    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C3 注入器 v6.2：数字键盘与保存校验 + 规则多行 + 皮肤入口）");
     dispatch_async(dispatch_get_main_queue(), ^{
         DFYAI_InstallBundleHooks();
         DFYAI_Poll(0);
