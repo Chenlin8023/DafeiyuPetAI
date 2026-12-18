@@ -70,7 +70,7 @@
 			<key>cell</key>
 			<string>PSLinkCell</string>
 			<key>label</key>
-			<string>外观与皮肤</string>
+			<string>外观与动作</string>
 			<key>detail</key>
 			<string>DafeiyuPetAIAppearanceListController</string>
 		</dict>

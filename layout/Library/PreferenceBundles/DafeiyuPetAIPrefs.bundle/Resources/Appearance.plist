@@ -8,30 +8,6 @@
 			<key>cell</key>
 			<string>PSLinkListCell</string>
 			<key>label</key>
-			<string>桌宠皮肤</string>
-			<key>key</key>
-			<string>skin</string>
-			<key>defaults</key>
-			<string>com.chenlin8023.dafeiyupetai</string>
-			<key>default</key>
-			<string>off</string>
-			<key>validTitles</key>
-			<array>
-				<string>鲸鱼娘（原版）</string>
-				<string>Claude（本地皮肤）</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<string>off</string>
-				<string>claude</string>
-			</array>
-			<key>footerText</key>
-			<string>桌宠长按菜单 →「AI 增强」里也能切换。切换后需注销（respring）生效；首次启用会自动安装 16 个基础动作。</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>label</key>
 			<string>Claude 全量动作</string>
 			<key>key</key>
 			<string>skinActions</string>
@@ -50,10 +26,10 @@
 				<string>off</string>
 			</array>
 			<key>footerText</key>
-			<string>皮肤为 Claude 时生效：从 fork Releases 批量下载缺失动作，已有条目自动跳过。</string>
+			<string>皮肤为 Claude 时生效：从 fork Releases 批量下载缺失动作，已有条目自动跳过。桌宠皮肤切换入口在桌宠长按菜单「AI 增强」。</string>
 		</dict>
 	</array>
 	<key>title</key>
-	<string>外观与皮肤</string>
+	<string>外观与动作</string>
 </dict>
 </plist>

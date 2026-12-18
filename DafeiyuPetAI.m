@@ -21,7 +21,8 @@
 //       （App 自己下载→store 落盘，免 Filza 手工放置；filter 增列 com.minis.dafeiyupet）
 //    6. store diag：validatedImports in/out 计数落盘（.dafeiyupetai.diag-app / .diag-sb）
 //    7. 皮肤（Claude）：rootPath 重定向 + 基础包自动安装（代点官方安装按钮）+ 回环包源
-//    8. 桌宠长按菜单「AI 增强」节：桌宠皮肤 / 协议 / 引擎（设置.app 的入口在这台设备上不显示）
+//    8. 桌宠长按菜单「AI 增强」节：桌宠皮肤 / 联网搜索 / 聊天记录管理
+//       （协议/引擎/字数等一次设置项已归设置.app 面板，v5 用户定案）
 //
 
 #import <Foundation/Foundation.h>
@@ -2568,10 +2569,13 @@ static void dsm_hooked_baseConfigure(id self, SEL _cmd, id path) {
 }
 
 // ------------------------------------------------------------
-// 桌宠长按菜单：「AI 增强」节（皮肤 / 协议 / 引擎）
+// 桌宠长按菜单：「AI 增强」节（皮肤 / 联网搜索 / 聊天记录管理）
 // ------------------------------------------------------------
 //
-// 设置.app 的 PreferenceLoader 入口在这台设备上从没显示过。官方长按菜单 DFYPetMenu 是
+// v5 用户定案：协议 / 回复字数 / 实现引擎属一次设置型开关，归设置.app 面板专属，
+// 菜单不再出现；换肤入口归桌宠侧（设置面板的皮肤行已删）。菜单保持即时操作项。
+//
+// 官方长按菜单 DFYPetMenu 是
 // UIScrollView + UIStackView：按钮统一由 dfy_button:tag: 造、dfy_rebuild 每次整列重建、
 // dfy_place 按内容算高。hook dfy_rebuild，官方建完后在主页面尾部追加一节——样式复用
 // dfy_button:tag:，再把 target 从菜单自己的 dfy_choose: 换成我们的对象。
@@ -2993,15 +2997,8 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
             }
             dsm_menu_row(menu, skinTitle, DPYMenuTagSkin);
         }
-        dsm_menu_row(menu, [NSString stringWithFormat:@"协议：%@",
-                            [DPYProtocolPref() isEqualToString:@"responses"] ? @"Responses" : @"Chat Completions"],
-                     DPYMenuTagProtocol);
-        dsm_menu_row(menu, [NSString stringWithFormat:@"回复字数：%ld",
-                            (long)DPYMaxTokensCurrent()],
-                     DPYMenuTagMaxTokens);
-        dsm_menu_row(menu, [NSString stringWithFormat:@"实现引擎：%@",
-                            [DPYEnginePref() isEqualToString:@"original"] ? @"原版 DFYAI" : @"复原引擎"],
-                     DPYMenuTagEngine);
+        // v5：协议 / 回复字数 / 实现引擎三个一次设置型入口已归设置.app 面板（用户定案），
+        // 菜单不再出现；对应 tag 处理逻辑保留（历史存档菜单回放无害）。
         dsm_menu_row(menu, [NSString stringWithFormat:@"联网搜索：%@", DPYWebSearchOn() ? @"开" : @"关"],
                      DPYMenuTagWebSearch);
         dsm_menu_row(menu, @"聊天记录管理", DPYMenuTagChatMgr);
@@ -3377,11 +3374,77 @@ static void dsm_install(void) {
                      dispatch_get_main_queue(), NULL, (dispatch_function_t)dsm_install);
 }
 
+// ============================================================
+#pragma mark - v5：设置.app 侧——加载 Prefs bundle（PL 独立入口已删）
+// ============================================================
+// 入口 plist 已删除（用户定案：官方面板注入已实机验证，重复入口下线），
+// PreferenceLoader 不再加载我们的 DafeiyuPetAIPrefs.bundle → 由本 dylib 在
+// Settings 进程里手动加载：RootHide jbroot() API → <jbroot>/Library/PreferenceBundles/…，
+// 字面量路径兜底。bundle 构造器（DafeiyuPetAIPrefs.mm）自装注入钩子并记 .prefs.diag。
+
+static void DPYSettingsDiag(NSString *line) {
+    @try {
+        NSString *stamp = [NSDateFormatter localizedStringFromDate:[NSDate date]
+                                                        dateStyle:NSDateFormatterShortStyle
+                                                        timeStyle:NSDateFormatterMediumStyle];
+        NSString *out = [NSString stringWithFormat:@"[%@] %@\n", stamp, line];
+        NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.prefs.diag";
+        NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:path];
+        if (!fh) {
+            [out writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        } else {
+            [fh seekToEndOfFile];
+            [fh writeData:[out dataUsingEncoding:NSUTF8StringEncoding]];
+            [fh closeFile];
+        }
+    } @catch (NSException *e) {}
+}
+
+static void dsm_loadPrefsBundle(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        @try {
+            NSMutableArray *paths = [NSMutableArray array];
+            // RootHide jbroot() API（文档签名 const char *jbroot(const char *path)）
+            typedef const char *(*jbr_t)(const char *);
+            jbr_t jbr = (jbr_t)dlsym(RTLD_DEFAULT, "jbroot");
+            if (jbr) {
+                const char *r = jbr("/Library/PreferenceBundles/DafeiyuPetAIPrefs.bundle");
+                if (r) [paths addObject:[NSString stringWithUTF8String:r]];
+            }
+            [paths addObject:@"/Library/PreferenceBundles/DafeiyuPetAIPrefs.bundle"];
+            for (NSString *p in paths) {
+                NSBundle *b = [NSBundle bundleWithPath:p];
+                if (!b) continue;
+                BOOL loaded = [b isLoaded];
+                if (!loaded) {
+                    NSError *err = nil;
+                    loaded = [b loadAndReturnError:&err];
+                    if (!loaded) {
+                        DPYSettingsDiag([NSString stringWithFormat:@"settings: Prefs bundle 加载失败（%@）%@", p,
+                                         err ? [NSString stringWithFormat:@"：%@", err.localizedDescription] : @""]);
+                        continue;
+                    }
+                }
+                DPYSettingsDiag([NSString stringWithFormat:@"settings: Prefs bundle 已加载（%@）", p]);
+                return;
+            }
+            DPYSettingsDiag(@"settings: Prefs bundle 未找到（jbroot 与字面量路径均无）");
+        } @catch (NSException *e) {
+            DPYSettingsDiag([NSString stringWithFormat:@"settings: 加载异常 %@", e]);
+        }
+    });
+}
+
 __attribute__((constructor))
 static void dsm_init(void) {
-    dsm_status(@"loaded: DafeiyuPetAI（复原引擎版）");
-    // constructor 里任何异常 = 开机安全模式，全部兜 @try
     @try {
+        NSString *bid = [NSBundle mainBundle].bundleIdentifier ?: @"";
+        // v5：Settings 侧只加载注入器 bundle，桌宠侧链路（引擎/皮肤/菜单钩子）全部跳过
+        if ([bid isEqualToString:@"com.apple.Preferences"]) {
+            dsm_loadPrefsBundle();
+            return;
+        }
+        dsm_status(@"loaded: DafeiyuPetAI（复原引擎版）");
         // 回环包源线程已退役删除；皮肤负载不再随包发布（转向鲸鱼娘）
         DPYStartBatchImport();
     } @catch (NSException *e) {
