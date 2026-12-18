@@ -1,17 +1,18 @@
-# HANDOFF — DafeiyuPetAI 交接文档（2026-12-20，build.68 已装机验证，面板 1.2 = build.69 待装机）
+# HANDOFF — DafeiyuPetAI 交接文档（2026-12-20，build.69 已装机验证，批次 2 = build.70 待装机）
 
 > 给接手的模型/开发者：本文是唯一需要先读的状态总览；坑与定案细节在 `docs/DEV-NOTES.md`
 > （§10 = build.46 定案），硬规则在仓库根 `AGENTS.md`（iOS-Tweaks 工作区级，每次会话自动加载）。
 
 ## 1. 一句话现状
 
-**当前（2026-12-20）**：设备在用 **build.68**（`9a76c9a`，1.1 节级方案实机成立：记忆与上下文 / 桌宠皮肤
-两节都渲染，结构 dump 见 §5）。**面板 1.2 = build.69（`c3a0076`，run 50362243206）待装机**：数字键盘与
-保存校验 / 规则多行 / 补键去双保存 / 官方「新对话」整会话重置 / 压缩后清图——内容与验收见 §5「面板 1.2」。
-**build.67 实机另抓到两个引擎实锤（批次 2 修）**：①供应商误切 Ollama 时请求发成
-`api.deepseek.com/api/chat + options.num_predict`（401，Ollama 形状陷阱）；
-②responses 协议 + DeepSeek thinking 的工具轮 400 `reasoning_text must be passed back`——
-联网搜索在 thinking 模型上的实际故障。下面 12-17 的 build.49/50 记录是历史背景。
+**当前（2026-12-20）**：设备在用 **build.69**（`c3a0076`，1.2 全部实机验证：数字键盘与校验拦截、
+四文字页单保存、`只包官方「新对话」`、`会话已重置（官方新对话）` 后干净开新会话）。
+**批次 2 = build.70（`4db5f7e`，run 50374076814）待装机**：reasoning 回传修复 + 思维链/推理强度/
+上下文上限三字段 + 去 Ollama——见 §5「批次 2」。**build.67 实机另抓到两个引擎实锤：
+①供应商误切 Ollama 时请求发成 `api.deepseek.com/api/chat + options.num_predict`（401，Ollama 形状陷阱）
+——已随批次 2 删除该接口；②responses 协议 + DeepSeek thinking 的工具轮 400
+`reasoning_text must be passed back`——修复在本批，待实机裁决。**
+下面 12-17 的 build.49/50 记录是历史背景。
 
 **build.49 实机验证（2026-12-17 05:16–05:29，.status+chat.json 实锤）**：三修全过——
 ①菜单精简 ✅（碎碎念组/摘要状态行全没了）；②web_search ✅（必应 RSS 出结果：
@@ -270,7 +271,9 @@ Prefs **auth 125 / plain 0**。**本批动了主 dylib（压缩链）→ 装机�
 官方处理器只清面板内存，不碰我们的存档 / 摘要 / 图片仓库，下次开面板存档把旧对话重建回来；
 ④清理聊天记录和图片时，被压缩对话对应的图片也要清掉。
 
-**面板 1.2（2026-12-20，build.69，`c3a0076`，run 50362243206）——待装机**：
+**面板 1.2（2026-12-20，build.69，`c3a0076`，run 50362243206）——✅ 已实机验证（2026-12-20 回执）**：
+数字键盘 / 校验拦截（用户实测两次「拦下不合法输入」）/ 四文字页单保存 / `只包官方「新对话」` /
+`会话已重置（官方新对话）` 后 `chat save: 0 条` 干净开局 + `mirror ok` / 压缩含自定义规则照常。
 - Prefs：键集合补全（`DFYAI_OwnTextKeys` 四键）；数字键（回复字数上限 / 上下文轮数 / 压缩触发条数）
   在 viewDidLoad 后换数字键盘；`save` 前做整数与范围校验（16–8192 / 0–200 / 0–1000，越界弹
   「无法保存」不落盘；留空 = 清掉用默认）；压缩规则补充 `setMultiline:`（UITextView，回车换行，≤2000 字）。
@@ -294,6 +297,35 @@ build.68 备份在 `_ci/prev-build.68/`（sha `e8546538…4fcc`）。
 发一条新消息：`.status` 有 `会话已重置（官方新对话）…`，新请求的 `mirror request` 里不再有
 `[早期对话记忆摘要` 前缀，聊天记录视图为空；④触发一次压缩后 `.status` 出现 `压缩对应图片已清理：N 张`
 （仅当被压缩对话带过图）。
+
+**批次 2（2026-12-20，build.70，`4db5f7e`，run 50374076814）——待装机**：
+- **reasoning 回传修复（DeepSeek thinking 400）**：引擎流内捕获 reasoning 输出项（`output_item.done`
+  type=reasoning + completed 兜底）与 reasoning 增量文本；`streamResult` 并回 output；工具轮在
+  function_call 前原样重放；一条都没有时按合成开关补 `{type:reasoning,summary:[],content:[reasoning_text]}`
+  ——**合成默认关**（PetDFY 原版默认开但只在 plaintext 形态生效；我们不发 include，合成留给角落场景，
+  实机遇 400 再开）。形状对齐 PetDFY 原版逆向（`PetDFY-merged/prefs-src/PDAIHelpers.m` 944–1036，
+  注释带原版地址标注）。
+- **思维链 / 推理强度**：thinking（服务默认/启用/关闭）+ reasoningEffort（服务默认/none/minimal/low/
+  medium/high/xhigh/max）choice 行进供应商页；**默认「服务默认」什么都不发**（openminds Codex 线对
+  多余参数敏感，temperature 曾 400），用户显式选择才发；off = responses `reasoning:{effort:none}` /
+  chat `reasoning_effort:"none"`。
+- **上下文上限（Token）**：ctxTokens 共享键（官方域优先），CJK=1 其余=0.25 粗估，超出从最旧裁
+  （至少保最新一条）；0/留空 = 不限；日志 `ctx token trim: 上限 N → 按估算再裁最旧 M 条（余约 X token）`。
+- **去 Ollama**：引擎分支 / 请求体 / 模型列表全删（`num_predict` 串退役）；官方 AIProvider choice
+  收敛为单项「OpenAI 兼容」，历史值停在 ollama 的自动改回 0 并刷 AIConfigurationRevision（diag：
+  `供应商：历史选择为 Ollama，已改回 OpenAI 兼容`）。
+- 与 PetDFY 的有意偏差：不发 `include:["reasoning.encrypted_content"]`（不动现在能跑通的 openminds 线）；
+  maxTokens 仍只 chat 发；多轮历史不存 reasoning（存档 schema 不变，工具轮内重放已够修 400）。
+产物：`_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.70/com.chenlin8023.dafeiyupetai_0.2.0-1+build.70_iphoneos-arm64e.deb`
+（84004 B），sha256 `a5cb82c910871b6145fa53b53511e1cb0ef3650b1c5d2fcdd0f9e92542d91f81`；
+build.69 备份在 `_ci/prev-build.69/`。
+**门禁（2026-12-20）**：CI run 50374076814 绿；`verify-deb.sh build.70` 0 MISSING（新串全在，
+`num_predict` 已退役消失）；`audit-isa.py`：主 dylib **auth 481 / plain 0**、Prefs **auth 162 / plain 0**。
+动了主 dylib 与引擎 → **必须注销**。
+**验收（装机后，需注销）**：①供应商页「AI 增强」节变 6 行，「供应商」choice 只剩 OpenAI 兼容；
+②联网搜索 + DeepSeek thinking + responses：工具轮不再 400（`mirror ok`）；③思维链选「关闭」→
+`mirror request` 出现 `"reasoning":{"effort":"none"}`，选回服务默认后消失；④上下文上限填小值（如 2000）→
+`ctx token trim` 出现且旧对话被裁；⑤openminds 线回归：默认不发新字段，`mirror ok` 照旧。
 
 **C3 v6 真重构（2026-12-18，build.66，用户否决 v5「拼凑」后定案）**：用户三条：①「联网与记忆」
 内「分类设置」三链接与外层三子页重复；②一个设置只出现一次——设置面板 = 一次性配置，
