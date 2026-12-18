@@ -187,7 +187,7 @@ Prefs 二进制。**两入口合二为一**：hook 官方 `DFYRootListController
 **验收（装机后）**：设置 → 大肥鱼Pet → 面板尾部出现「基础」「分类设置」两组；
 两组行与子页全部可用 = 注入成功 → 可放心删独立入口。注入失败则官方面板照旧
 （hook try/catch 保护），独立入口兜底。
-**C2-fix v4 定案（2026-12-18，build.62 实机 diag 证据 + 反编译定谳，build.63 构建中）**：
+**C2-fix v4 定案（2026-12-18，build.62 实机 diag 证据 + 反编译定谳；build.64 就绪待装机，run 50235654416）**：
 build.62（v3）实机 diag 只有 loaded/install 两行、点进「大肥鱼Pet」仍只有原版开关、无任何
 注入日志——结合 `analysis/minis-dafeiyupet-172/work/decompiled_prefs.c` 定谳：
 **官方 `DFYRootListController` 不是 PSListController**，而是自定义 UIViewController 直接当
