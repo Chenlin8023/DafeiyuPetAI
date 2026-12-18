@@ -165,7 +165,19 @@ prefs bundle 增 3 个 ListController（DafeiyuPetAIPrefs.mm），清掉死链 D
 **验收（装机后）**：设置入口 → 根页两组四行 + 三个子页全部可进、值可改；子页改动照旧
 生效（键与 C0 相同，仅换了页面容器）。
 
-**C2 完成（2026-12-18，build.60 就绪待装机）**：run 50136752263 绿，verify/audit 过
+**C2-fix 完成（2026-12-18，build.61 就绪待装机）**：build.60 实机注入未生效（用户确认
+官方面板无外来入口）。根因分析：官方 DFYPrefs.bundle **惰性加载**（用户点开「大肥鱼Pet」
+才加载），我们此前 8 秒重试窗口远不够；且 Settings 进程无任何日志通道（.status 是
+SpringBoard 侧的），失败无从排查。修复（run 50210707468 绿，verify/audit 过，
+`dafeiyupetai.prefs.diag` 字符串确认进 Prefs 二进制）：
+①重试窗口 8s→**10 分钟**（每 5 秒查 DFYRootListController 是否已加载）；
+②**Settings 进程诊断日志**：`/var/mobile/Library/Preferences/.dafeiyupetai.prefs.diag`
+（Prefs bundle 写；记录 loaded/install（override 版 or super 版）/注入行数/放弃原因）。
+**验收（装机后）**：打开 Settings → 等 ≥5 秒 → 点「大肥鱼Pet」→ 尾部应出现「基础」
+「分类设置」两组。无论成败，拉取 .dafeiyupetai.prefs.diag 看三段：loaded 行在（Prefs
+加载正常）；install 行在且标 override/super 版（hook 挂上）；「注入：官方面板 N 行 +
+我们 M 行」在（成功）或「10 分钟内官方类未出现/官方 specifiers 为空」（下一步线索）。
+**若 install 行缺失**：Prefs bundle 本身没进 Settings（PL 加载问题，回到 B0 排查线）。
 （auth 463/plain 0），注入符号（DFYAIInjectedRoot/DFYRootListController）确认进
 Prefs 二进制。**两入口合二为一**：hook 官方 `DFYRootListController.specifiers`
 （method hook + super 兜底 + 8 秒重试等官方 bundle 加载），把「AI 增强」基础组 +
