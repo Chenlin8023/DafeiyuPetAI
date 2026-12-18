@@ -304,3 +304,33 @@ C 阶段设计可直接引用的挂载点清单：
 5. **可复用组件**：DFYChatSurface（气泡卡）、DFYDictationTextView（听写输入框）、
    dfy_button/dfy_heading 样式参数（§1.1）、UIAlertController + dfy_presentSheet_sender_（弹窗路径，
    SpringBoard modal 禁区结论仍优先——它挂在 window.rootVC 的 presentSheet 上）。
+
+## §6 DFYAISettingsPage / DFYTextController 字面事实 — 2026-12-19（面板小修批次 1 附带）
+
+来源：`work/decompiled_prefs.c`（DFYAISettingsPage::rebuild 587–770；DFYTextController 9082–10192）、
+文案 `work/prefs_cjk.txt`。
+
+### 6.1 供应商页的偏好键真名（§3.3 地址常量对应的字面量）
+
+- `AIProvider`（choice，storeInteger，max 1：0 = openai_compatible / 1 = ollama）、`AIBaseURL`（text）、
+  `AIModel`（text）、`AISystemPrompt`（text，`multiline = 1`）；温度是 maxValue 2.0 的行；
+  密钥 / 允许 HTTP / 拉取模型是 action 行。
+- `DFYTextController::save` 按键特判：`IdleInterval` / `ActionInterval`（整数范围）、`AIModel`
+  （`_DFYAIValidModel`）、`AISystemPrompt`（≤ 0x2000）、`AIBaseURL`（NSURLComponents：scheme 白名单、
+  无 user/password/query/fragment、无控制字符、≤ 0x800）。**其余键走通用路径**：trim 后为空即清空，
+  非空原样 `dfy_writeValue:forKey:` + `broadcastChange`（字符串，无数值校验）——
+  我们的 `maxTokens` / `ctxRounds` 就在这条路径上（越界值靠引擎侧夹紧）。
+
+### 6.2 两个「保存」是官方固有行为
+
+- `viewDidLoad`（9468）非卡片编辑器分支无条件造两个保存控件，都指向 `save`：
+  页内 `UIButton`（ivar `saveButton`，120×44）+ 导航栏 `UIBarButtonItem`（`rightBarButtonItem`）。
+- `viewDidLayoutSubviews`（9628）几何：`card` = (safe.x+16, safe.y+24, w−32, 单行 52 / 多行 160)；
+  `saveButton` = (16, card.maxY+16, 120, 44)；`noteLabel` = (16, **saveButton.maxY**+16, w−32, ≤100)。
+  ⇒ 去掉页内按钮时说明文字要改以 `card.maxY` 为基准（Prefs.mm `DFYAI_HookedTextLayout` 的做法）。
+- `dfy_usesCardEditor`（9082）= `prefKey ∈ 常量数组 0x5cb48` → 走 `dfy_buildCardEditor`
+  （另一套编辑器，无页内按钮；数组内容待提取，做常驻记忆多行编辑前先确认走哪条分支）。
+- ivars：`card / field / textView / noteLabel / saveButton / prefKey / placeholderText / noteText /
+  dfy_initialIdentity / secure / multiline / dfy_placeholderLabel`。
+- 官方人设文案：「自定义大肥鱼的说话方式与角色设定（最多 8192 个字符）。留空保存使用内置人设；
+  灰色提示不会被保存。」⇒ 「人设留一份系统默认作备用」是官方既有语义（`AISystemPrompt` 为空即回落内置）。

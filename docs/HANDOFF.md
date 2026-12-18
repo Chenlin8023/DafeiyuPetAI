@@ -1,9 +1,13 @@
-# HANDOFF — DafeiyuPetAI 交接文档（2026-12-17，build.49 已实机验证，下一阶段=设置面板+工具扩展）
+# HANDOFF — DafeiyuPetAI 交接文档（2026-12-19，build.66 已实机验证，面板小修批次 1 = build.67 待装机）
 
 > 给接手的模型/开发者：本文是唯一需要先读的状态总览；坑与定案细节在 `docs/DEV-NOTES.md`
 > （§10 = build.46 定案），硬规则在仓库根 `AGENTS.md`（iOS-Tweaks 工作区级，每次会话自动加载）。
 
 ## 1. 一句话现状
+
+**当前（2026-12-19）**：设备在用 **build.66**（`282e85c`，C3 v6「增强设置并入官方面板」，实机通过）。
+**面板小修批次 1 = build.67（`f23b4ff`，run 50334628498）待装机**，内容与验收见 §5 末尾「面板小修批次 1」；
+下一阶段按用户 2026-12-19 定案重排，见 §6 开头。下面 12-17 的 build.49/50 记录是历史背景。
 
 **build.49 实机验证（2026-12-17 05:16–05:29，.status+chat.json 实锤）**：三修全过——
 ①菜单精简 ✅（碎碎念组/摘要状态行全没了）；②web_search ✅（必应 RSS 出结果：
@@ -195,7 +199,29 @@ Prefs 二进制。**两入口合二为一**：hook 官方 `DFYRootListController
 **C3 v6 实机验证通过（2026-12-18 23:08，build.66，用户评价「排布还算可以」）**：diag 实锤
 `install: hook DFYAISettingsPage.rebuild 已挂（v6 供应商页）` / `重构：官方 9 节 → 5 节（调校 12 项）
 + 并入：聊天 2 / 调校 1 / 关于 1（v6）` / `供应商页：并入 3 项（v6）`；首次打开即生效。
-小待办：Prefs.mm 的两条 PrefDiag 每次 rebuild 都写（日志刷屏），下次改为只记首次。
+小待办（日志刷屏）已在批次 1（build.67）处理：成功 / 跳过行只记首次 + 256 KB 上限。
+
+**面板小修批次 1（2026-12-19，build.67，`f23b4ff`，run 50334628498）——待装机**：只动 `DafeiyuPetAIPrefs.mm`。
+① **去双「保存」**：官方 `DFYTextController` 自带页内 UIButton + 页眉 UIBarButtonItem 两个保存
+（REVERSE-DOSSIER §6.2）。用户定案「删页内、留页眉」→ 后置钩子 `viewDidLayoutSubviews`，
+**仅对我们自己的键**（`maxTokens` / `ctxRounds`）：页内按钮移出视图层级，说明文字改以输入卡片底边为基准；
+官方文字页原样（要全去只需去掉键过滤）。
+② 回复字数占位符 420 → 4096（build.50 改默认值后的遗留）。
+③ Prefs 诊断日志：rebuild 的成功 / 跳过行只记首次（`PrefDiagOnce`），文件 256 KB 上限；异常行照常写。
+产物：`_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.67/com.chenlin8023.dafeiyupetai_0.2.0-1+build.67_iphoneos-arm64e.deb`
+（77048 B），sha256 `25c56fefb185cd7a0e400f4908b4fbc5d99b0a03b4c9596146995023b4d30d5c`；
+build.66 备份在 `_ci/prev-build.66/`（sha `74e94c6a…0ab39`，设备在用的那版）。
+**门禁（2026-12-19）**：CI run 50334628498 绿（「Install ldid」一步 24 分钟属正常，build.66 也是 21 分钟）；
+`verify-deb.sh build.67` 0 MISSING——Prefs 二进制新增 7 串全在、占位符「420」已消失
+（清单里「更多设置 / 收起高级项」是 v6 菜单精简的退役串，build.66 同样不存在，已改列 gone）；
+`audit-isa.py`：主 dylib cfstring **auth 459 / plain 0**、Prefs 二进制 **auth 100 / plain 0**，LC_CODE_SIGNATURE 均在。
+本批只动了 Prefs 二进制：装机后把「设置」App 从后台划掉重开即可，不必注销。
+**验收（装机后）**：设置 → 大肥鱼Pet → AI 设置 → 回复字数上限——页内无「保存」，只有页眉右侧一个，
+说明文字紧贴输入框下方（无空洞），页眉「保存」能存值；聊天节的「上下文轮数」同样。
+回传 `.dafeiyupetai.prefs.diag`，应见
+`install: hook DFYTextController.viewDidLayoutSubviews 已挂（页内保存移除）` 与
+`文字页：已移除页内保存，只留页眉保存（key=maxTokens）`（每个键每次启动只记一次）；
+反复进出面板，「重构：…」「供应商页：并入 3 项」各只有一行。
 
 **C3 v6 真重构（2026-12-18，build.66，用户否决 v5「拼凑」后定案）**：用户三条：①「联网与记忆」
 内「分类设置」三链接与外层三子页重复；②一个设置只出现一次——设置面板 = 一次性配置，
@@ -280,6 +306,26 @@ presenters、启动链）。**C 阶段挂载点清单见 §5.4。**
 `git cat-file blob <sha>` 取，不能读工作区文件）。
 
 ## 6. 下一阶段任务目标（2026-12-17 用户确认排序）
+
+**2026-12-19 用户定案后的批次（覆盖下面的 12-17 排序；动手批次 2 前用户要切换模型）**：
+
+- **批次 1 小修（build.67 待装机）**：去双保存 / 占位符 / 诊断日志——见 §5 末尾。
+- **批次 2 供应商字段完善**：~~模型分组~~ **已取消**（用户 2026-12-19：密钥明文落盘有风险，不做；
+  官方 Keychain 按整套配置指纹存，换分组必然要重存密钥）。改为参考 PetDFY
+  （`PetDFY-merged/prefs-src/Provider.plist` 字段表 + `PDChatService.m` 请求组装）在供应商页补齐
+  **通信协议 / 服务地址 / 模型 / 上下文上限 / 思维链 / 推理强度**，并**去掉 Ollama 接口**
+  （官方 `AIProvider` choice 的索引 1 + 引擎 ollama 分支）。要同时改引擎 `Reconstructed/DFYAI.m`
+  （请求体 thinking / reasoning effort、按 token 裁剪历史）。官方键名与保存逻辑见 REVERSE-DOSSIER §6.1。
+- **批次 3 人设与常驻记忆**：人设**全局一份**；「提示词」行从供应商页挪到根面板新节「人设与记忆」
+  （官方语义保留：留空用内置人设 = 系统默认备用）。常驻记忆三格——角色性格与习惯 / 关键记忆
+  （重要偏好与互动习惯）/ 用户资料与长期印象——每请求必带、不参与压缩，经引擎 `memoryPrefix` 注入；
+  存储落我们自己的文件（官方文字页保存一律写官方域，官方「重置」会清整个域）。
+- **批次 4 自动维护**：压缩时让模型顺带整理三格（解析失败保留旧值）；选项格式指令从人设挪进引擎
+  固定段 + 引擎层兜底解析（需精读 PetDFY `src/Sources/PDChatController.{h,m}` 的选项气泡）。
+- 之后另立项：设备操控（借鉴 PetDFY `PDDeviceTools*` / `PDNative_IOSMCPHIDManager` / `PDNative_MCPAX*`，
+  先只读后点击）。「额度」= 模型订阅的账户余额，分组取消后暂不涉及。
+
+以下为 2026-12-17 的原排序（保留作背景）：
 
 1. **chat 协议 max_tokens 修正（小修快赢，建议先做）**：`max_tokens:420` 是我们自己发的
    （DFYAI.m:980，chat 分支专属；默认 kDFYAIMaxTokens=420）。thinking 模型把额度烧在
