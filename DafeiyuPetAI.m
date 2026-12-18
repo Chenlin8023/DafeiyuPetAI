@@ -107,7 +107,8 @@ static BOOL DPYKeyIsShared(NSString *key) {
     dispatch_once(&once, ^{
         s = [NSSet setWithObjects:@"protocol", @"engine", @"maxTokens",
                                  @"webSearch", @"autoCompress", @"ctxRounds",
-                                 @"compressThreshold", @"compressRules", nil];
+                                 @"compressThreshold", @"compressRules",
+                                 @"thinking", @"reasoningEffort", @"ctxTokens", nil];
     });
     return [s containsObject:key];
 }
@@ -1156,6 +1157,21 @@ static NSInteger DPYCompressThreshold(void) {
     return DPYIntPref(@"compressThreshold", 6);   // 用户 2026-12-19：触发条数可自行填写；0 = 不自动压缩（只手动）
 }
 
+/// 上下文上限（Token）：0 或留空 = 不限（仍受轮数与压缩控制）；非整数值按 DPYIntPref 回落 0
+static NSInteger DPYCtxTokensPref(void) {
+    return DPYIntPref(@"ctxTokens", 0);
+}
+
+/// 粗估 token：CJK 类字符按 1、其余按 1/4。只做上限裁剪，不追求精确分词
+static NSUInteger DPYEstimateTokens(NSString *text) {
+    if (!text.length) return 0;
+    NSUInteger cjk = 0, other = 0;
+    for (NSUInteger i = 0; i < text.length; i++) {
+        if ([text characterAtIndex:i] >= 0x2E80) cjk++; else other++;
+    }
+    return cjk + (other + 3) / 4;
+}
+
 static NSString *_Nullable DPYCompressRules(void) {
     id value = DPYPref(@"compressRules");
     if (![value isKindOfClass:[NSString class]]) return nil;
@@ -1256,6 +1272,33 @@ static NSArray<NSDictionary *> *DPYApplyContextPolicy(DFYAICompat *ai, NSArray *
                     @"ctx trim: 存档 %lu 条 → 发送 %lu 条（已压缩舍弃 %ld，窗口 %@）",
                     (unsigned long)items.count, (unsigned long)send.count, (long)srcCount,
                     window ? [NSString stringWithFormat:@"%ld 轮", (long)rounds] : @"不限"]);
+    }
+
+    // ③b 上下文上限（Token）：超出后从最旧开始再裁（都是已入档的内容，安全；至少保最新一条）。
+    // 每条代价只算一次，从最新往旧累计，第一个超限的旧条目起全部舍弃。
+    NSInteger tokenCap = DPYCtxTokensPref();
+    if (tokenCap > 0 && send.count > 1) {
+        NSMutableArray<NSNumber *> *costs = [NSMutableArray arrayWithCapacity:send.count];
+        for (NSDictionary *item in send) {
+            NSString *body = [item isKindOfClass:[NSDictionary class]] &&
+                             [item[@"content"] isKindOfClass:[NSString class]]
+                ? (NSString *)item[@"content"] : @"";
+            [costs addObject:@(DPYEstimateTokens(body))];
+        }
+        NSUInteger first = send.count;      // 保留后缀的起点
+        unsigned long long acc = 0;
+        for (NSUInteger i = send.count; i > 0; i--) {
+            unsigned long long c = [costs[i - 1] unsignedLongLongValue];
+            if (acc + c > (unsigned long long)tokenCap && first < send.count) break;
+            acc += c;
+            first = i - 1;
+        }
+        if (first > 0) {
+            dsm_status([NSString stringWithFormat:
+                        @"ctx token trim: 上限 %ld → 按估算再裁最旧 %lu 条（余约 %llu token）",
+                        (long)tokenCap, (unsigned long)first, acc]);
+            send = [send subarrayWithRange:NSMakeRange(first, send.count - first)];
+        }
     }
 
     // ③ 自动压缩：窗口外且未压缩条数 ≥ 压缩触发条数（默认 6，0 = 不自动）才触发

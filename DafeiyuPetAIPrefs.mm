@@ -468,7 +468,7 @@ static BOOL DFYAI_Restructure(id vc) {
 
     PrefDiagOnce(@"restructure", ^NSString *{
         return [NSString stringWithFormat:
-            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：记忆 4 / 皮肤 1 / 调校 1 / 关于 %ld（v6.2）",
+            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：记忆 4 / 皮肤 1 / 调校 1 / 关于 %ld（v6.3）",
             (unsigned long)sections.count, (unsigned long)all.count,
             (unsigned long)tuningItems.count, (long)droppedActions, aboutSec ? 1L : 0L];
     });
@@ -480,6 +480,28 @@ static BOOL DFYAI_Restructure(id vc) {
 static BOOL DFYAI_InjectProviderPage(id vc) {
     NSArray *sections = DFYAI_Get(vc, "sections");
     if (![sections isKindOfClass:[NSArray class]] || sections.count == 0) return NO;
+    // 批次 2：官方「供应商」choice 原是 openai_compatible / ollama 二选一——Ollama 接口已去掉，
+    // 选项收敛为单项；历史值停在 ollama（索引 1）的顺手改回 0（dfy_writeValue 会刷 AIConfigurationRevision）
+    id prefsShared = DFYAI_Get((id)objc_getClass("DFYPreferences"), "shared");
+    for (id sec in sections) {
+        for (id item in (DFYAI_Get(sec, "items") ?: @[])) {
+            if (!DFYAI_Is(item, "key", @"AIProvider")) continue;
+            id single = DFYAI_Item(@"OpenAI 兼容", @"value", nil);
+            DFYAI_SetDouble(single, "setMinValue:", 0);
+            DFYAI_Set(item, "setOptions:", @[single]);
+            DFYAI_SetDouble(item, "setMaxValue:", 0);
+            if (prefsShared) {
+                CFPreferencesAppSynchronize(CFSTR("com.minis.dafeiyupet"));
+                id cur = (__bridge_transfer id)CFPreferencesCopyAppValue(CFSTR("AIProvider"),
+                                                                        CFSTR("com.minis.dafeiyupet"));
+                if ([cur isKindOfClass:[NSNumber class]] && [cur integerValue] == 1) {
+                    ((BOOL (*)(id, SEL, id, id))objc_msgSend)(prefsShared,
+                        sel_registerName("dfy_writeValue:forKey:"), @0, @"AIProvider");
+                    PrefDiag(@"供应商：历史选择为 Ollama，已改回 OpenAI 兼容（引擎已不再实现该接口）");
+                }
+            }
+        }
+    }
     for (id sec in sections) {
         if (DFYAI_Is(sec, "title", kDFYAISectionMark)) return YES;
     }
@@ -490,13 +512,20 @@ static BOOL DFYAI_InjectProviderPage(id vc) {
             DFYAI_ChoiceItem(@"协议格式", @"Chat Completions（通用） / Responses（OpenAI 新接口）",
                              @"protocol", @[@"Chat Completions", @"Responses"]),
             DFYAI_TextItem(@"回复字数上限", @"16–8192；留空使用默认值", @"maxTokens", @"4096"),
+            DFYAI_TextItem(@"上下文上限（Token）", @"按估算裁掉较早的对话；留空或 0 = 不限（仍受轮数与压缩控制）",
+                           @"ctxTokens", @"例如 32768"),
+            DFYAI_ChoiceItem(@"思维链", @"服务默认 = 不发该字段；关闭 = 明确要求服务端不要推理（Responses 协议或支持的服务商生效）",
+                             @"thinking", @[@"服务默认", @"启用", @"关闭"]),
+            DFYAI_ChoiceItem(@"推理强度", @"reasoning effort 参数，控制推理深度；服务默认 = 不发该字段",
+                             @"reasoningEffort",
+                             @[@"服务默认", @"none", @"minimal", @"low", @"medium", @"high", @"xhigh", @"max"]),
         ]);
     NSMutableArray *all = [sections mutableCopy];
     [all addObject:ours];
     DFYAI_Set(vc, "setSections:", all);
     DFYAI_Reload(vc);
     PrefDiagOnce(@"provider-inject", ^NSString *{
-        return @"供应商页：并入 3 项（联网 / 协议 / 字数）（v6.2）";
+        return @"供应商页：并入 6 项（联网 / 协议 / 字数 / 上限 / 思维链 / 强度）（v6.3）";
     });
     return YES;
 }
@@ -540,7 +569,8 @@ static NSSet *DFYAI_OwnTextKeys(void) {
     static NSSet *s;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        s = [NSSet setWithObjects:@"maxTokens", @"ctxRounds", @"compressThreshold", @"compressRules", nil];
+        s = [NSSet setWithObjects:@"maxTokens", @"ctxRounds", @"compressThreshold", @"compressRules",
+                                  @"ctxTokens", nil];
     });
     return s;
 }
@@ -549,7 +579,9 @@ static NSSet *DFYAI_OwnTextKeys(void) {
 static NSSet *DFYAI_NumericTextKeys(void) {
     static NSSet *s;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ s = [NSSet setWithObjects:@"maxTokens", @"ctxRounds", @"compressThreshold", nil]; });
+    dispatch_once(&once, ^{
+        s = [NSSet setWithObjects:@"maxTokens", @"ctxRounds", @"compressThreshold", @"ctxTokens", nil];
+    });
     return s;
 }
 
@@ -566,6 +598,7 @@ static NSString *_Nullable DFYAI_ValidateOwnText(NSString *key, NSString *text) 
     if ([key isEqualToString:@"maxTokens"] && (v < 16 || v > 8192)) return @"回复字数上限请填 16–8192";
     if ([key isEqualToString:@"ctxRounds"] && (v < 0 || v > 200)) return @"上下文轮数请填 0–200（0 = 不截断）";
     if ([key isEqualToString:@"compressThreshold"] && (v < 0 || v > 1000)) return @"压缩触发条数请填 0–1000（0 = 只手动）";
+    if ([key isEqualToString:@"ctxTokens"] && (v < 0 || v > 2000000)) return @"上下文上限请填 0–2000000（0 或留空 = 不限）";
     return nil;
 }
 
@@ -760,7 +793,7 @@ static void DFYAI_Poll(int attempt) {
 
 __attribute__((constructor))
 static void DFYAI_Init(void) {
-    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C3 注入器 v6.2：数字键盘与保存校验 + 规则多行 + 皮肤入口）");
+    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C3 注入器 v6.3：供应商字段完善 + 去 Ollama）");
     dispatch_async(dispatch_get_main_queue(), ^{
         DFYAI_InstallBundleHooks();
         DFYAI_Poll(0);

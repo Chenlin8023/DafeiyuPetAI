@@ -5,11 +5,11 @@
 //  原版行为要点（逐条对应）：
 //    · 单例 + _messages / _identity 两个 ivar（@0x407c/@0x4124）
 //    · 请求体 {model,messages,stream:false} + openai: max_tokens(420)/temperature
-//                                              ollama: options{num_predict,temperature}
 //    · 历史只取最近 12 条；role ∈ {system,assistant,user}；content 必须是 NSString 且 ≤8192
 //    · 当前文本先 trim，非空且 ≤8192 字符
 //    · 请求体上限 0x40000（纯文本；带图请求 DPYEXT 放宽到 4 MiB）；响应体上限 0x10000；HTTP ≥300 视为错误（401/403 特判）
-//    · 响应 JSON 必须是 dictionary；ollama→message.content，openai→choices[0].message.content
+//    · 响应 JSON 必须是 dictionary；responses→output[].message / openai→choices[0].message.content
+//      （批次 2 起 Ollama 分支删除：官方 choice 只留 OpenAI 兼容，误存旧值按 openai 处理）
 //    · 响应文本 trim 后 0<len≤8192，否则错误
 //    · identity 变化时丢弃历史；completion 一律主线程
 //
@@ -47,11 +47,15 @@ static NSString * const kDFYAIErrorDomain = @"DafeiyuPet.AI";
 
 // DPYEXT：HTTP 失败时挂在 error.userInfo 上的诊断串，声明见 DFYAI.h
 NSString * const DFYAIErrorRequestInfoKey = @"DFYAIErrorRequestInfo";
-static NSString * const kDFYAIProviderOllama = @"ollama";
 static NSString * const kDFYAIIdentityFallback = @"invalid-configuration";
 static NSString * const kDFYAIProtocolDomain = @"com.chenlin8023.dafeiyupetai";
 
 static NSString * const kDFYAIErrorRedirect = @"禁止 HTTP 重定向（防止 API Key 被带到第三方）";
+// DPYEXT（批次 2）：工具轮 reasoning 重放一条都没有时的合成占位开关。PetDFY 原版默认开，
+// 但只在 plaintext 回传形态下生效；我们原样重放服务端发回的 reasoning 项，不主动发 include，
+// 合成留给「服务端既不发 reasoning 又要求回传」的角落场景——默认关，实机遇到再开。
+static const BOOL kDFYAISyntheticReasoning = NO;
+static NSString * const kDFYAISyntheticReasoningText = @"-";
 
 // ===== 原版错误码 =====
 typedef NS_ENUM(NSInteger, DFYAIErrorCode) {
@@ -161,6 +165,34 @@ static NSInteger DFYAIMaxTokensPreference(void) {
         if (n > 0) return MIN(MAX(n, 16), 8192);
     }
     return kDFYAIMaxTokens;
+}
+
+// ===== DPYEXT（批次 2）：思维链 / 推理强度（供应商页 choice 行写官方域索引；语义对齐 PetDFY）=====
+
+/// choice 行读值：官方面板写 NSNumber 索引，老版本写字符串——两种都接，非法回落默认
+static NSString *DFYAIPrefChoice(NSString *key, NSArray<NSString *> *values, NSString *fallback) {
+    id value = DFYAIOwnPref(key);
+    if ([value isKindOfClass:[NSNumber class]]) {
+        NSInteger idx = [value integerValue];
+        if (idx >= 0 && (NSUInteger)idx < values.count) return values[idx];
+    } else if ([value isKindOfClass:[NSString class]] && [(NSString *)value length]) {
+        for (NSString *candidate in values) {
+            if ([candidate caseInsensitiveCompare:(NSString *)value] == NSOrderedSame) return candidate;
+        }
+    }
+    return fallback;
+}
+
+/// 思维链：auto = 不发字段（服务端自己决定）；off = 下发 effort none；on 只改 effort 取值
+static NSString *DFYAICurrentThinking(void) {
+    return DFYAIPrefChoice(@"thinking", @[@"auto", @"on", @"off"], @"auto");
+}
+
+/// 推理强度：auto = 不发字段；其余原样作为 effort 值下发
+static NSString *DFYAICurrentEffort(void) {
+    return DFYAIPrefChoice(@"reasoningEffort",
+                           @[@"auto", @"none", @"minimal", @"low", @"medium", @"high", @"xhigh", @"max"],
+                           @"auto");
 }
 
 // ===== 角色白名单（对应 0x95c58 常量数组：system/assistant/user） =====
@@ -346,6 +378,10 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
 @property (nonatomic, assign) NSUInteger streamEvents;               // 排障：处理过的事件数
 @property (nonatomic, copy, nullable) NSString *streamFirstEvent;    // 排障：首个事件类型
 @property (nonatomic, strong, nullable) NSMutableArray<NSDictionary *> *functionCalls; // DPYEXT：流内捕获的 function_call 项
+// DPYEXT：流内捕获的 reasoning 输出项（responses）。DeepSeek thinking 模型要求把上一轮的
+// reasoning 原样传回（build.68 实机 400：The reasoning_text in the thinking mode must be
+// passed back to the API），工具轮在 function_call 前重放这些项。
+@property (nonatomic, strong, nullable) NSMutableArray<NSDictionary *> *reasoningItems;
 - (NSURLSessionDataTask *)startRequest:(NSURLRequest *)request
                               identity:(NSString *)identity
                               complete:(DFYAITransportBlock)complete;
@@ -491,6 +527,7 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
                 }
             }
         }
+        [self dfyai_captureReasoningFromOutput:output];
         return;
     }
     if ([type isEqualToString:@"response.incomplete"]) {
@@ -526,6 +563,20 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
             if (!self.functionCalls) self.functionCalls = [NSMutableArray array];
             [self.functionCalls addObject:item];
         }
+        if ([item isKindOfClass:[NSDictionary class]] &&
+            [((NSDictionary *)item)[@"type"] isEqual:@"reasoning"]) {
+            [self dfyai_captureReasoningItem:item];
+        }
+        return;
+    }
+    // DPYEXT：reasoning 增量（response.reasoning_text.delta 等）——有的实现不发 reasoning
+    // 输出项只发增量文本；没有可重放的 reasoning 项时用它合成一条，保住多轮结构
+    if ([type hasPrefix:@"response.reasoning"]) {
+        id delta = event[@"delta"];
+        if ([delta isKindOfClass:[NSString class]] && [(NSString *)delta length]) {
+            if (!self.streamReasoning) self.streamReasoning = [NSMutableString string];
+            [self.streamReasoning appendString:delta];
+        }
         return;
     }
     if ([type hasPrefix:@"response."]) return;   // created / in_progress / output_item.* / reasoning 等过程事件
@@ -558,11 +609,18 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
 - (id)dfyai_streamResult {
     NSString *text = self.streamText ?: @"";
     if ([self.protocolName isEqualToString:@"responses"]) {
-        NSMutableArray *output = [NSMutableArray arrayWithObject:
-            @{ @"type": @"message", @"role": @"assistant",
-               @"content": @[ @{ @"type": @"output_text", @"text": text } ] }];
-        // DPYEXT：流内捕获的 function_call 项原样并回 output，调用方按 type 识别
+        NSMutableArray *output = [NSMutableArray array];
+        // DPYEXT：reasoning 输出项原样并回（工具轮要在 function_call 前重放）；
+        // 只有增量文本、没有输出项时合成一条占位（形状对齐原版逆向：summary 空 + reasoning_text）
+        [output addObjectsFromArray:self.reasoningItems ?: @[]];
+        if (self.reasoningItems.count == 0 && self.streamReasoning.length) {
+            [output addObject:@{ @"type": @"reasoning", @"summary": @[],
+                                 @"content": @[ @{ @"type": @"reasoning_text",
+                                                   @"text": [self.streamReasoning copy] } ] }];
+        }
         [output addObjectsFromArray:self.functionCalls ?: @[]];
+        [output addObject:@{ @"type": @"message", @"role": @"assistant",
+                             @"content": @[ @{ @"type": @"output_text", @"text": text } ] }];
         return @{ @"output": output };
     }
     // DPYEXT：chat 分支把 reasoning_content 并回 message，工具轮提取链才有料可回传
@@ -570,6 +628,23 @@ typedef void (^DFYAITransportBlock)(id _Nullable json, NSError * _Nullable error
         @{ @"role": @"assistant", @"content": text }];
     if (self.streamReasoning.length) message[@"reasoning_content"] = [self.streamReasoning copy];
     return @{ @"choices": @[ @{ @"message": message } ] };
+}
+
+/// DPYEXT：从响应 output 数组里收 reasoning 输出项（原样保存，供工具轮重放）
+- (void)dfyai_captureReasoningFromOutput:(id)output {
+    if (![output isKindOfClass:[NSArray class]]) return;
+    for (id item in (NSArray *)output) {
+        if ([item isKindOfClass:[NSDictionary class]] &&
+            [((NSDictionary *)item)[@"type"] isEqual:@"reasoning"]) {
+            [self dfyai_captureReasoningItem:item];
+        }
+    }
+}
+
+- (void)dfyai_captureReasoningItem:(NSDictionary *)item {
+    if (![item isKindOfClass:[NSDictionary class]]) return;
+    if (!self.reasoningItems) self.reasoningItems = [NSMutableArray array];
+    [self.reasoningItems addObject:item];
 }
 
 - (void)URLSession:(NSURLSession *)session
@@ -730,8 +805,6 @@ didCompleteWithError:(NSError * _Nullable)error {
 @interface DFYAICompat ()
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *messages;
 @property (nonatomic, strong) DFYAITransportCompat *activeTransport; // 仅用于保活（session 也会持有 delegate）
-- (NSString *)dfyai_extractContentFromJSON:(id)json ollama:(BOOL)ollama responses:(BOOL)responses;
-- (NSArray<NSString *> *)dfyai_modelsFromJSON:(id)json ollama:(BOOL)ollama;
 // DPYEXT：function calling 循环
 - (nullable NSURLSessionDataTask *)dfyai_roundRequest:(id)text
                                                history:(id _Nullable)history
@@ -739,9 +812,13 @@ didCompleteWithError:(NSError * _Nullable)error {
                                              extraItems:(nullable NSArray<NSDictionary *> *)extraItems
                                                   round:(NSUInteger)round;
 - (nullable NSDictionary *)dfyai_extractToolCallFromJSON:(id)json responses:(BOOL)responses;
+- (nullable NSArray<NSDictionary *> *)dfyai_extractReasoningFromJSON:(id)json responses:(BOOL)responses;
 - (NSArray<NSDictionary *> *)dfyai_toolFollowUpItems:(NSDictionary *)call
                                               output:(NSString *)output
-                                            responses:(BOOL)responses;
+                                     reasoningItems:(nullable NSArray<NSDictionary *> *)reasoningItems
+                                           responses:(BOOL)responses;
+- (NSString *)dfyai_extractContentFromJSON:(id)json responses:(BOOL)responses;
+- (NSArray<NSString *> *)dfyai_modelsFromJSON:(id)json;
 @end
 
 @implementation DFYAICompat
@@ -793,7 +870,6 @@ didCompleteWithError:(NSError * _Nullable)error {
 - (BOOL)isConfigured {
     id cfg = DFYAIConfigCurrent(NULL);
     if (!cfg) return NO;
-    if ([DFYAIGet(cfg, "provider") isEqualToString:kDFYAIProviderOllama]) return YES;
     if ([[DFYAIGet(cfg, "chatURL") scheme] isEqualToString:@"http"]) return YES;
     return self.apiKey.length > 0;
 }
@@ -818,10 +894,8 @@ didCompleteWithError:(NSError * _Nullable)error {
     [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
     [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
 
-    // Ollama 本地服务不要 Key（原版直接 return）。
-    if ([DFYAIGet(config, "provider") isEqualToString:kDFYAIProviderOllama]) {
-        return request;
-    }
+    // 批次 2：Ollama 接口已去掉（官方 choice 只留 OpenAI 兼容），一律走 Key / Authorization。
+
     // 只有 https 才取 Key / 加 Authorization（http 内网端点原版不加头）。
     if (![[request.URL scheme] isEqualToString:@"https"]) {
         return request;
@@ -897,10 +971,9 @@ didCompleteWithError:(NSError * _Nullable)error {
         return nil;
     }
 
-    BOOL ollama = [DFYAIGet(config, "provider") isEqualToString:kDFYAIProviderOllama];
-    // DPYEXT：协议选择（Ollama 只支持 chat 语义，不套 responses）。
+    // DPYEXT：协议选择。批次 2 起去掉 Ollama 接口（官方 choice 只留 OpenAI 兼容），
+    // 误存的 provider==ollama 旧值按 OpenAI 兼容处理。
     NSString *protocol = self.protocolOverride ?: DFYAIProtocolPreference();
-    if (ollama) protocol = @"chat";
     BOOL responses = [protocol isEqualToString:@"responses"];
 
     if (responses) {
@@ -986,17 +1059,26 @@ didCompleteWithError:(NSError * _Nullable)error {
     } else {
         body[@"stream"] = @NO;
         body[@"messages"] = messages;
-        if (ollama) {
-            body[@"options"] = @{ @"num_predict": @(maxTokens), @"temperature": @(temperature) };
+        body[@"max_tokens"] = @(maxTokens);
+        body[@"temperature"] = @(temperature);
+    }
+    // DPYEXT：思维链 / 推理强度（批次 2，语义对齐 PetDFY 原版逆向 PDAIHelpers.m 1032–1036/1084–1088）。
+    // 默认 auto 什么都不发——openminds Codex 线对多余参数很挑剔（temperature 曾 400），
+    // 用户显式选择才发。off = reasoning effort none（要求服务端别推理）。
+    {
+        NSString *thinking = DFYAICurrentThinking();
+        NSString *effort = DFYAICurrentEffort();
+        if (responses) {
+            if ([thinking isEqualToString:@"off"]) body[@"reasoning"] = @{@"effort": @"none"};
+            else if (![effort isEqualToString:@"auto"]) body[@"reasoning"] = @{@"effort": effort};
         } else {
-            body[@"max_tokens"] = @(maxTokens);
-            body[@"temperature"] = @(temperature);
+            if ([thinking isEqualToString:@"off"]) body[@"reasoning_effort"] = @"none";
+            else if (![effort isEqualToString:@"auto"]) body[@"reasoning_effort"] = effort;
         }
     }
     // DPYEXT：function calling——调用方给通用形状 {name,description,parameters}，
     // 这里按协议整形（responses 扁平 / chat 嵌套 function）；不带 tool_choice 默认即 auto。
-    // Ollama 不带（工具 schema 不同，带了可能 400）。
-    if (self.tools.count > 0 && !ollama) {
+    if (self.tools.count > 0) {
         NSMutableArray *tools = [NSMutableArray array];
         for (NSDictionary *tool in self.tools) {
             if (![tool isKindOfClass:[NSDictionary class]]) continue;
@@ -1064,6 +1146,7 @@ didCompleteWithError:(NSError * _Nullable)error {
         // 把 function_call + function_call_output 作为补充条目自动发后续轮；本轮不回调。
         // 每轮是独立请求：取消外层 task 不会中止后续轮（取消语义留给超时兜底）。
         if (!outError && self.tools.count > 0 && self.functionCallHandler && round < 2) {
+            NSArray<NSDictionary *> *roundReasoning = [self dfyai_extractReasoningFromJSON:json responses:responses];
             NSDictionary *toolCall = [self dfyai_extractToolCallFromJSON:json responses:responses];
             if (toolCall) {
                 NSString *toolName = toolCall[@"name"];
@@ -1079,8 +1162,9 @@ didCompleteWithError:(NSError * _Nullable)error {
                     }
                     dispatch_async(dispatch_get_main_queue(), ^{
                         NSArray *extra = [self dfyai_toolFollowUpItems:toolCall
-                                                                  output:toolOutput
-                                                                responses:responses];
+                                                                 output:toolOutput
+                                                        reasoningItems:roundReasoning
+                                                              responses:responses];
                         [self dfyai_roundRequest:text history:history complete:completion
                                      extraItems:extra round:round + 1];
                     });
@@ -1090,7 +1174,7 @@ didCompleteWithError:(NSError * _Nullable)error {
         }
 
         if (!outError) {
-            content = [self dfyai_extractContentFromJSON:json ollama:ollama responses:responses];
+            content = [self dfyai_extractContentFromJSON:json responses:responses];
         }
 
         if (!outError) {
@@ -1175,15 +1259,29 @@ didCompleteWithError:(NSError * _Nullable)error {
 }
 
 /// DPYEXT：工具后续轮追加进 messages 的条目（responses 与 chat 各自的线格式）。
+/// reasoningItems = 本轮响应里的 reasoning 输出项（原样），重放在 function_call 之前——
+/// DeepSeek thinking 模型要求把上一轮 reasoning 传回（build.68 实机 400），一条都没有时按
+/// 合成开关补一条占位（形状对齐 PetDFY 原版逆向：summary 空数组 + reasoning_text）。
+/// 合成默认关：对不要求回传的服务商发假推理可能被拒，留给实机裁决。
 - (NSArray<NSDictionary *> *)dfyai_toolFollowUpItems:(NSDictionary *)call
                                               output:(NSString *)output
-                                            responses:(BOOL)responses {
+                                     reasoningItems:(nullable NSArray<NSDictionary *> *)reasoningItems
+                                           responses:(BOOL)responses {
     if (responses) {
-        return @[@{@"type": @"function_call",
-                    @"call_id": call[@"call_id"], @"name": call[@"name"],
-                    @"arguments": call[@"arguments"] ?: @"{}"},
-                 @{@"type": @"function_call_output",
-                    @"call_id": call[@"call_id"], @"output": output ?: @""}];
+        NSMutableArray *items = [NSMutableArray array];
+        if (reasoningItems.count) {
+            [items addObjectsFromArray:reasoningItems];
+        } else if (kDFYAISyntheticReasoning && ![DFYAICurrentThinking() isEqualToString:@"off"]) {
+            [items addObject:@{@"type": @"reasoning", @"summary": @[],
+                               @"content": @[@{@"type": @"reasoning_text",
+                                               @"text": kDFYAISyntheticReasoningText}]}];
+        }
+        [items addObject:@{@"type": @"function_call",
+                            @"call_id": call[@"call_id"], @"name": call[@"name"],
+                            @"arguments": call[@"arguments"] ?: @"{}"}];
+        [items addObject:@{@"type": @"function_call_output",
+                            @"call_id": call[@"call_id"], @"output": output ?: @""}];
+        return items;
     }
     // chat：assistant 条目带 tool_calls；thinking 模型（DeepSeek reasoner 线）还必须原样回传
     // reasoning_content，否则服务端 400（build.48 实测），非 thinking 模型无该字段、行为不变
@@ -1199,10 +1297,35 @@ didCompleteWithError:(NSError * _Nullable)error {
                @"content": output ?: @""}];
 }
 
+/// DPYEXT：从响应 JSON 里收 reasoning 输出项（responses: output[] 的 type=reasoning 项；
+/// chat: message.reasoning_content 文本，包成同形状）。空数组 = 本轮没有可重放的推理。
+- (nullable NSArray<NSDictionary *> *)dfyai_extractReasoningFromJSON:(id)json responses:(BOOL)responses {
+    if (![json isKindOfClass:[NSDictionary class]]) return nil;
+    if (responses) {
+        id output = ((NSDictionary *)json)[@"output"];
+        if (![output isKindOfClass:[NSArray class]]) return nil;
+        NSMutableArray *items = [NSMutableArray array];
+        for (id item in (NSArray *)output) {
+            if ([item isKindOfClass:[NSDictionary class]] &&
+                [((NSDictionary *)item)[@"type"] isEqual:@"reasoning"]) {
+                [items addObject:item];
+            }
+        }
+        return items;
+    }
+    id choices = ((NSDictionary *)json)[@"choices"];
+    if (![choices isKindOfClass:[NSArray class]] || ![(NSArray *)choices count]) return nil;
+    id first = ((NSArray *)choices)[0];
+    id message = [first isKindOfClass:[NSDictionary class]] ? ((NSDictionary *)first)[@"message"] : nil;
+    id reasoning = [message isKindOfClass:[NSDictionary class]]
+        ? ((NSDictionary *)message)[@"reasoning_content"] : nil;
+    if (![reasoning isKindOfClass:[NSString class]] || ![(NSString *)reasoning length]) return nil;
+    return @[ @{ @"type": @"reasoning", @"summary": @[],
+                 @"content": @[ @{ @"type": @"reasoning_text", @"text": reasoning } ] } ];
+}
+
 /// 对应 FUN_00004f04 @0x4f04；responses 分支为 DPYEXT。
-- (NSString *)dfyai_extractContentFromJSON:(id)json
-                                    ollama:(BOOL)ollama
-                                 responses:(BOOL)responses {
+- (NSString *)dfyai_extractContentFromJSON:(id)json responses:(BOOL)responses {
     if (![json isKindOfClass:[NSDictionary class]]) return nil;
 
     id value = nil;
@@ -1224,11 +1347,6 @@ didCompleteWithError:(NSError * _Nullable)error {
                 }
                 if (value) break;
             }
-        }
-    } else if (ollama) {
-        id message = ((NSDictionary *)json)[@"message"];
-        if ([message isKindOfClass:[NSDictionary class]]) {
-            value = message[@"content"];
         }
     } else {
         id choices = ((NSDictionary *)json)[@"choices"];
@@ -1274,7 +1392,6 @@ didCompleteWithError:(NSError * _Nullable)error {
     }
     request.HTTPMethod = @"GET";
 
-    BOOL ollama = [DFYAIGet(config, "provider") isEqualToString:kDFYAIProviderOllama];
     NSString *identity = DFYAIGet(config, "identity");
 
     DFYAIModelTaskCompat *modelTask = [[DFYAIModelTaskCompat alloc] init];
@@ -1289,7 +1406,7 @@ didCompleteWithError:(NSError * _Nullable)error {
         }
         if (modelTask.cancelled) return;
 
-        NSArray *models = [self dfyai_modelsFromJSON:json ollama:ollama];
+        NSArray *models = [self dfyai_modelsFromJSON:json];
         NSError *outError = nil;
         if (!models.count) {
             outError = DFYAIError(DFYAIErrorBadContent, @"未能从响应中解析出模型列表");
@@ -1301,15 +1418,15 @@ didCompleteWithError:(NSError * _Nullable)error {
     return modelTask;
 }
 
-- (NSArray<NSString *> *)dfyai_modelsFromJSON:(id)json ollama:(BOOL)ollama {
+- (NSArray<NSString *> *)dfyai_modelsFromJSON:(id)json {
     if (![json isKindOfClass:[NSDictionary class]]) return nil;
-    id list = ((NSDictionary *)json)[ollama ? @"models" : @"data"];
+    id list = ((NSDictionary *)json)[@"data"];
     if (![list isKindOfClass:[NSArray class]]) return nil;
 
     NSMutableSet<NSString *> *set = [NSMutableSet set];
     for (id item in (NSArray *)list) {
         if (![item isKindOfClass:[NSDictionary class]]) continue;
-        id name = item[ollama ? @"name" : @"id"];
+        id name = item[@"id"];
         if (DFYAIValidModel(name)) [set addObject:name];
         if (set.count >= 200) break;
     }
