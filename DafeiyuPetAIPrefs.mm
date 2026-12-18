@@ -27,6 +27,26 @@
 static IMP g_orig_specifiers = NULL;
 static DFYAIInjectedLoader *g_loader = nil;
 
+// ---- Settings 进程诊断日志（C2 修复：此前 Settings 侧零可见性，失败无从排查）----
+// 与 .diag-sb 同目录，用户可同样方式拉取：/var/mobile/Library/Preferences/.dafeiyupetai.prefs.diag
+static void PrefDiag(NSString *line) {
+    @try {
+        NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.prefs.diag";
+        NSString *stamp = [NSDateFormatter localizedStringFromDate:[NSDate date]
+                                                        dateStyle:NSDateFormatterShortStyle
+                                                        timeStyle:NSDateFormatterMediumStyle];
+        NSString *out = [NSString stringWithFormat:@"[%@] %@\n", stamp, line];
+        NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:path];
+        if (!fh) {
+            [out writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        } else {
+            [fh seekToEndOfFile];
+            [fh writeData:[out dataUsingEncoding:NSUTF8StringEncoding]];
+            [fh closeFile];
+        }
+    } @catch (NSException *e) {}
+}
+
 static NSArray *DFYAI_HookedSpecifiers(id self, SEL _cmd) {
     NSArray *base = nil;
     if (g_orig_specifiers) {
@@ -36,7 +56,7 @@ static NSArray *DFYAI_HookedSpecifiers(id self, SEL _cmd) {
         struct objc_super su = { self, class_getSuperclass(object_getClass(self)) };
         base = ((NSArray *(*)(struct objc_super *, SEL))objc_msgSendSuper)(&su, _cmd);
     }
-    if (!base) return nil;
+    if (!base) { PrefDiag(@"官方 specifiers 为空，注入跳过"); return nil; }
 
     // 防重：标记行已存在则直接返回（specifiers getter 可能被多次调用）
     static NSString *const mark = @"DFYAIInjectedRoot";
@@ -48,6 +68,9 @@ static NSArray *DFYAI_HookedSpecifiers(id self, SEL _cmd) {
         if (!g_loader) g_loader = [[DFYAIInjectedLoader alloc] init];
         // target 传官方 controller：push/写值全部由官方实例执行
         NSArray *ours = [g_loader loadSpecifiersFromPlistName:@"Root" target:self];
+        PrefDiag([NSString stringWithFormat:@"注入：官方面板 %lu 行 + 我们 %lu 行（loader=%@）",
+                  (unsigned long)base.count, (unsigned long)ours.count,
+                  [ours[0] identifier] ?: @"?"]);
         if ([ours count] > 0) {
             [ours[0] setIdentifier:mark];
             NSMutableArray *all = [base mutableCopy];
@@ -55,7 +78,8 @@ static NSArray *DFYAI_HookedSpecifiers(id self, SEL _cmd) {
             return all;
         }
     } @catch (NSException *e) {
-        // 注入失败不影响官方面板本身
+        PrefDiag([NSString stringWithFormat:@"注入异常：%@（官方 %lu 行不受影响）",
+                  e, (unsigned long)base.count]);
     }
     return base;
 }
@@ -66,22 +90,27 @@ static BOOL DFYAI_InstallInject(void) {
     Method m = class_getInstanceMethod(cls, @selector(specifiers));
     if (m) {
         g_orig_specifiers = method_setImplementation(m, (IMP)DFYAI_HookedSpecifiers);
+        PrefDiag(@"install: hook DFYRootListController.specifiers（override 版）");
     } else {
         // 官方未 override → 给官方类新增方法（super 路径）
         class_addMethod(cls, @selector(specifiers), (IMP)DFYAI_HookedSpecifiers, "@@:");
+        PrefDiag(@"install: class_addMethod specifiers（官方未 override，super 路径）");
     }
     return YES;
 }
 
 static void DFYAI_TryInstall(int attempt) {
     if (DFYAI_InstallInject()) return;
-    if (attempt >= 8) return;   // 官方 bundle 一直没加载则放弃（我们自己的 entry 仍可用）
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
+    // C2 修复：官方 DFYPrefs.bundle 只在用户点开「大肥鱼Pet」时才加载，
+    // 此前 8 秒窗口远不够——扩为 10 分钟（每 5 秒一查），期间打开官方面板即被捕获。
+    if (attempt >= 120) { PrefDiag(@"install: 10 分钟内官方类未出现，放弃（保底入口可用）"); return; }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{ DFYAI_TryInstall(attempt + 1); });
 }
 
 __attribute__((constructor))
 static void DFYAI_Init(void) {
+    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C2 注入器 v2，10 分钟窗口）");
     dispatch_async(dispatch_get_main_queue(), ^{ DFYAI_TryInstall(0); });
 }
 
