@@ -1,15 +1,16 @@
-# HANDOFF — DafeiyuPetAI 交接文档（2026-12-20，批次 2 已实机验证，2.1 = build.71 待装机）
+# HANDOFF — DafeiyuPetAI 交接文档（2026-12-20，2.1 已实机验证，2.2 = build.72 待装机）
 
 > 给接手的模型/开发者：本文是唯一需要先读的状态总览；坑与定案细节在 `docs/DEV-NOTES.md`
 > （§10 = build.46 定案），硬规则在仓库根 `AGENTS.md`（iOS-Tweaks 工作区级，每次会话自动加载）。
 
 ## 1. 一句话现状
 
-**当前（2026-12-20）**：设备在用 **build.70**（`4db5f7e`，批次 2 实机验证：DeepSeek responses 连续两轮
-web_search 全 `mirror ok`，**reasoning_text 400 已消失**；供应商页 6 项 / ctxTokens 文字页 / v6.3 标记全对）。
-**2.1 = build.71（`23177a0`，run 50382202695）待装机**：回复上限放宽（8192→32768 等四项）+
-推理强度改自由档位——见 §5「2.1」。build.70 实机唯一失败正是 04:16:19 回复触 8192 上限
-（`响应内容为空或超过 8192 字符`），本批修。
+**当前（2026-12-20）**：设备在用 **build.71**（`23177a0`，2.1 实机：回复上限 32768 生效但 chat 3 万字
+仍触顶 05:03:06/05:03:41；推理强度自由档位被用户填成数字档 `4`/`2` → DeepSeek 422，且 422 原文
+**自带合法档位表** `none/minimal/low/medium/high/xhigh/ultra/max`）。
+**2.2 = build.72（`54e4b25`，run 50389934485）待装机**：回复上限 65536 / 流式 131072 +
+**档位表自动学习**（mirror 失败时从 422 原文 `expected one of …` 抠枚举写 effortVariants +
+`推理强度：服务端档位表 …` 日志）+ 强度改点选弹窗不再手输 + 轮数/触发条数语义副标题——见 §5「2.2」。
 
 **build.49 实机验证（2026-12-17 05:16–05:29，.status+chat.json 实锤）**：三修全过——
 ①菜单精简 ✅（碎碎念组/摘要状态行全没了）；②web_search ✅（必应 RSS 出结果：
@@ -336,15 +337,30 @@ build.69 备份在 `_ci/prev-build.69/`。
   非法值是 400 还是静默忽略没有保证）。档位词校验（字母数字 _-，≤16 字）后原样下发；留空 / auto =
   服务默认；引擎接字符串 + 旧索引兼容。思维链开关（服务默认 / 启用 / 关闭）不变。
 **验收（装机后，需注销）**：①同一问题触发联网搜索，长回复正常返回不再报「超过字符上限」；
-②推理强度填 `high` → `mirror request` 里出现 `"effort":"high"`（responses）或 `"reasoning_effort":"high"`
-（chat）或 `"reasoning_effort":"high"`
-（chat）；填 `abc!` 被拦；留空不出现该字段；③回复字数上限可填 16384 并生效。
+②推理强度填 `high` → `mirror request` 里出现 `"reasoning_effort":"high"`（chat）；
+填 `abc!` 被拦；留空不出现该字段；③回复字数上限可填 16384 并生效。
 产物：`_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.71/com.chenlin8023.dafeiyupetai_0.2.0-1+build.71_iphoneos-arm64e.deb`
 （build.71），sha256 `212a941e1869b03f74ffb793e8f946b5a9c25e57d22065ba6bd2216e7f8db688`；
 build.70 备份在 `_ci/prev-build.70/`。
 **门禁（2026-12-20）**：CI run 50382202695 绿；`verify-deb.sh build.71` 0 MISSING（v6.4 / 16–65536 /
 如 low / high / max 在，v6.3 / 16–8192 已消失）；`audit-isa.py`：主 dylib **auth 481 / plain 0**、
 Prefs **auth 157 / plain 0**。动了主 dylib 与引擎 → **必须注销**。
+**2.1 实机回执（2026-12-20）**：上限 32768 生效但不够（chat 3 万字触顶两次 05:03:06/05:03:41）；
+强度自由档位被用户填成数字 `4`/`2` → 422，且 422 原文**自带合法档位表**
+`none/minimal/low/medium/high/xhigh/ultra/max`（用户以为取消了的 minimal/medium 其实有效）。
+
+**2.2（2026-12-20，build.72，`54e4b25`，run 50389934485）——待装机**：
+- 回复上限 32768→**65536**、流式文本 65536→**131072**。
+- **档位表自动学习**：mirror 失败时从服务端 422 原文抠 `expected one of …` 的枚举（`DPYLearnEffortVariants`）
+  写自己域 `effortVariants` + 日志 `推理强度：服务端档位表 …`。标准 /models 只有模型 id 拿不到能力
+  元数据，服务端校验错误才是权威来源（用户「拉取档位」的正解）。
+- **强度改点选弹窗**（`DFYAI_EffortItem`）：action 行 → UIAlertController，第一项「服务默认（不发送）」
+  + 学习到的档位逐项点选，不再手输（数字档位被拒、用户背枚举困难）；写官方域 reasoningEffort 字符串。
+- 轮数 / 触发条数副标题写明语义互不相关（轮数 = 每次发送范围 2N 条；触发条数 = 窗口外攒 M 条才刷新
+  一次摘要，只管压缩节奏）。
+**验收（装机后，需注销）**：①chat 长回复不再触顶（上限 65536）；②推理强度点选 `high` → mirror request
+出现 `"reasoning_effort":"high"`；故意点一个不支持的档位 → 422 后日志出现
+`推理强度：服务端档位表 …`（学全），再点选合法档位恢复；③轮数 / 触发条数行显示新副标题。
 
 **C3 v6 真重构（2026-12-18，build.66，用户否决 v5「拼凑」后定案）**：用户三条：①「联网与记忆」
 内「分类设置」三链接与外层三子页重复；②一个设置只出现一次——设置面板 = 一次性配置，
