@@ -187,6 +187,34 @@ Prefs 二进制。**两入口合二为一**：hook 官方 `DFYRootListController
 **验收（装机后）**：设置 → 大肥鱼Pet → 面板尾部出现「基础」「分类设置」两组；
 两组行与子页全部可用 = 注入成功 → 可放心删独立入口。注入失败则官方面板照旧
 （hook try/catch 保护），独立入口兜底。
+**C2 注入实机验证成功（2026-12-18 14:26，build.64/v4）**：diag 实锤
+`install: hook DFYRootListController.rebuild 已挂` + `注入：官方面板 9 节 + 增强 1 节（4 行）`；
+用户确认官方面板底部可见「大肥鱼 AI 增强」分组。已知局限：官方 bundle 点开才加载 →
+首次打开永远赶不上钩子（第二次 rebuild 起生效）。
+
+**C3 布局重构（2026-12-18，build.65 构建中，run 50242892604）**：用户定案四条
+（面板太长 / 删重复入口 / 一次设置项归面板 / 换肤归桌宠侧）：
+①官方面板布局重构（Prefs.mm v5 `DFYAI_Restructure`，数据源与 tag 反查全动态 → 安全）：
+启用节并入行为节首；低频 key（Whisper*/Physics*/EventsMusic/Scale/Alpha/VoiceRecordLimit/
+VoiceSendDelay）收进「调校」节（关于节之前）；同名 action 去重（官方 rebuild 里「AI 设置」
+action 出现两次——用户看到的重复入口之一）；搬空的节丢弃。官方 9 节 → 约 5-6 节。
+我们的 AI 增强节上移到行为节之后（位置 2）。
+②独立 PL 入口删除（layout/.../DafeiyuPetAIPrefs.plist）：Prefs bundle 改由主 dylib 在
+Settings 进程加载——DafeiyuPetAI.plist Filter 加 `com.apple.Preferences`，dsm_init 检测
+bundleIdentifier 后走 `dsm_loadPrefsBundle`（RootHide jbroot() API → <jbroot>/Library/
+PreferenceBundles/…，字面量兜底），加载结果记 .prefs.diag（`settings: Prefs bundle 已加载/…`）。
+③桌宠菜单删「协议/回复字数/实现引擎」三行（一次设置项归设置面板；tag 处理逻辑保留无害）；
+菜单剩：皮肤/联网搜索/聊天记录管理 + 折叠高级行。
+④皮肤行从 Appearance.plist 删除（桌宠长按菜单专属）；页改名「外观与动作」（Root.plist
+链接同步改名）。
+⑤首开竞争消除：Prefs.mm 加 NSBundle `load`/`loadAndReturnError:` 钩子——官方
+DFYPrefs.bundle 加载完成瞬间同步挂 rebuild 钩子（bundle load 返回时类已注册，viewDidLoad
+必经钩子）；0.5s 轮询降级为兜底。diag 特征行：`install: NSBundle.loadAndReturnError: 已挂`
+/ `install: 官方 Prefs bundle 加载即挂` / `重构：官方 9 节 → N 节（调校 X 项，去重 action Y）`。
+**验收（build.65 装机）**：设置主列表应只剩「大肥鱼Pet」一个入口；进面板即见重构布局
+（首次打开也应直接生效）；AI 增强节在行为节后；底部「调校」节；桌宠长按菜单 AI 增强
+节剩 皮肤/联网搜索/聊天记录管理/更多设置；设置面板「外观与动作」页只剩 Claude 全量动作。
+
 **C2-fix v4 定案（2026-12-18，build.62 实机 diag 证据 + 反编译定谳；build.64 就绪待装机，run 50235654416）**：
 build.62（v3）实机 diag 只有 loaded/install 两行、点进「大肥鱼Pet」仍只有原版开关、无任何
 注入日志——结合 `analysis/minis-dafeiyupet-172/work/decompiled_prefs.c` 定谳：
