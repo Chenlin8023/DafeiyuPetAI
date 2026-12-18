@@ -21,12 +21,15 @@
 //  · 关于节并入：「大肥鱼 AI 增强」信息行（版本 / 当前配置 / 日志路径）
 //  · 根面板不再有独立「AI 增强」节，也不再有任何子页 / plist
 //  · 键值写官方域；主 dylib 读官方域优先、自己域兜底（DafeiyuPetAI.m DPYPref）
+//  · 我们自己的文字行（回复字数上限 / 上下文轮数）编辑页只留页眉「保存」
 // ============================================================
 
 static NSString *const kDFYAISectionMark = @"AI 增强";      // 供应商页里我们那一节的标题
 static NSString *const kDFYAIAboutTitle  = @"大肥鱼 AI 增强";
 
-// ---- Settings 进程诊断日志 ----
+// ---- Settings 进程诊断日志（追加式；超过 256 KB 从头写）----
+static const unsigned long long kPrefDiagMaxBytes = 262144;
+
 static void PrefDiag(NSString *line) {
     @try {
         NSString *stamp = [NSDateFormatter localizedStringFromDate:[NSDate date]
@@ -34,6 +37,10 @@ static void PrefDiag(NSString *line) {
                                                         timeStyle:NSDateFormatterMediumStyle];
         NSString *out = [NSString stringWithFormat:@"[%@] %@\n", stamp, line];
         NSString *path = @"/var/mobile/Library/Preferences/.dafeiyupetai.prefs.diag";
+        unsigned long long size = [[[NSFileManager defaultManager] attributesOfItemAtPath:path error:NULL] fileSize];
+        if (size > kPrefDiagMaxBytes) {
+            [@"…日志超过 256 KB，从头重写\n" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        }
         NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:path];
         if (!fh) {
             [out writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
@@ -43,6 +50,19 @@ static void PrefDiag(NSString *line) {
             [fh closeFile];
         }
     } @catch (NSException *e) {}
+}
+
+/// 一次性日志：同一 tag 只写第一次。rebuild 每次都会走到的成功 / 跳过行用它，
+/// 否则每进一次面板就追加一行（build.66 实机的刷屏）；异常行照常走 PrefDiag。
+static void PrefDiagOnce(NSString *tag, NSString *(^line)(void)) {
+    static NSMutableSet *seen;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ seen = [NSMutableSet set]; });
+    @synchronized (seen) {
+        if ([seen containsObject:tag]) return;
+        [seen addObject:tag];
+    }
+    PrefDiag(line());
 }
 
 // 官方类编译期不可见 → 全部运行期消息
@@ -330,10 +350,12 @@ static BOOL DFYAI_Restructure(id vc) {
     DFYAI_Set(vc, "setSections:", all);
     DFYAI_Reload(vc);
 
-    PrefDiag([NSString stringWithFormat:
-        @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：聊天 2 / 调校 1 / 关于 %ld（v6）",
-        (unsigned long)sections.count, (unsigned long)all.count,
-        (unsigned long)tuningItems.count, (long)droppedActions, aboutSec ? 1L : 0L]);
+    PrefDiagOnce(@"restructure", ^NSString *{
+        return [NSString stringWithFormat:
+            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：聊天 2 / 调校 1 / 关于 %ld（v6）",
+            (unsigned long)sections.count, (unsigned long)all.count,
+            (unsigned long)tuningItems.count, (long)droppedActions, aboutSec ? 1L : 0L];
+    });
     return YES;
 }
 
@@ -351,13 +373,15 @@ static BOOL DFYAI_InjectProviderPage(id vc) {
             DFYAI_SwitchItem(@"联网搜索", @"回复前先检索网页，适合时效性问题", @"webSearch"),
             DFYAI_ChoiceItem(@"协议格式", @"Chat Completions（通用） / Responses（OpenAI 新接口）",
                              @"protocol", @[@"Chat Completions", @"Responses"]),
-            DFYAI_TextItem(@"回复字数上限", @"16–8192；留空使用默认值", @"maxTokens", @"420"),
+            DFYAI_TextItem(@"回复字数上限", @"16–8192；留空使用默认值", @"maxTokens", @"4096"),
         ]);
     NSMutableArray *all = [sections mutableCopy];
     [all addObject:ours];
     DFYAI_Set(vc, "setSections:", all);
     DFYAI_Reload(vc);
-    PrefDiag(@"供应商页：并入 3 项（联网 / 协议 / 字数）（v6）");
+    PrefDiagOnce(@"provider-inject", ^NSString *{
+        return @"供应商页：并入 3 项（联网 / 协议 / 字数）（v6）";
+    });
     return YES;
 }
 
@@ -365,12 +389,15 @@ static BOOL DFYAI_InjectProviderPage(id vc) {
 
 static IMP g_orig_rebuild = NULL;
 static IMP g_orig_providerRebuild = NULL;
+static IMP g_orig_textLayout = NULL;
 
 static void DFYAI_HookedRebuild(id self, SEL _cmd) {
     if (g_orig_rebuild) ((void (*)(id, SEL))g_orig_rebuild)(self, _cmd);
     @try {
         if (!DFYAI_Restructure(self)) {
-            PrefDiag(@"v6 重构跳过：sections 缺失或非根控制器（官方面板不受影响）");
+            PrefDiagOnce(@"restructure-skip", ^NSString *{
+                return @"v6 重构跳过：sections 缺失或非根控制器（官方面板不受影响）";
+            });
         }
     } @catch (NSException *e) {
         PrefDiag([NSString stringWithFormat:@"v6 重构异常：%@（官方面板不受影响）", e]);
@@ -383,6 +410,55 @@ static void DFYAI_HookedProviderRebuild(id self, SEL _cmd) {
         DFYAI_InjectProviderPage(self);
     } @catch (NSException *e) {
         PrefDiag([NSString stringWithFormat:@"v6 供应商页并入异常：%@", e]);
+    }
+}
+
+// ---- 文字编辑页（DFYTextController）：我们自己的键只留页眉右侧「保存」 ----
+// 官方 viewDidLoad 无条件造两个保存控件——页内 120×44 的 UIButton 与导航栏 UIBarButtonItem，
+// 指向同一个 save；viewDidLayoutSubviews 以页内按钮的底边（+16）为基准排下面的说明文字。
+// 这里在官方布局跑完之后把页内按钮移出视图层级，说明文字改以输入卡片底边为基准。
+// 只动我们自己的键（用户 2026-12-19 定案：删页内、留页眉）；官方文字页原样。
+
+static NSSet *DFYAI_HeaderOnlySaveKeys(void) {
+    static NSSet *s;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ s = [NSSet setWithObjects:@"maxTokens", @"ctxRounds", nil]; });
+    return s;
+}
+
+static void DFYAI_HookedTextLayout(id self, SEL _cmd) {
+    if (g_orig_textLayout) ((void (*)(id, SEL))g_orig_textLayout)(self, _cmd);
+    @try {
+        id key = DFYAI_Get(self, "prefKey");
+        if (![key isKindOfClass:[NSString class]] || ![DFYAI_HeaderOnlySaveKeys() containsObject:key]) return;
+        // 卡片编辑器分支（dfy_usesCardEditor）没有页内按钮、布局自成一套，不碰
+        SEL usesCard = sel_registerName("dfy_usesCardEditor");
+        if ([self respondsToSelector:usesCard] &&
+            ((BOOL (*)(id, SEL))objc_msgSend)(self, usesCard)) return;
+        UIView *button = DFYAI_Get(self, "saveButton");
+        if ([button isKindOfClass:[UIView class]] && button.superview) {
+            [button removeFromSuperview];
+            PrefDiagOnce([NSString stringWithFormat:@"text-page-%@", key], ^NSString *{
+                return [NSString stringWithFormat:@"文字页：已移除页内保存，只留页眉保存（key=%@）", key];
+            });
+        }
+        UIView *v = DFYAI_Get(self, "view");
+        UIView *card = DFYAI_Get(self, "card");
+        UILabel *note = DFYAI_Get(self, "noteLabel");
+        if (![v isKindOfClass:[UIView class]] || ![card isKindOfClass:[UIView class]] ||
+            ![note isKindOfClass:[UILabel class]]) return;
+        // 几何照抄官方 viewDidLayoutSubviews，只把基准从按钮底边换成卡片底边
+        CGRect safe = v.safeAreaLayoutGuide.layoutFrame;
+        CGRect cardFrame = card.frame;
+        CGFloat x = CGRectGetMinX(safe) + 16.0;
+        CGFloat w = MAX(0.0, CGRectGetWidth(safe) - 32.0);
+        CGFloat y = CGRectGetMaxY(cardFrame) + 16.0;
+        CGFloat h = CGRectGetMaxY(safe) - y;
+        if (h > 100.0) h = 100.0;
+        if (h < 0.0) h = 0.0;
+        note.frame = CGRectMake(x, y, w, h);
+    } @catch (NSException *e) {
+        PrefDiag([NSString stringWithFormat:@"文字页布局异常：%@", e]);
     }
 }
 
@@ -401,6 +477,19 @@ static BOOL DFYAI_InstallHooks(void) {
         if (m) {
             g_orig_providerRebuild = method_setImplementation(m, (IMP)DFYAI_HookedProviderRebuild);
             PrefDiag(@"install: hook DFYAISettingsPage.rebuild 已挂（v6 供应商页）");
+        }
+    }
+    if (!g_orig_textLayout) {
+        Class text = objc_getClass("DFYTextController");
+        SEL layoutSel = sel_registerName("viewDidLayoutSubviews");
+        Method m = text ? class_getInstanceMethod(text, layoutSel) : NULL;
+        // 只挂 DFYTextController 自己覆写的那份；继承自父类的方法不能动（会波及全部 PSViewController）
+        if (m && m != class_getInstanceMethod(class_getSuperclass(text), layoutSel)) {
+            g_orig_textLayout = method_getImplementation(m);
+            method_setImplementation(m, (IMP)DFYAI_HookedTextLayout);
+            PrefDiag(@"install: hook DFYTextController.viewDidLayoutSubviews 已挂（页内保存移除）");
+        } else {
+            PrefDiag(@"install 提示：DFYTextController 未覆写 viewDidLayoutSubviews，页内保存未处理");
         }
     }
     return YES;
