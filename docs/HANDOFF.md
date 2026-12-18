@@ -361,6 +361,11 @@ Prefs **auth 157 / plain 0**。动了主 dylib 与引擎 → **必须注销**。
 **验收（装机后，需注销）**：①chat 长回复不再触顶（上限 65536）；②推理强度点选 `high` → mirror request
 出现 `"reasoning_effort":"high"`；故意点一个不支持的档位 → 422 后日志出现
 `推理强度：服务端档位表 …`（学全），再点选合法档位恢复；③轮数 / 触发条数行显示新副标题。
+产物：`_ci/artifact-catalog/DafeiyuPetAI-0.2.0-1+build.72/com.chenlin8023.dafeiyupetai_0.2.0-1+build.72_iphoneos-arm64e.deb`，
+sha256 `08254c19584607d548006f757056bfc82a6385f64469f1eb3eda0936ace091bc`；build.71 备份在 `_ci/prev-build.71/`。
+**门禁（2026-12-20）**：CI run 50389934485 绿；verify 0 MISSING（isa 主 dylib **auth 488 / plain 0**、
+Prefs **auth 171 / plain 0**）。已知无害残留：旧强度校验文案「如 low / high / max」还在二进制里
+（文本行改弹窗后成死分支，清理随批次 3）。
 
 **C3 v6 真重构（2026-12-18，build.66，用户否决 v5「拼凑」后定案）**：用户三条：①「联网与记忆」
 内「分类设置」三链接与外层三子页重复；②一个设置只出现一次——设置面板 = 一次性配置，
