@@ -21,7 +21,13 @@
 //  · 关于节并入：「大肥鱼 AI 增强」信息行（版本 / 当前配置 / 日志路径）
 //  · 根面板不再有独立「AI 增强」节，也不再有任何子页 / plist
 //  · 键值写官方域；主 dylib 读官方域优先、自己域兜底（DafeiyuPetAI.m DPYPref）
-//  · 我们自己的文字行（回复字数上限 / 上下文轮数）编辑页只留页眉「保存」
+//  · 我们自己的文字行（回复字数上限 / 上下文轮数 / 压缩参数）编辑页只留页眉「保存」
+// v6.1（2026-12-19，用户实机反馈三项入口缺失）：
+//  · v6 曾把 上下文轮数/自动压缩 以 items 级插入聊天节——模型层成立（重构日志「聊天 2」）
+//    但实机未渲染（根面板数据源活读 sections，机制未定谳）→ 改为独立成节「记忆与上下文」，
+//    节级改动在两处面板都实测渲染过（供应商页追加节 / v5 调校节）
+//  · 新增 压缩触发条数（默认 6，0=只手动）/ 压缩规则补充（追加进压缩请求）
+//  · 新增「桌宠皮肤」节（action + 弹窗切换，写自己域 skin 键，注销后生效）
 // ============================================================
 
 static NSString *const kDFYAISectionMark = @"AI 增强";      // 供应商页里我们那一节的标题
@@ -117,6 +123,16 @@ static NSInteger DFYAI_Int(NSString *key, NSInteger fallback) {
     return fallback;
 }
 
+/// 与 DFYAI_Int 的差别：0 是合法值（压缩触发条数 0 = 只手动、上下文轮数 0 = 不截断）
+static NSInteger DFYAI_IntAllowZero(NSString *key, NSInteger fallback) {
+    id v = DFYAI_Pref(key);
+    if ([v respondsToSelector:@selector(integerValue)]) return [v integerValue];
+    return fallback;
+}
+
+// ---- 自己域（皮肤键等只归插件的键；主 dylib DPYSkinPref 读的就是这个域）----
+static NSString * const kOwnDomain = @"com.chenlin8023.dafeiyupetai";
+
 static NSInteger DFYAI_ChoiceIndex(NSString *key, NSInteger fallback, NSString *legacyYes) {
     id v = DFYAI_Pref(key);
     if ([v isKindOfClass:[NSNumber class]]) return [(NSNumber *)v integerValue];   // 官方面板写的索引
@@ -202,14 +218,14 @@ static NSString *DFYAI_AboutSubtitle(void) {
 
 static NSString *DFYAI_AboutBody(void) {
     return [NSString stringWithFormat:
-            @"引擎：%@（排障可切原版）\n协议：%@\n联网搜索：%@　自动记忆压缩：%@\n上下文：%@　回复字数上限：%@\n皮肤：%@（桌宠长按菜单切换）\n\n日志：/var/mobile/Library/Preferences/.dafeiyupetai.diag",
+            @"引擎：%@（排障可切原版）\n协议：%@\n联网搜索：%@　自动记忆压缩：%@\n上下文：%@　回复字数上限：%@\n皮肤：%@（设置或桌宠菜单切换）\n\n日志：/var/mobile/Library/Preferences/.dafeiyupetai.diag",
             DFYAI_ChoiceIndex(@"engine", 0, @"original") == 1 ? @"原版 DFYAI（纯文本）" : @"复原引擎（多协议 / 图片 / 联网）",
             DFYAI_ChoiceIndex(@"protocol", 0, @"responses") == 1 ? @"Responses" : @"Chat Completions",
             DFYAI_Bool(@"webSearch", YES) ? @"开" : @"关",
             DFYAI_Bool(@"autoCompress", YES) ? @"开" : @"关",
-            DFYAI_Int(@"ctxRounds", 6) > 0 ? [NSString stringWithFormat:@"%ld 轮", (long)DFYAI_Int(@"ctxRounds", 6)] : @"全部",
+            DFYAI_IntAllowZero(@"ctxRounds", 6) > 0 ? [NSString stringWithFormat:@"%ld 轮", (long)DFYAI_IntAllowZero(@"ctxRounds", 6)] : @"不截断",
             DFYAI_Int(@"maxTokens", 4096) > 0 ? [NSString stringWithFormat:@"%ld", (long)DFYAI_Int(@"maxTokens", 4096)] : @"默认",
-            @"桌宠长按菜单 → AI 增强"];
+            @"设置「桌宠皮肤」节或桌宠长按菜单"];
 }
 
 static id DFYAI_AboutItem(id rootVC) {
@@ -227,6 +243,87 @@ static id DFYAI_AboutItem(id rootVC) {
     };
     DFYAI_Set(it, "setHandler:", [handler copy]);
     return it;
+}
+
+// ---- 记忆与上下文节（v6.1：独立成节；压缩参数与轮数都在这里，聊天节不再插入）----
+
+static id DFYAI_MemorySection(void) {
+    NSInteger threshold = DFYAI_IntAllowZero(@"compressThreshold", 6);
+    NSString *ruleNote = threshold > 0
+        ? [NSString stringWithFormat:
+           @"窗口外旧对话攒够 %ld 条自动压成要点；已压缩部分不再随请求，要点以摘要形式常驻。"
+           "桌宠长按菜单可「立即压缩记忆」。", (long)threshold]
+        : @"已关闭自动（触发条数为 0），仅桌宠长按菜单手动「立即压缩记忆」。";
+    return DFYAI_Section(@"记忆与上下文",
+        @"压缩不丢记忆：窗口外的旧对话压成要点后仍随每次请求发送。模型上下文再大，"
+        "全量发送也可能撞本插件的请求体上限，窗口与摘要是两层保险。",
+        @[
+            DFYAI_SwitchItem(@"自动记忆压缩", ruleNote, @"autoCompress"),
+            DFYAI_TextItem(@"压缩触发条数", @"攒够多少条窗口外旧对话才压缩；0 = 只手动", @"compressThreshold", @"6"),
+            DFYAI_TextItem(@"压缩规则补充", @"追加给压缩模型的额外要求，与默认规则冲突时以这里为准；留空用默认",
+                           @"compressRules", @"如：保留所有偏好与禁忌"),
+            DFYAI_TextItem(@"上下文轮数", @"随请求携带最近 N 轮；0 或留空 = 不截断", @"ctxRounds", @"6"),
+        ]);
+}
+
+// ---- 桌宠皮肤节（v6.1：入口回设置；写自己域 skin 键，与主 dylib DPYSkinPref / 桌宠菜单同键）----
+
+static NSString *DFYAI_SkinPrefValue(void) {
+    id v = (__bridge_transfer id)CFPreferencesCopyAppValue(CFSTR("skin"), (__bridge CFStringRef)kOwnDomain);
+    if ([v isKindOfClass:[NSString class]] && [(NSString *)v length]) {
+        NSString *s = [(NSString *)v stringByTrimmingCharactersInSet:
+                       [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if ([s caseInsensitiveCompare:@"claude"] == NSOrderedSame) return @"claude";
+    }
+    return @"off";
+}
+
+static id DFYAI_SkinItem(id rootVC) {
+    id it = DFYAI_Item(@"桌宠皮肤", @"action", nil);
+    __weak id weakItem = it;
+    __weak id weakRoot = rootVC;
+    void (^refresh)(void) = ^{
+        id live = weakItem;
+        if (!live) return;
+        DFYAI_Set(live, "setSubtitle:",
+                  ([DFYAI_SkinPrefValue() isEqualToString:@"claude"] ? @"Claude（点按切换）" : @"鲸鱼娘（点按切换）"));
+        id r = weakRoot;
+        if (r) DFYAI_Reload(r);
+    };
+    void (^handler)(void) = ^{
+        id root = weakRoot;
+        if (!root) return;
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"桌宠皮肤"
+            message:@"改动注销后生效；桌宠长按菜单也可切换。皮肤负载未安装时按鲸鱼娘显示。"
+                                                             preferredStyle:UIAlertControllerStyleAlert];
+        void (^pick)(NSString *) = ^(NSString *write) {
+            NSString *value = write;
+            CFPreferencesSetAppValue(CFSTR("skin"), (__bridge CFStringRef)value, (__bridge CFStringRef)kOwnDomain);
+            CFPreferencesAppSynchronize((__bridge CFStringRef)kOwnDomain);
+            PrefDiag([NSString stringWithFormat:@"设置：桌宠皮肤 → %@（注销后生效）", value]);
+            refresh();
+        };
+        [alert addAction:[UIAlertAction actionWithTitle:@"鲸鱼娘（默认）"
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(__unused UIAlertAction *a) { pick(@"off"); }]];
+        [alert addAction:[UIAlertAction actionWithTitle:@"Claude 皮肤"
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(__unused UIAlertAction *a) { pick(@"claude"); }]];
+        [alert addAction:[UIAlertAction actionWithTitle:@"取消"
+                                                  style:UIAlertActionStyleCancel handler:nil]];
+        ((void (*)(id, SEL, id, BOOL, id))objc_msgSend)(root, sel_registerName("presentViewController:animated:completion:"),
+                                                        alert, YES, nil);
+    };
+    DFYAI_Set(it, "setSubtitle:",
+              ([DFYAI_SkinPrefValue() isEqualToString:@"claude"] ? @"Claude（点按切换）" : @"鲸鱼娘（点按切换）"));
+    DFYAI_Set(it, "setHandler:", [handler copy]);
+    return it;
+}
+
+static id DFYAI_SkinSection(id rootVC) {
+    return DFYAI_Section(@"桌宠皮肤",
+        @"改动注销后生效；桌宠长按菜单也可切换；皮肤负载未安装时按鲸鱼娘显示。",
+        @[DFYAI_SkinItem(rootVC)]);
 }
 
 // ---- 根面板重构 ----
@@ -247,14 +344,6 @@ static NSSet *DFYAI_TuningKeys(void) {
     return s;
 }
 
-/// 在节的 items 里找到第一个 action 行的位置（官方习惯：开关在前、动作在后）
-static NSUInteger DFYAI_FirstActionIndex(NSArray *items) {
-    for (NSUInteger i = 0; i < items.count; i++) {
-        if (DFYAI_Is(items[i], "kind", @"action")) return i;
-    }
-    return items.count;
-}
-
 static BOOL DFYAI_Restructure(id vc) {
     // 只处理官方面板根控制器；子页（供应商页 / 聊天样式页等）各有自己的 rebuild
     if (object_getClass(vc) != objc_getClass("DFYRootListController")) return NO;
@@ -271,7 +360,7 @@ static BOOL DFYAI_Restructure(id vc) {
     NSMutableArray *kept = [NSMutableArray array];
     NSMutableArray *tuningItems = [NSMutableArray array];
     NSMutableArray *enableItems = [NSMutableArray array];
-    id behaviorSec = nil, chatSec = nil, aboutSec = nil, tuningSec = nil;
+    id behaviorSec = nil, aboutSec = nil, tuningSec = nil;
     NSMutableSet *seenActionTitles = [NSMutableSet set];
     NSInteger droppedActions = 0;
 
@@ -279,7 +368,7 @@ static BOOL DFYAI_Restructure(id vc) {
         NSArray *items = DFYAI_Get(sec, "items");
         if (![items isKindOfClass:[NSArray class]]) { [kept addObject:sec]; continue; }
         NSMutableArray *stay = [NSMutableArray array];
-        BOOL hasEnabled = NO, hasTouch = NO, hasChatKey = NO, hasAbout = NO;
+        BOOL hasEnabled = NO, hasTouch = NO, hasAbout = NO;
         for (id item in items) {
             id key = DFYAI_Get(item, "key");
             // ① 低频 key → 调校节
@@ -297,7 +386,6 @@ static BOOL DFYAI_Restructure(id vc) {
             }
             if (DFYAI_Is(item, "key", @"Enabled")) hasEnabled = YES;
             if (DFYAI_Is(item, "key", @"TouchEnabled")) hasTouch = YES;
-            if (DFYAI_Is(item, "key", @"ChatMiniComposerEnabled")) hasChatKey = YES;
             if (DFYAI_Is(item, "kind", @"about")) hasAbout = YES;
             [stay addObject:item];
         }
@@ -308,16 +396,8 @@ static BOOL DFYAI_Restructure(id vc) {
         }
         if (stay.count == 0) continue;
         if (hasTouch) behaviorSec = sec;
-        if (hasChatKey) chatSec = sec;
         if (hasAbout) aboutSec = sec;
-        if (hasChatKey) {
-            // ③ 聊天节：并入上下文轮数 / 自动记忆压缩（放在第一个 action 行之前）
-            NSUInteger at = DFYAI_FirstActionIndex(stay);
-            [stay insertObject:DFYAI_TextItem(@"上下文轮数", @"携带最近 N 轮对话；0 = 不截断", @"ctxRounds", @"6")
-                        atIndex:at];
-            [stay insertObject:DFYAI_SwitchItem(@"自动记忆压缩", @"旧对话超出窗口后压成要点，记忆不失联", @"autoCompress")
-                        atIndex:at + 1];
-        }
+        if (stay.count != items.count) DFYAI_Set(sec, "setItems:", stay);
         if (hasAbout) {
             // ④ 关于节：并入增强信息行
             [stay addObject:DFYAI_AboutItem(vc)];
@@ -340,19 +420,39 @@ static BOOL DFYAI_Restructure(id vc) {
                               @"AI 实现引擎、物理引擎、语音识别、事件音乐、缩放透明度与录音参数收拢于此；常用开关都在上面的分组里。",
                               tuneAll);
 
+    // 记忆与上下文、桌宠皮肤：紧跟行为节（老「基础」组的位置）；调校仍紧挨关于节之前
+    id memorySec = DFYAI_MemorySection();
+    id skinSec = DFYAI_SkinSection(vc);
     NSMutableArray *all = [NSMutableArray array];
+    BOOL placed = NO;
     for (id sec in kept) {
-        if (sec == aboutSec && tuningSec) [all addObject:tuningSec];   // 调校紧挨关于节之前
         [all addObject:sec];
+        if (sec == behaviorSec) {
+            [all addObject:memorySec];
+            [all addObject:skinSec];
+            placed = YES;
+        }
+        if (sec == aboutSec && tuningSec) [all addObject:tuningSec];
     }
+    if (!placed) { [all insertObject:skinSec atIndex:0]; [all insertObject:memorySec atIndex:0]; }
     if (tuningSec && !aboutSec) [all addObject:tuningSec];
 
     DFYAI_Set(vc, "setSections:", all);
     DFYAI_Reload(vc);
 
+    // 结构 dump：模型层看起来都对、实机却可能不渲染（v6 的聊天节 items 插入）——
+    // 下一轮装机日志拿这行跟界面逐节比对，直接定谳渲染问题在哪一层
+    NSMutableString *dump = [NSMutableString stringWithString:@"结构："];
+    for (id sec in all) {
+        NSArray *its = DFYAI_Get(sec, "items");
+        [dump appendFormat:@"%@(%lu) ", DFYAI_Get(sec, "title") ?: @"?",
+         (unsigned long)([its isKindOfClass:[NSArray class]] ? [(NSArray *)its count] : 0)];
+    }
+    PrefDiagOnce(@"structure", ^NSString *{ return dump; });
+
     PrefDiagOnce(@"restructure", ^NSString *{
         return [NSString stringWithFormat:
-            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：聊天 2 / 调校 1 / 关于 %ld（v6）",
+            @"重构：官方 %lu 节 → %lu 节（调校 %lu 项，去重 action %ld）+ 并入：记忆 4 / 皮肤 1 / 调校 1 / 关于 %ld（v6.1）",
             (unsigned long)sections.count, (unsigned long)all.count,
             (unsigned long)tuningItems.count, (long)droppedActions, aboutSec ? 1L : 0L];
     });
@@ -380,7 +480,7 @@ static BOOL DFYAI_InjectProviderPage(id vc) {
     DFYAI_Set(vc, "setSections:", all);
     DFYAI_Reload(vc);
     PrefDiagOnce(@"provider-inject", ^NSString *{
-        return @"供应商页：并入 3 项（联网 / 协议 / 字数）（v6）";
+        return @"供应商页：并入 3 项（联网 / 协议 / 字数）（v6.1）";
     });
     return YES;
 }
@@ -551,7 +651,7 @@ static void DFYAI_Poll(int attempt) {
 
 __attribute__((constructor))
 static void DFYAI_Init(void) {
-    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C3 注入器 v6：增强设置并入官方面板）");
+    PrefDiag(@"loaded: DafeiyuPetAIPrefs（C3 注入器 v6.1：记忆与上下文独立成节 + 皮肤入口）");
     dispatch_async(dispatch_get_main_queue(), ^{
         DFYAI_InstallBundleHooks();
         DFYAI_Poll(0);

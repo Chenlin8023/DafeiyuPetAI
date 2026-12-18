@@ -106,7 +106,8 @@ static BOOL DPYKeyIsShared(NSString *key) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         s = [NSSet setWithObjects:@"protocol", @"engine", @"maxTokens",
-                                 @"webSearch", @"autoCompress", @"ctxRounds", nil];
+                                 @"webSearch", @"autoCompress", @"ctxRounds",
+                                 @"compressThreshold", @"compressRules", nil];
     });
     return [s containsObject:key];
 }
@@ -1031,11 +1032,12 @@ static void DPYRenderOptions(id panel, NSArray *options) {
 // 原版 DFYAI::request:history:complete: 写死只带末 12 条历史（6 轮）。
 // 复原引擎已开放 maxHistoryItems（0=不限）与 memoryPrefix（{role,content} 摘要前缀）。
 // 本节：
-//   · ctxRounds pref：6/12/20/50/全部(0)，长按菜单循环
-//   · 自动压缩：窗口外旧消息 ≥ 上次压缩后新增 6 条时，后台调 AI 生成要点摘要，
-//     缓存 .dafeiyupetai.memory.json {summary, srcCount, updatedAt}；请求组装时作为
-//     system 前缀注入，让旧对话以要点形式继续生效
-//   · 菜单可手动触发压缩 / 开关自动压缩 / 打开聊天记录管理视图
+//   · ctxRounds pref：随请求携带的轮数，0 = 不截尾；设置面板「记忆与上下文」节可填
+//   · 自动压缩：窗口外旧消息 ≥ 上次压缩后新增「压缩触发条数」条（默认 6，0 = 只手动）时，
+//     后台调 AI 生成要点摘要，缓存 .dafeiyupetai.memory.json {summary, srcCount, updatedAt}；
+//     请求组装时作为 system 前缀注入，让旧对话以要点形式继续生效
+//   · compressRules pref：用户追加给压缩模型的额外要求（设置面板可填，留空用默认）
+//   · 桌宠菜单可手动触发压缩 / 打开聊天记录管理视图（压缩开关与参数已归设置面板）
 
 static NSInteger DPYCtxRoundsPref(void) {
     id value = DPYPref(@"ctxRounds");
@@ -1095,6 +1097,22 @@ static NSString *DPYMemoryTranscript(NSArray<NSDictionary *> *older) {
 
 static BOOL g_memCompressing = NO;
 
+static NSInteger DPYCompressThreshold(void) {
+    id value = DPYPref(@"compressThreshold");
+    if ([value respondsToSelector:@selector(longLongValue)]) {
+        return (NSInteger)[(NSNumber *)value longLongValue];
+    }
+    return 6;   // 用户 2026-12-19：触发条数可自行填写；0 = 不自动压缩（只手动）
+}
+
+static NSString *_Nullable DPYCompressRules(void) {
+    id value = DPYPref(@"compressRules");
+    if (![value isKindOfClass:[NSString class]]) return nil;
+    NSString *trimmed = [(NSString *)value stringByTrimmingCharactersInSet:
+                         [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    return trimmed.length ? trimmed : nil;
+}
+
 static void DPYCompressMemory(NSArray<NSDictionary *> *older, BOOL manual) {
     if (g_memCompressing) {
         if (manual) dsm_status(@"记忆压缩：已有一次压缩在进行，请稍候");
@@ -1106,11 +1124,16 @@ static void DPYCompressMemory(NSArray<NSDictionary *> *older, BOOL manual) {
         return;
     }
     g_memCompressing = YES;
-    dsm_status([NSString stringWithFormat:@"记忆压缩：开始（%lu 条旧对话）", (unsigned long)older.count]);
+    NSString *rules = DPYCompressRules();
+    dsm_status([NSString stringWithFormat:@"记忆压缩：开始（%lu 条旧对话%@）",
+                (unsigned long)older.count, rules ? @"，含自定义规则" : @""]);
     NSString *prompt = [NSString stringWithFormat:
         @"把以下与桌宠的早期对话压缩成简洁的中文要点备忘，保留：人名、称呼、主人的偏好与习惯、"
         "约定或承诺、未完成的话题。控制在 300 字内，用「- 」列表。"
         "直接输出要点正文，不要输出 JSON 选项，不要寒暄：\n\n%@", transcript];
+    if (rules) {
+        prompt = [prompt stringByAppendingFormat:@"\n\n主人补充的压缩规则（与上面冲突时以主人的为准）：\n%@", rules];
+    }
 
     DFYAICompat *ai = [[DFYAICompat alloc] init];
     ai.protocolOverride = DPYProtocolPref();
@@ -1138,7 +1161,7 @@ static void DPYCompressMemory(NSArray<NSDictionary *> *older, BOOL manual) {
 
 /// 请求组装前调用：按记忆压缩进度裁掉已压缩旧对话 + 按窗口截尾，返回「本次实际发送」的历史。
 /// 裁剪全部在此完成：引擎侧 maxHistoryItems 置 0，不再二次截断。
-/// 同时设置 ai.memoryPrefix（摘要前缀），并按需触发自动压缩（窗口外未压缩条数 ≥ 6）。
+/// 同时设置 ai.memoryPrefix（摘要前缀），并按需触发自动压缩（窗口外未压缩条数 ≥ 压缩触发条数）。
 ///
 /// build.46 定案：build.45 只是把摘要加进了 system 前缀，被压缩的原始对话依旧整段发给
 /// 模型（token 双倍浪费）；srcCount 表示「存档前 srcCount 条已进摘要」，这些条目从此舍弃。
@@ -1172,10 +1195,11 @@ static NSArray<NSDictionary *> *DPYApplyContextPolicy(DFYAICompat *ai, NSArray *
                     window ? [NSString stringWithFormat:@"%ld 轮", (long)rounds] : @"不限"]);
     }
 
-    // ③ 自动压缩：窗口外且未压缩的条数 ≥ 6 才触发（相对上次 srcCount 的增量门槛）
-    if (DPYAutoCompressOn() && window > 0 && items.count > window) {
+    // ③ 自动压缩：窗口外且未压缩条数 ≥ 压缩触发条数（默认 6，0 = 不自动）才触发
+    NSInteger threshold = DPYCompressThreshold();
+    if (DPYAutoCompressOn() && threshold > 0 && window > 0 && items.count > window) {
         NSArray *older = [items subarrayWithRange:NSMakeRange(0, items.count - window)];
-        if ((NSInteger)older.count >= srcCount + 6) {
+        if ((NSInteger)older.count >= srcCount + threshold) {
             DPYCompressMemory(older, NO);
         }
     }
