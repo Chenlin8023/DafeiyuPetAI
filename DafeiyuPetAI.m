@@ -21,7 +21,8 @@
 //       （App 自己下载→store 落盘，免 Filza 手工放置；filter 增列 com.minis.dafeiyupet）
 //    6. store diag：validatedImports in/out 计数落盘（.dafeiyupetai.diag-app / .diag-sb）
 //    7. 皮肤（Claude）：rootPath 重定向 + 基础包自动安装（代点官方安装按钮）+ 回环包源
-//    8. 桌宠长按菜单「AI 增强」节：桌宠皮肤 / 联网搜索 / 聊天记录管理
+//    8. 桌宠长按菜单「AI 增强」节：桌宠皮肤 / Claude 动作导入 / 聊天记录管理 / 立即压缩 / 清除
+//       （v6：协议 / 引擎 / 字数 / 联网 / 自动压缩 / 上下文全部并入官方设置面板，菜单不再出现）
 //       （协议/引擎/字数等一次设置项已归设置.app 面板，v5 用户定案）
 //
 
@@ -91,20 +92,49 @@ static void dsm_status(NSString *s) {
 }
 
 // ============================================================
-#pragma mark - 偏好（只读写自己的域，绝不碰主包 plist）
+#pragma mark - 偏好（自己的域为主；v6 起并入官方面板的键以官方域为准）
 // ============================================================
 
+/// v6：这些键的设置行已并入官方设置面板（供应商页 / 聊天节 / 调校节），官方
+/// DFYPreferences 把值写进官方域 com.minis.dafeiyupet（choice=NSNumber 索引、
+/// switch=NSNumber bool、text=NSString）。读取顺序：官方域（面板改过即生效）→
+/// 自己的域（老版本写入的值，自然迁移）→ 代码默认值。
+static NSString * const kOfficialDomain = @"com.minis.dafeiyupet";
+
+static BOOL DPYKeyIsShared(NSString *key) {
+    static NSSet *s;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        s = [NSSet setWithObjects:@"protocol", @"engine", @"maxTokens",
+                                 @"webSearch", @"autoCompress", @"ctxRounds", nil];
+    });
+    return [s containsObject:key];
+}
+
 static id _Nullable DPYPref(NSString *key) {
-    return (__bridge_transfer id)CFPreferencesCopyAppValue((__bridge CFStringRef)key,
-                                                           (__bridge CFStringRef)kPrefsDomain);
+    id own = (__bridge_transfer id)CFPreferencesCopyAppValue((__bridge CFStringRef)key,
+                                                             (__bridge CFStringRef)kPrefsDomain);
+    if (DPYKeyIsShared(key)) {
+        CFPreferencesAppSynchronize((__bridge CFStringRef)kOfficialDomain);
+        id official = (__bridge_transfer id)CFPreferencesCopyAppValue((__bridge CFStringRef)key,
+                                                                      (__bridge CFStringRef)kOfficialDomain);
+        if (official) return official;
+    }
+    return own;
+}
+
+/// 官方面板 choice 行写的是索引；自己这边写的是字符串——统一按索引读
+static NSInteger DPYChoiceIndex(NSString *key, NSString *legacySecond) {
+    id value = DPYPref(key);
+    if ([value isKindOfClass:[NSNumber class]]) return [(NSNumber *)value integerValue];
+    if ([value isKindOfClass:[NSString class]] && [(NSString *)value caseInsensitiveCompare:legacySecond] == NSOrderedSame) {
+        return 1;
+    }
+    return 0;
 }
 
 static NSString *DPYProtocolPref(void) {
-    id value = DPYPref(@"protocol");
-    if ([value isKindOfClass:[NSString class]]) {
-        if ([(NSString *)value caseInsensitiveCompare:@"responses"] == NSOrderedSame) return @"responses";
-        if ([(NSString *)value caseInsensitiveCompare:@"chat"] == NSOrderedSame) return @"chat";
-    }
+    if (DPYChoiceIndex(@"protocol", @"responses") == 1) return @"responses";
     // 兼容旧机制：独立文本文件。文件不存在时 content 为 nil，而给 nil 发
     // caseInsensitiveCompare: 返回 0（恰好 == NSOrderedSame）——必须先判 length，否则默认值翻车
     NSString *content = [NSString stringWithContentsOfFile:kLegacyProto
@@ -120,11 +150,7 @@ static NSString *DPYProtocolPref(void) {
 
 /// engine: "mirror"（默认，全部走复原引擎）| "original"（chat 纯文本走原版 DFYAI）
 static NSString *DPYEnginePref(void) {
-    id value = DPYPref(@"engine");
-    if ([value isKindOfClass:[NSString class]] &&
-        [(NSString *)value caseInsensitiveCompare:@"original"] == NSOrderedSame) {
-        return @"original";
-    }
+    if (DPYChoiceIndex(@"engine", @"original") == 1) return @"original";
     return @"mirror";
 }
 
@@ -1974,6 +2000,16 @@ static void DPYSetPref(NSString *key, NSString *value) {
     CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFTypeRef)value,
                              (__bridge CFStringRef)kPrefsDomain);
     CFPreferencesAppSynchronize((__bridge CFStringRef)kPrefsDomain);
+    // v6：并入官方面板的键同步写官方域（类型对齐面板：choice 写索引、其余原样），
+    // 否则设置面板会显示旧值
+    if (DPYKeyIsShared(key)) {
+        id typed = value;
+        if ([key isEqualToString:@"protocol"]) typed = @([value isEqualToString:@"responses"] ? 1 : 0);
+        else if ([key isEqualToString:@"engine"]) typed = @([value isEqualToString:@"original"] ? 1 : 0);
+        CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFTypeRef)typed,
+                                 (__bridge CFStringRef)kOfficialDomain);
+        CFPreferencesAppSynchronize((__bridge CFStringRef)kOfficialDomain);
+    }
 }
 
 // skin 读取顺序：CFPreferences（设置面板 / 长按菜单）→ legacy 文件（Filza 手工切换，同 protocol 约定）
@@ -2592,7 +2628,18 @@ typedef NS_ENUM(NSInteger, DPYMenuTag) {
     DPYMenuTagMore = 0x9009,
     DPYMenuTagWebSearch = 0x900B,
     DPYMenuTagMaxTokens = 0x900C,   // chat 协议回复字数上限（responses 协议不受此限）
+    DPYMenuTagSkinActions = 0x900D, // Claude 皮肤：动作自动导入开关（v6 归桌宠侧）
 };
+
+/// skinActions：Claude 皮肤生效时是否自动批量导入缺失动作（默认开；面板/菜单双类型读）
+static BOOL DPYSkinActionsOn(void) {
+    id value = DPYPref(@"skinActions");
+    if ([value isKindOfClass:[NSNumber class]]) return [(NSNumber *)value boolValue];
+    if ([value isKindOfClass:[NSString class]] && [(NSString *)value length]) {
+        return [(NSString *)value caseInsensitiveCompare:@"off"] != NSOrderedSame;
+    }
+    return YES;
+}
 
 // ------------------------------------------------------------
 // 聊天记录管理视图：宿主窗口内浮动卡片（不用 UIKit modal——SpringBoard 里
@@ -2632,7 +2679,7 @@ static NSInteger const kViewerTagTabMem = 0xDAFE6;
     NSDictionary *mem = DPYMemoryLoad();
     NSString *summary = [mem isKindOfClass:[NSDictionary class]] ? mem[@"summary"] : nil;
     if (![summary isKindOfClass:[NSString class]] || !summary.length) {
-        return @"（未生成记忆摘要）\n\n在长按菜单「更多设置 → 立即压缩记忆」可把窗口外旧对话压成要点。\n"
+        return @"（未生成记忆摘要）\n\n在长按菜单「AI 增强 → 立即压缩记忆」可把窗口外旧对话压成要点。\n"
                @"摘要作为 system 前缀注入后续请求；已压缩的原始对话已从请求中舍弃（不占 token）。";
     }
     NSInteger src = [mem isKindOfClass:[NSDictionary class]]
@@ -2846,6 +2893,10 @@ static void dsm_presentChatViewer(id anchorView, BOOL memoryTab) {
             NSString *next = [DPYSkinPref() isEqualToString:@"claude"] ? @"off" : @"claude";
             DPYSetPref(@"skin", next);
             dsm_status([NSString stringWithFormat:@"菜单：桌宠皮肤 → %@（注销后生效）", next]);
+        } else if (sender.tag == DPYMenuTagSkinActions) {
+            BOOL on = !DPYSkinActionsOn();
+            DPYSetPref(@"skinActions", on ? @"on" : @"off");
+            dsm_status([NSString stringWithFormat:@"菜单：Claude 动作自动导入 → %@", on ? @"开" : @"关"]);
         } else if (sender.tag == DPYMenuTagProtocol) {
             NSString *next = [DPYProtocolPref() isEqualToString:@"responses"] ? @"chat" : @"responses";
             DPYSetPref(@"protocol", next);
@@ -2984,7 +3035,9 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
             }
         }
         ((void (*)(id, SEL, id))objc_msgSend)(menu, sel_registerName("dfy_heading:"), @"AI 增强");
-        BOOL advanced = DPYMenuAdvancedOn();
+        // v6 布局原则（用户定案）：一个设置只出现一次。设置面板 = 一次性配置（协议 /
+        // 引擎 / 字数 / 联网 / 自动压缩 / 上下文）；桌宠菜单只留即时操作与桌宠专属项
+        // （皮肤 / 聊天记录 / 立即压缩 / 清除）。不再有折叠行。
         if (DPYSkinDir()) {
             BOOL claudeNow = [DPYBootSkin() isEqualToString:@"claude"];
             BOOL claudeNext = [DPYSkinPref() isEqualToString:@"claude"];
@@ -2996,26 +3049,16 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
                 skinTitle = [NSString stringWithFormat:@"桌宠皮肤：注销后切换为 %@", claudeNext ? @"Claude" : @"鲸鱼娘"];
             }
             dsm_menu_row(menu, skinTitle, DPYMenuTagSkin);
+            if (claudeNext) {
+                // Claude 皮肤的动作自动导入是皮肤配套项 → 归桌宠侧，仅在选了 Claude 时出现
+                dsm_menu_row(menu, [NSString stringWithFormat:@"Claude 动作自动导入：%@",
+                                    DPYSkinActionsOn() ? @"开" : @"关"], DPYMenuTagSkinActions);
+            }
         }
-        // v5：协议 / 回复字数 / 实现引擎三个一次设置型入口已归设置.app 面板（用户定案），
-        // 菜单不再出现；对应 tag 处理逻辑保留（历史存档菜单回放无害）。
-        dsm_menu_row(menu, [NSString stringWithFormat:@"联网搜索：%@", DPYWebSearchOn() ? @"开" : @"关"],
-                     DPYMenuTagWebSearch);
         dsm_menu_row(menu, @"聊天记录管理", DPYMenuTagChatMgr);
-        if (advanced) {
-            NSInteger rounds = DPYCtxRoundsPref();
-            dsm_menu_row(menu, [NSString stringWithFormat:@"上下文：%@",
-                                rounds > 0 ? [NSString stringWithFormat:@"%ld 轮", (long)rounds] : @"全部"],
-                         DPYMenuTagCtx);
-            dsm_menu_row(menu, [NSString stringWithFormat:@"自动记忆压缩：%@",
-                                DPYAutoCompressOn() ? @"开" : @"关"], DPYMenuTagMemToggle);
-            dsm_menu_row(menu, @"立即压缩记忆", DPYMenuTagMemNow);
-            // 摘要查看入口不单列：聊天记录管理视图里就有双 Tab（build.48 用户定案）
-            dsm_menu_row(menu, @"清除聊天记录与图片", DPYMenuTagClearChat);
-            dsm_menu_row(menu, @"收起高级项 ▲", DPYMenuTagMore);
-        } else {
-            dsm_menu_row(menu, @"更多设置 ▸", DPYMenuTagMore);
-        }
+        dsm_menu_row(menu, @"立即压缩记忆", DPYMenuTagMemNow);
+        // 摘要查看入口不单列：聊天记录管理视图里就有双 Tab（build.48 用户定案）
+        dsm_menu_row(menu, @"清除聊天记录与图片", DPYMenuTagClearChat);
         ((void (*)(id, SEL))objc_msgSend)(menu, sel_registerName("dfy_place"));
     } @catch (NSException *e) {
         DPYDiagLine([NSString stringWithFormat:@"menu append exception: %@", e]);
@@ -3023,56 +3066,13 @@ static void dsm_hooked_menuRebuild(id menu, SEL _cmd) {
 }
 
 // ============================================================
-#pragma mark - C0：官方聊天面板「更多」菜单并入 AI 增强（REVERSE-DOSSIER §4.4/§5.4）
+#pragma mark - C0：官方聊天面板「更多」菜单（v6 起不再追加开关）
 // ============================================================
 //
-// 官方 dfy_more_ 的 UIAlertController 有 9 个动作且全面板唯一使用破坏性样式（清空对话）；
-// 选声音表无破坏性项 → 以「≥8 动作 + 含 style=2」识别 more 菜单，在呈现前追加两行动作。
-// 不自建任何弹窗（SpringBoard modal 禁区），只往官方表里加行，UIAlertAction 自带 copy。
-
-static IMP dsm_orig_presentSheet = NULL;
-
-static void dsm_hooked_presentSheet(id panel, SEL _cmd, id alert, id sender) {
-    @try {
-        if ([(id)alert isKindOfClass:[UIAlertController class]]) {
-            NSUInteger count = 0;
-            BOOL hasDestructive = NO;
-            for (UIAlertAction *act in [(UIAlertController *)alert actions]) {
-                if (act.style == UIAlertActionStyleDestructive) hasDestructive = YES;
-                count++;
-            }
-            if (count >= 8 && hasDestructive) {
-                [(UIAlertController *)alert addAction:
-                    [UIAlertAction actionWithTitle:[NSString stringWithFormat:@"联网搜索：%@",
-                                     DPYWebSearchOn() ? @"开" : @"关"]
-                                      style:UIAlertActionStyleDefault
-                                    handler:^(__unused UIAlertAction *act) {
-                        BOOL on = !DPYWebSearchOn();
-                        DPYSetPref(@"webSearch", on ? @"1" : @"0");
-                        dsm_status([NSString stringWithFormat:@"面板：联网搜索 → %@", on ? @"开" : @"关"]);
-                    }]];
-                [(UIAlertController *)alert addAction:
-                    [UIAlertAction actionWithTitle:[NSString stringWithFormat:@"自动记忆压缩：%@",
-                                     DPYAutoCompressOn() ? @"开" : @"关"]
-                                      style:UIAlertActionStyleDefault
-                                    handler:^(__unused UIAlertAction *act) {
-                        BOOL on = !DPYAutoCompressOn();
-                        DPYSetPref(@"autoCompress", on ? @"1" : @"0");
-                        dsm_status([NSString stringWithFormat:@"面板：自动记忆压缩 → %@", on ? @"开" : @"关"]);
-                    }]];
-                static BOOL sheetLogged = NO;
-                if (!sheetLogged) {
-                    sheetLogged = YES;
-                    DPYDiagLine([NSString stringWithFormat:@"panel sheet hooked: %lu actions, title=%@",
-                                 (unsigned long)count, [(UIAlertController *)alert title]]);
-                }
-            }
-        }
-    } @catch (NSException *e) {
-        DPYDiagLine([NSString stringWithFormat:@"panel sheet hook exception: %@", e]);
-    }
-    ((void (*)(id, SEL, id, id))dsm_orig_presentSheet)(panel, _cmd, alert, sender);
-}
+// build.48–64 曾往官方 dfy_more_ 表（≥8 动作 + 含破坏性项识别）追加「联网搜索 /
+// 自动记忆压缩」两个开关。v6 用户定案「一个设置只出现一次」：这两个开关并入设置面板
+// （供应商页 / 聊天节），面板侧入口随之删除。官方 dfy_presentSheet:sender: 不再挂钩；
+// 识别特征（REVERSE-DOSSIER §4.4/§5.4）保留在此备查。
 
 
 // ============================================================
@@ -3271,9 +3271,7 @@ static void dsm_install(void) {
                                 (IMP)dsm_hooked_baseConfigure, &dsm_orig_baseConfigure);
         pending |= !dsm_swizzle(objc_getClass("DFYPetMenu"), "dfy_rebuild",
                                 (IMP)dsm_hooked_menuRebuild, &dsm_orig_menuRebuild);
-        // C0：官方聊天面板 more 菜单并入 AI 增强开关（识别特征见上方注释）
-        pending |= !dsm_swizzle(objc_getClass("DFYChatPanel"), "dfy_presentSheet:sender:",
-                                (IMP)dsm_hooked_presentSheet, &dsm_orig_presentSheet);
+        // v6：C0 聊天面板 more 菜单的联网/压缩开关已并入设置面板，不再挂钩
         // 官方 dylib 晚到时，configure 可能发生在挂钩之前 → 兜一次起点。
         // 延迟 5 秒再碰 shared：constructor 里提前初始化官方单例的时序风险不值得冒
         static BOOL baseKick = NO;

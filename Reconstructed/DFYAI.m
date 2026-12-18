@@ -131,14 +131,23 @@ static double DFYAIGetDouble(id _Nullable object, const char *selector) {
     return ((double (*)(id, SEL))objc_msgSend)(object, sel_registerName(selector));
 }
 
-// ===== DPYEXT：本增强包自己的偏好（只读，绝不写主包 plist） =====
+// ===== DPYEXT：本增强包自己的偏好（只读；v6 起协议 / 字数以官方域为准） =====
+// 这两个键的设置行已并入官方设置面板（供应商页），官方 DFYPreferences 写进官方域
+// com.minis.dafeiyupet；自己域里的旧值仅作迁移兜底。
 
 static id _Nullable DFYAIOwnPref(NSString *key) {
+    CFPreferencesAppSynchronize(CFSTR("com.minis.dafeiyupet"));
+    id official = (__bridge_transfer id)CFPreferencesCopyAppValue((__bridge CFStringRef)key,
+                                                                  CFSTR("com.minis.dafeiyupet"));
+    if (official) return official;
     return (__bridge_transfer id)CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)kDFYAIProtocolDomain);
 }
 
 static NSString *DFYAIProtocolPreference(void) {
     id value = DFYAIOwnPref(@"protocol");
+    if ([value isKindOfClass:[NSNumber class]]) {           // 官方面板 choice：索引 0=chat 1=responses
+        return [(NSNumber *)value integerValue] == 1 ? @"responses" : @"chat";
+    }
     if ([value isKindOfClass:[NSString class]] && [(NSString *)value caseInsensitiveCompare:@"responses"] == NSOrderedSame) {
         return @"responses";
     }

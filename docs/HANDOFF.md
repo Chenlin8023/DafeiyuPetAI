@@ -192,7 +192,26 @@ Prefs 二进制。**两入口合二为一**：hook 官方 `DFYRootListController
 用户确认官方面板底部可见「大肥鱼 AI 增强」分组。已知局限：官方 bundle 点开才加载 →
 首次打开永远赶不上钩子（第二次 rebuild 起生效）。
 
-**C3 布局重构（2026-12-18，build.65 构建中，run 50242892604）**：用户定案四条
+**C3 v6 真重构（2026-12-18，build.66，用户否决 v5「拼凑」后定案）**：用户三条：①「联网与记忆」
+内「分类设置」三链接与外层三子页重复；②一个设置只出现一次——设置面板 = 一次性配置，
+桌宠菜单 = 即时操作，按使用频率归侧；③增强设置直接并入官方面板（联网/协议进供应商页）。
+v6 改动：Prefs.mm 全重写——不再有独立「AI 增强」节、不再有任何 PSListController 子页
+（Root/Engine/Appearance/Advanced.plist 全删，Info.plist 去 NSPrincipalClass）。改用官方
+DFYMenuItem 直接并入：**供应商页 DFYAISettingsPage.rebuild 单独挂钩** → 追加「AI 增强」节
+（联网搜索 switch / 协议格式 choice / 回复字数上限 text）；**聊天节**（含 ChatMiniComposerEnabled）
+第一个 action 前插 上下文轮数 text / 自动记忆压缩 switch；**调校节**首项 AI 实现引擎 choice；
+**关于节**追加「大肥鱼 AI 增强」action（UIAlert 显版本/配置/日志路径，版本读 dpkg status）。
+键值走官方域：官方 DFYPreferences 写 com.minis.dafeiyupet（choice=NSNumber 索引、switch=bool、
+text=NSString）→ 主 dylib DPYPref / DFYAIOwnPref 改「官方域优先、自己域兜底」，DPYSetPref
+双写（choice 转索引）；DPYChoiceIndex 统一索引/字符串读。桌宠菜单只剩 皮肤 / Claude 动作
+自动导入（仅 Claude 时）/ 聊天记录管理 / 立即压缩记忆 / 清除；C0 聊天面板 more 表的
+联网/压缩两开关一并删除（第三处重复入口）。menuAdvanced 折叠机制退役（键残留无害）。
+diag 预期：`install: hook DFYAISettingsPage.rebuild 已挂（v6 供应商页）`、
+`重构：官方 N 节 → M 节（…）+ 并入：聊天 2 / 调校 1 / 关于 1（v6）`、`供应商页：并入 3 项（v6）`。
+验收：根面板无「AI 增强」节；聊天节多两行、调校节首行 AI 实现引擎、关于节末行「大肥鱼 AI 增强」；
+进「AI 设置」（供应商）页底部见 AI 增强节 3 行；桌宠菜单 4–5 行无开关折叠；改协议后聊天即刻走新协议。
+
+**C3 布局重构（2026-12-18，build.65 实机验证通过，run 50242892604）**：用户定案四条
 （面板太长 / 删重复入口 / 一次设置项归面板 / 换肤归桌宠侧）：
 ①官方面板布局重构（Prefs.mm v5 `DFYAI_Restructure`，数据源与 tag 反查全动态 → 安全）：
 启用节并入行为节首；低频 key（Whisper*/Physics*/EventsMusic/Scale/Alpha/VoiceRecordLimit/
