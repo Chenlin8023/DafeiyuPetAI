@@ -243,7 +243,7 @@ DFYWindow 仅 makeKey/interactiveView/dfyChatActive/dfyMenu 包装（31443–317
 | 4 | 选择声音 | FUN_0002241c→dfy_chooseVoice: | 带 sender（popover 锚点） |
 | 5 | 试听 | FUN_00022458→dfy_previewVoice | |
 | 6 | 停止朗读 | FUN_00022484→dfy_stopVoice | |
-| 7 | 清空对话 | FUN_000224b0 | cancelRequest → messages 清 → field 清 → setBubbleEditing:1 → renderHistory → saveMemory |
+| 7 | **新对话**（破坏性项 style 2；2026-12-20 以 CFString@0x91468 实锤——此前写作「清空对话」是按语义推断的误记） | FUN_000224b0 | cancelRequest → messages 清 → field 清 → setBubbleEditing:1 → renderHistory → saveMemory。**只清面板内存**，不碰我们的存档 / 摘要 / 图片仓库 → 1.2 起在 `+[UIAlertAction actionWithTitle:style:handler:]` 创建处包一层（仅 `dfy_more:` 期间、标题精确匹配），点击先 `DPYResetSession` |
 | 8 | 停止回答 | FUN_0002254c→dfy_cancelRequest | generation++/cancel/stopVoice/endPending |
 | 9 | 关闭/取消（style 1+2 两个） | — | |
 
