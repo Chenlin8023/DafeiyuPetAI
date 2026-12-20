@@ -110,7 +110,8 @@ deb 内已人工确认：entry plist 六字段全齐、icon.png/二进制/Info.p
 - 中继站：openminds.one，**只收 Responses 流式**（`stream:true,store:false`，顶层 instructions，
   不带 temperature）——SSE 解析在 DFYAI.m `dfyai_streamEvent:`。
 - 审批：CI 推送/dispatch/取 artifact 有长期授权；**发 Release/tag、合并 main、上越狱源站前必须问用户**。
-- 工作循环：改码 → `_ci/syntax-check.sh` → commit（**绝不提交 `_pkg/*`**；`_ci/` 也在 gitignore）
+- 工作循环：改码 → `_ci/syntax-check.sh` → commit（`_pkg/` 是第一晚的打包暂存残留，2026-12-20 已从
+  版本库移除并忽略；`_ci/`、`docs/CHAT-RECOVERY-2026-12-18.*` 也在 gitignore，都别提交）
   → `_ci/push-dispatch.sh` → `watch-catalog-build.sh` → `verify-deb.sh` + `audit-isa.py` →
   交付（GUI 步骤 + 预期日志行）→ 等用户回传日志。
 - 说"修好了"必须有实机证据（日志行），编译通过不算。
