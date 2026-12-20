@@ -27,6 +27,17 @@
 2.3 的 A 只是把已发布的联网搜索修到不失败，B / C 是面板修补，都与方向无关。）
 实机日志归档在 `_ci/device-logs/INDEX.md`（b66-67 … b72）。
 
+**仓库与发布（2026-12-20 晚，用户点名执行）**：
+- **main 已对齐实测线**：在 feature 分支上 `-s ours` 合并了 main 独有的诊断提交 `8c3bb1e`（DFYFrameImportStore
+  诊断钩子，103 行；真合并在 `DafeiyuPetAI.m` 冲突，且合并后的组合没上过设备）。合并提交 `e70393d` 的树与
+  `f827cf5` 逐字节一致，main 与 `fix/options-label-position-isolated` 现在同指 `e70393d`；诊断钩子代码不并入，
+  要用从 `8c3bb1e` cherry-pick。提交带 `[skip ci]`，没有触发多余的构建。
+- **GitHub Release `v0.2.0`（pre-release，tag 打在 `e70393d`）**：五个实机验证过的里程碑 deb——build.26（`af0e7ef`）/
+  40（`bfd16d0`，36.5 MB 含皮肤包）/ 49（`f388228`）/ 66（`282e85c`）/ 72（`54e4b25`）+ `SHA256SUMS-v0.2.0.txt`。
+  发布前过 `_ci/release-gate.py`（control / dylib 执行位 / arm64e 切片 isa auth>0 plain=0，5/5），发布后回抓哈希
+  5/5 一致。地址 https://github.com/Chenlin8023/DafeiyuPetAI/releases/tag/v0.2.0 。
+- **上越狱源站仍未做**（需用户批准，见 §8）。
+
 **轮数 / 触发条数语义（2026-12-20 已口头答复用户，后续别改口）**：上下文轮数管「发送什么」——每次请求带
 最近 N 轮（2N 条）+ 已有摘要，窗口外的不原样发送；压缩触发条数只管「什么时候压缩」——窗口外的未压缩
 旧对话攒够 M 条才把它们压成摘要刷新一次。两个数不需要大小关系（20 轮 + 30 条合法），硬约束只有
@@ -588,6 +599,9 @@ presenters、启动链）。**C 阶段挂载点清单见 §5.4。**
 
 ## 8. 发布备忘（均需用户批准）
 
-- 分支 `fix/options-label-position-isolated` 领先 main 多个提交（含 build.41–72 全链），未合 main。
+- 2026-12-20 起 main 与 `fix/options-label-position-isolated` 同指 `e70393d`（main 上的诊断提交 `8c3bb1e` 以
+  `-s ours` 吸收、代码未并入）；此后两个分支一起推，保持一致。
 - 上越狱源站：按 `jailbreak-repo-page-standard`（repo-meta.json + make_repo.py，不手改索引）。
-- 合 main / 发 Release 等用户点头再谈（当前只在 feature 分支出 CI 包做实机验证）。
+- GitHub Release `v0.2.0`（pre-release）已发：build.26 / 40 / 49 / 66 / 72 五个里程碑 deb + 校验和。再发新版照
+  `_ci/release-fetch.sh`（取 Actions 产物）→ `_ci/release-gate.py`（WSL，终审断言）→ `gh release create`
+  → 回抓比哈希。
