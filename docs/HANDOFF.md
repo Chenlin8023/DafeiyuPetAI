@@ -36,7 +36,8 @@
   40（`bfd16d0`，36.5 MB 含皮肤包）/ 49（`f388228`）/ 66（`282e85c`）/ 72（`54e4b25`）+ `SHA256SUMS-v0.2.0.txt`。
   发布前过 `_ci/release-gate.py`（control / dylib 执行位 / arm64e 切片 isa auth>0 plain=0，5/5），发布后回抓哈希
   5/5 一致。地址 https://github.com/Chenlin8023/DafeiyuPetAI/releases/tag/v0.2.0 。
-- **上越狱源站仍未做**（需用户批准，见 §8）。
+- **上越狱源站：暂缓**——用户 2026-12-20 原话「越狱站先放着，成品没达到我的心理预期」。不要再提上源站，
+  等他自己开口。
 
 **轮数 / 触发条数语义（2026-12-20 已口头答复用户，后续别改口）**：上下文轮数管「发送什么」——每次请求带
 最近 N 轮（2N 条）+ 已有摘要，窗口外的不原样发送；压缩触发条数只管「什么时候压缩」——窗口外的未压缩
@@ -601,7 +602,8 @@ presenters、启动链）。**C 阶段挂载点清单见 §5.4。**
 
 - 2026-12-20 起 main 与 `fix/options-label-position-isolated` 同指 `e70393d`（main 上的诊断提交 `8c3bb1e` 以
   `-s ours` 吸收、代码未并入）；此后两个分支一起推，保持一致。
-- 上越狱源站：按 `jailbreak-repo-page-standard`（repo-meta.json + make_repo.py，不手改索引）。
+- 上越狱源站：**暂缓**（用户 2026-12-20：成品没达到心理预期，先放着）。真要上时按
+  `jailbreak-repo-page-standard`（repo-meta.json + make_repo.py，不手改索引）。
 - GitHub Release `v0.2.0`（pre-release）已发：build.26 / 40 / 49 / 66 / 72 五个里程碑 deb + 校验和。再发新版照
   `_ci/release-fetch.sh`（取 Actions 产物）→ `_ci/release-gate.py`（WSL，终审断言）→ `gh release create`
   → 回抓比哈希。
