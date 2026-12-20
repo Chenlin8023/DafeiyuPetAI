@@ -1,16 +1,33 @@
-# HANDOFF — DafeiyuPetAI 交接文档（2026-12-20，2.1 已实机验证，2.2 = build.72 待装机）
+# HANDOFF — DafeiyuPetAI 交接文档（2026-12-20 收工，2.1 已实机验证，2.2 = build.72 已交付、待实机回执）
 
 > 给接手的模型/开发者：本文是唯一需要先读的状态总览；坑与定案细节在 `docs/DEV-NOTES.md`
 > （§10 = build.46 定案），硬规则在仓库根 `AGENTS.md`（iOS-Tweaks 工作区级，每次会话自动加载）。
 
 ## 1. 一句话现状
 
-**当前（2026-12-20）**：设备在用 **build.71**（`23177a0`，2.1 实机：回复上限 32768 生效但 chat 3 万字
+**当前（2026-12-20 收工点）**：设备在用 **build.71**（`23177a0`，2.1 实机：回复上限 32768 生效但 chat 3 万字
 仍触顶 05:03:06/05:03:41；推理强度自由档位被用户填成数字档 `4`/`2` → DeepSeek 422，且 422 原文
 **自带合法档位表** `none/minimal/low/medium/high/xhigh/ultra/max`）。
-**2.2 = build.72（`54e4b25`，run 50389934485）待装机**：回复上限 65536 / 流式 131072 +
+**2.2 = build.72（`54e4b25`，run 50389934485）已交付用户、待实机回执**：回复上限 65536 / 流式 131072 +
 **档位表自动学习**（mirror 失败时从 422 原文 `expected one of …` 抠枚举写 effortVariants +
 `推理强度：服务端档位表 …` 日志）+ 强度改点选弹窗不再手输 + 轮数/触发条数语义副标题——见 §5「2.2」。
+deb sha256 `08254c19…91bc`，门禁全过（verify 0 MISSING / isa 主 dylib auth 488、Prefs auth 171，plain 均 0）。
+
+**下次接手按顺序做**：
+1. 读用户回传的 `.dafeiyupetai.status` + `.dafeiyupetai.prefs.diag`（历次实机日志已本地归档：
+   `_ci/device-logs/INDEX.md`），对照 §5「2.2」三条验收判据下结论；有问题先只读分析再提方案。
+   回传后把日志拷进 `_ci/device-logs/b72/` 并给 INDEX 补一行。
+2. **批次 3（人设与常驻记忆 + 桌宠自主记忆工具）设计已提交、等用户批准**——未批准前不动代码；
+   开工前先提醒用户切换模型（设计见 §6）。
+3. 批次 3 顺手清理：`DafeiyuPetAIPrefs.mm` 里旧强度校验死文案「如 low / high / max」
+   （文本行改弹窗后成死分支，`verify-deb.sh` 目前容忍 STALE）。
+
+**轮数 / 触发条数语义（2026-12-20 已答复用户，后续别改口）**：上下文轮数管「发送什么」——每次请求带
+最近 N 轮（2N 条）+ 已有摘要，窗口外的不原样发送；压缩触发条数只管「什么时候压缩」——窗口外的未压缩
+旧对话攒够 M 条才把它们压成摘要刷新一次。两个数不需要大小关系（20 轮 + 30 条合法），硬约束只有
+ctxTokens 与请求体上限。
+
+**以下为已闭环的历史节点（12-17，仅供追溯；逐批次流水在 §5）**
 
 **build.49 实机验证（2026-12-17 05:16–05:29，.status+chat.json 实锤）**：三修全过——
 ①菜单精简 ✅（碎碎念组/摘要状态行全没了）；②web_search ✅（必应 RSS 出结果：
@@ -30,7 +47,7 @@ DeepSeek thinking 模型把额度烧在 reasoning 上 → content 空（两次 `
 > run ID 备注：49866363943 已取消；49866580300 infra flake；49870150089 = build.48；
 > 49890954823 = build.49；49912044046 = build.50；**49953664238 = build.51（B0 诊断包，待实机）。**
 
-## 2. B0：设置.app 入口修复（进行中，2026-12-17 启动）
+## 2a. B0：设置.app 入口修复（✅ 2026-12-18 完成，build.56；本节为排查过程存档）
 
 **用户定案**：设置.app 入口不显示是**待修 bug**（此前误判为设备限制），设置面板是管理源头，
 桌宠长按菜单只做快捷入口。
@@ -68,8 +85,7 @@ Info.plist 524B）+ entry plist 184B（被 dpkg 转成 binary plist）。**一�
 entry plist 逐字段对齐邻居结构（bundle/cell/detail=DafeiyuPetAIPrefsRootListController/
 icon=icon.png/isController=1/label，Filter 移除）+ bundle 补 icon.png（蓝底小白鲸 883B）。
 deb 内已人工确认：entry plist 六字段全齐、icon.png/二进制/Info.plist 三件在位、audit-isa plain 0。
-**待办：用户装 build.56 → 开设置.app 看入口 → 显示即 B0 完成（后续把设置面板做成管理源头，
-桌宠菜单保持快捷入口）；不显示则回传 .diag-sb 继续。**
+**（已闭环）build.56 装机后入口显示 = B0 完成；「设置面板做成管理源头」由 C3 v6 落地（见 §5）。**
 
 ## 2. 坐标
 
@@ -77,8 +93,8 @@ deb 内已人工确认：entry plist 六字段全齐、icon.png/二进制/Info.p
 |---|---|
 | 插件源码 | `DafeiyuPetAI.m`（~2800 行，手动 swizzle，无 Logos）+ `Reconstructed/`（DFYAI/DFYBubbleView/DPYOptionBubbleView，运行时类名带 Compat 后缀防同名双注册） |
 | 逆向产物 | `../../analysis/minis-dafeiyupet-172/`：`work/decompiled.c`（全量反编译，地址=arm64 切片）、`original/` 官方 deb |
-| 本地 CI 助手 | `_ci/`（gitignore 不入库）：`syntax-check.sh`（tc19 语法自检）、`push-dispatch.sh`（推分支+dispatch）、`watch-catalog-build.sh <run-id>`（盯 CI+下载 artifact）、`verify-deb.sh`（新串清单已更新到 build.46）、`audit-isa.py`（isa 断言）、`artifact-catalog/`（历史 deb 产物） |
-| 实机日志 | 用户回传 `/var/mobile/Library/Preferences/.dafeiyupetai.status` 与 `.diag-sb` 两文件（设备无 SSH） |
+| 本地 CI 助手 | `_ci/`（gitignore 不入库）：`syntax-check.sh`（tc19 语法自检）、`push-dispatch.sh`（推分支+dispatch）、`watch-catalog-build.sh <run-id>`（盯 CI+下载 artifact）、`verify-deb.sh`（新串清单随批次更新，当前到 2.2 / v6.5）、`audit-isa.py`（isa 断言）、`artifact-catalog/`（历史 deb 产物） |
+| 实机日志 | 用户回传 `/var/mobile/Library/Preferences/.dafeiyupetai.status`（SpringBoard 侧）与 `.dafeiyupetai.prefs.diag`（设置侧）两个文件（设备无 SSH）；历次回传已本地归档 `_ci/device-logs/INDEX.md` |
 | 经验沉淀 | `docs/DEV-NOTES.md`（§1–9 历史定案；**§10 = build.46 压缩裁剪/存档读取/双 Tab/联网工具调用**） |
 | 记忆库 | `dafeiyupetai-*` 系列条目（MEMORY.md 索引自动加载） |
 
@@ -96,21 +112,28 @@ deb 内已人工确认：entry plist 六字段全齐、icon.png/二进制/Info.p
 
 ## 4. 已闭环能力（不要重做）
 
-1. **记忆系统**（build.42–45）：存档 `chat.json` 唯一事实源（只增不删、键集去重、cap 500）+
-   `chat.txt` 人读导出 + 面板重建续接 + `memory.json` 摘要（{summary,srcCount,updatedAt unix}）+
-   长按菜单五节（上下文/自动压缩/立即压缩/管理视图/摘要状态行）。
+1. **记忆系统**（build.42–45 建，1.1/1.2 定型）：存档 `chat.json` 唯一事实源（只增不删、键集去重、cap 500）+
+   `chat.txt` 人读导出 + 面板重建续接 + `memory.json` 摘要（{summary,srcCount,updatedAt unix}）；
+   设置项归设置面板「记忆与上下文」节（自动压缩开关 / 压缩触发条数 / 压缩规则补充 / 上下文轮数），
+   桌宠菜单只留 立即压缩记忆 / 清除；官方聊天面板「新对话」= 整会话重置（存档 / 摘要 / 图片仓库）。
 2. **图片全链**（build.41）：PHPicker 免权限全分辨率 + 键盘避让 + 发送气泡缩略图 + 历史图回填
    （maxHistoryImages=2）+ DPYImageStore 绑定落盘（单文本单图、4 张/8 MiB 上限）。
 3. **选项气泡**：回复 JSON options 剥离进 DPYOptionBubbleView，点击发中文 label。
 4. **引擎 mirror = DFYAICompat**：Responses=Codex 线格式 + SSE 流解析；chat 原样；多模态；
    DPYEXT 属性族（protocolOverride/mediaSource/maxHistoryImages/maxHistoryItems/memoryPrefix/
    **tools/functionCallHandler ← build.46 新增**）。
-5. **长按菜单「AI 增强」**：皮肤/协议/引擎/联网搜索（build.46）/聊天记录管理 + 折叠高级项；
-   不提供注销（SpringBoard 弹窗点不动）；管理视图挂菜单卡片本体（host.window 穿透、
-   DFYHost.view 太小——勿再换挂点，build.43/44 两次实机教训）。
+5. **桌宠长按菜单「AI 增强」**（v6 起只留即时操作与桌宠专属项）：桌宠皮肤 / Claude 动作自动导入
+   （仅选了 Claude 时）/ 聊天记录管理 / 立即压缩记忆 / 清除聊天记录与图片；协议 / 引擎 / 字数 /
+   联网 / 压缩等一次设置项已全部归设置面板。不提供注销（SpringBoard 弹窗点不动）；管理视图挂
+   菜单卡片本体（host.window 穿透、DFYHost.view 太小——勿再换挂点，build.43/44 两次实机教训）。
 6. **皮肤线**：鲸鱼娘转向定案（build.41），Claude 皮肤负载已出包（deb ~1 MB）。
 
 ## 5. 接手第一步：交付装机 + 等实机日志（§5 其余验证判据照用）
+
+> **▶ 2026-12-20 收工点：最新一批是本节的「2.2」块（build.72，已交付用户）。**
+> 接手先等用户回传 `.dafeiyupetai.status` + `.dafeiyupetai.prefs.diag`，按该块的三条验收判据下结论。
+> 本节按时间顺序追加；各块标题里的状态（待装机 / ✅ 已实机验证）以块内「实机回执」为准。
+> 从 build.49 起是 12-17 的历史验收表，判据仍可复用。
 
 **build.49 产物已过全部本地门禁**（2026-12-17）：
 
@@ -151,10 +174,10 @@ web_search 实测重点：必应 RSS 是否真回结果、chat 协议工具轮�
 用户实机回传（.status 01:37-01:41）确认：联网搜索、记忆压缩、协议切换、上下文/聊天记录
 视图全部工作。内容：Root.plist 补全 9 键（联网/压缩/轮数/菜单高级项）；官方聊天面板
 「···」more 菜单 hook（dfy_presentSheet:sender:，9 动作+破坏性项特征识别）并入两开关
-——**尚无 `panel sheet hooked` 实测日志，下轮装机验证**；碎碎念下架改按 tag 0x6b/0x6c；
+（v6 按「一个设置只出现一次」删掉了该表里的两个开关；`dfy_more:` 现由 1.2 用来包「新对话」，见下）；碎碎念下架改按 tag 0x6b/0x6c；
 menuAdvanced 双读。
 
-**C1 完成（2026-12-18，build.59 就绪待装机）**：run 50125384435 绿（build.58 因
+**C1（2026-12-18，build.59；两级子页方案，后被 C3 v6 整体取代——子页 plist 已全删，存档）**：run 50125384435 绿（build.58 因
 Appearance.plist 闭标签笔误失败已修），verify/audit 过（auth 463/plain 0），三个子页
 plist 已打进 deb Resources。**面板两级重排**（响应用户诉求：专业/精简/符合使用优先级）：
 ```
@@ -172,7 +195,7 @@ prefs bundle 增 3 个 ListController（DafeiyuPetAIPrefs.mm），清掉死链 D
 **验收（装机后）**：设置入口 → 根页两组四行 + 三个子页全部可进、值可改；子页改动照旧
 生效（键与 C0 相同，仅换了页面容器）。
 
-**C2-fix 完成（2026-12-18，build.61 就绪待装机）**：build.60 实机注入未生效（用户确认
+**C2-fix（2026-12-18，build.61；specifiers 钩子方案，build.62 实机未生效，由下面的 v4 build.64 取代，存档）**：build.60 实机注入未生效（用户确认
 官方面板无外来入口）。根因分析：官方 DFYPrefs.bundle **惰性加载**（用户点开「大肥鱼Pet」
 才加载），我们此前 8 秒重试窗口远不够；且 Settings 进程无任何日志通道（.status 是
 SpringBoard 侧的），失败无从排查。修复（run 50210707468 绿，verify/audit 过，
@@ -204,7 +227,7 @@ Prefs 二进制。**两入口合二为一**：hook 官方 `DFYRootListController
 + 并入：聊天 2 / 调校 1 / 关于 1（v6）` / `供应商页：并入 3 项（v6）`；首次打开即生效。
 小待办（日志刷屏）已在批次 1（build.67）处理：成功 / 跳过行只记首次 + 256 KB 上限。
 
-**面板小修批次 1（2026-12-19，build.67，`f23b4ff`，run 50334628498）——待装机**：只动 `DafeiyuPetAIPrefs.mm`。
+**面板小修批次 1（2026-12-19，build.67，`f23b4ff`，run 50334628498）——✅ 已实机验证（回执见下）**：只动 `DafeiyuPetAIPrefs.mm`。
 ① **去双「保存」**：官方 `DFYTextController` 自带页内 UIButton + 页眉 UIBarButtonItem 两个保存
 （REVERSE-DOSSIER §6.2）。用户定案「删页内、留页眉」→ 后置钩子 `viewDidLayoutSubviews`，
 **仅对我们自己的键**（`maxTokens` / `ctxRounds`）：页内按钮移出视图层级，说明文字改以输入卡片底边为基准；
@@ -236,7 +259,7 @@ build.66 备份在 `_ci/prev-build.66/`（sha `74e94c6a…0ab39`，设备在用�
 **用户 2026-12-20 定案**：压缩触发条数可自行填写（太低）+ 允许自定义压缩规则；
 「1.1 先做，没问题了再开始批次 2」。
 
-**面板 1.1（2026-12-20，build.68，`9a76c9a`，run 50347561944）——待装机**：
+**面板 1.1（2026-12-20，build.68，`9a76c9a`，run 50347561944）——✅ 已实机验证（回执见下）**：
 - 根面板新增「记忆与上下文」节（行为节之后）：自动记忆压缩 switch（说明带当前阈值）/
   压缩触发条数 text（0 = 只手动）/ 压缩规则补充 text（追加进压缩请求，冲突以用户为准）/
   上下文轮数 text；聊天节 items 级插入路径整体撤销。
@@ -296,7 +319,7 @@ build.68 备份在 `_ci/prev-build.68/`（sha `e8546538…4fcc`）。
 `[早期对话记忆摘要` 前缀，聊天记录视图为空；④触发一次压缩后 `.status` 出现 `压缩对应图片已清理：N 张`
 （仅当被压缩对话带过图）。
 
-**批次 2（2026-12-20，build.70，`4db5f7e`，run 50374076814）——待装机**：
+**批次 2（2026-12-20，build.70，`4db5f7e`，run 50374076814）——✅ 已实机验证（回执见下）**：
 - **reasoning 回传修复（DeepSeek thinking 400）**：引擎流内捕获 reasoning 输出项（`output_item.done`
   type=reasoning + completed 兜底）与 reasoning 增量文本；`streamResult` 并回 output；工具轮在
   function_call 前原样重放；一条都没有时按合成开关补 `{type:reasoning,summary:[],content:[reasoning_text]}`
@@ -328,7 +351,7 @@ build.69 备份在 `_ci/prev-build.69/`。
 （400 消失）、供应商页 6 项、ctxTokens 文字页、openminds 线照常；唯一失败 = 04:16:19 回复触
 8192 字符上限（两轮搜索结果把回答拉长）→ 2.1 修。
 
-**2.1（2026-12-20，build.71，`23177a0`，run 50382202695）——待装机**：
+**2.1（2026-12-20，build.71，`23177a0`，run 50382202695）——✅ 已实机验证（设备在用；回执见下）**：
 - **回复上限放宽**：`kDFYAIMaxTextLength` 8192→**32768**（历史条目 / 记忆前缀共用）；非流式响应体
   64 KiB→**512 KiB**（chat 3 万字 CJK 回复的 JSON 约 96 KB）；纯文本请求体 256 KiB→**1 MiB**；
   `maxTokens` 钢位 8192→**65536**（引擎夹紧 + 面板校验 + 文案同步）。流式文本上限 65536 不变（2 倍余量）。
@@ -349,7 +372,7 @@ Prefs **auth 157 / plain 0**。动了主 dylib 与引擎 → **必须注销**。
 强度自由档位被用户填成数字 `4`/`2` → 422，且 422 原文**自带合法档位表**
 `none/minimal/low/medium/high/xhigh/ultra/max`（用户以为取消了的 minimal/medium 其实有效）。
 
-**2.2（2026-12-20，build.72，`54e4b25`，run 50389934485）——待装机**：
+**2.2（2026-12-20，build.72，`54e4b25`，run 50389934485）——已交付用户，待实机回执**：
 - 回复上限 32768→**65536**、流式文本 65536→**131072**。
 - **档位表自动学习**：mirror 失败时从服务端 422 原文抠 `expected one of …` 的枚举（`DPYLearnEffortVariants`）
   写自己域 `effortVariants` + 日志 `推理强度：服务端档位表 …`。标准 /models 只有模型 id 拿不到能力
@@ -366,6 +389,9 @@ sha256 `08254c19584607d548006f757056bfc82a6385f64469f1eb3eda0936ace091bc`；buil
 **门禁（2026-12-20）**：CI run 50389934485 绿；verify 0 MISSING（isa 主 dylib **auth 488 / plain 0**、
 Prefs **auth 171 / plain 0**）。已知无害残留：旧强度校验文案「如 low / high / max」还在二进制里
 （文本行改弹窗后成死分支，清理随批次 3）。
+**已交付（2026-12-20）**：Filza 装 deb → **注销**（动了主 dylib）。已向用户说明轮数 / 触发条数语义
+（见 §1）与档位学习设计（/models 只有模型 id，服务端校验错误才是权威来源）。待回传
+`.dafeiyupetai.status` + `.dafeiyupetai.prefs.diag`（设置侧应见 `(v6.5)` 标记）。
 
 **C3 v6 真重构（2026-12-18，build.66，用户否决 v5「拼凑」后定案）**：用户三条：①「联网与记忆」
 内「分类设置」三链接与外层三子页重复；②一个设置只出现一次——设置面板 = 一次性配置，
@@ -409,7 +435,7 @@ DFYPrefs.bundle 加载完成瞬间同步挂 rebuild 钩子（bundle load 返回�
 （首次打开也应直接生效）；AI 增强节在行为节后；底部「调校」节；桌宠长按菜单 AI 增强
 节剩 皮肤/联网搜索/聊天记录管理/更多设置；设置面板「外观与动作」页只剩 Claude 全量动作。
 
-**C2-fix v4 定案（2026-12-18，build.62 实机 diag 证据 + 反编译定谳；build.64 就绪待装机，run 50235654416）**：
+**C2-fix v4 定案（2026-12-18，build.62 实机 diag 证据 + 反编译定谳；build.64 ✅ 实机验证通过，run 50235654416）**：
 build.62（v3）实机 diag 只有 loaded/install 两行、点进「大肥鱼Pet」仍只有原版开关、无任何
 注入日志——结合 `analysis/minis-dafeiyupet-172/work/decompiled_prefs.c` 定谳：
 **官方 `DFYRootListController` 不是 PSListController**，而是自定义 UIViewController 直接当
@@ -449,39 +475,41 @@ presenters、启动链）。**C 阶段挂载点清单见 §5.4。**
 后续推送优先试 `git push`（代理），失败则走 api-push.ps1（gh api，blob 需从
 `git cat-file blob <sha>` 取，不能读工作区文件）。
 
-## 6. 下一阶段任务目标（2026-12-17 用户确认排序）
+## 6. 批次进度表与下一阶段目标（2026-12-20 收工；12-17 原排序保留在后作背景）
 
-**2026-12-19 用户定案后的批次（覆盖下面的 12-17 排序；动手批次 2 前用户要切换模型）**：
+**2026-12-19/20 用户定案后的批次（覆盖下面的 12-17 排序）——进度表（2026-12-20 收工）**：
 
-- **批次 1.1 入口补齐（build.68，已实机验证）**：记忆与上下文独立成节 + 皮肤入口回设置 +
-  压缩阈值可配与自定义规则——见 §5「面板 1.1」。
-- **批次 2（build.70，✅ 实机验证）**：reasoning 回传修复（DeepSeek responses 两轮工具 `mirror ok`）+
-  三字段 + 去 Ollama——见 §5「批次 2」。
-- **2.1（build.71 待装机）**：回复上限放宽 + 推理强度自由档位——见 §5「2.1」。
-- **批次 3（2026-12-20 设计已提交，待用户批准）**：人设与常驻记忆——
-  ①根面板新节「人设与记忆」：人设提示词（官方 `AISystemPrompt` 键，多行，留空=内置人设；供应商页原行移除）；
-  ②常驻记忆三格（角色性格与习惯 / 关键记忆：重要偏好与互动习惯 / 用户资料与长期印象），多行编辑，
-  存自己的文件 `.dafeiyupetai.resident.json`（官方「重置」清不掉），经 `memoryPrefix` 注入（人设后、
-  滚动摘要前），每请求必带不参与压缩，单格 ≤2000 字；三路清空不动三格，另设「清空常驻记忆」确认项；
-  ③**桌宠自主记忆**（用户 2026-12-20 点名的核心）：记忆工具 `memory_list/read/write/append`，工作区
-  限定插件自己的 `<数据目录>/memory-workspace/`（PetDFY 记忆工作区同思路），工具循环 2→4 轮，
-  开关「允许桌宠自主记忆」默认开 + 逐笔日志；这套 function-calling 框架就是后续设备操控的载体，
-  设备操控（截屏 / 点击）另行开关与排期，不与记忆工具混装；
-  ④压缩时顺带整理三格（结构化输出、解析失败保留旧值）。
-- **批次 2 供应商字段完善**：~~模型分组~~ **已取消**（用户 2026-12-19：密钥明文落盘有风险，不做；
-  官方 Keychain 按整套配置指纹存，换分组必然要重存密钥）。改为参考 PetDFY
-  （`PetDFY-merged/prefs-src/Provider.plist` 字段表 + `PDChatService.m` 请求组装）在供应商页补齐
-  **通信协议 / 服务地址 / 模型 / 上下文上限 / 思维链 / 推理强度**，并**去掉 Ollama 接口**
-  （官方 `AIProvider` choice 的索引 1 + 引擎 ollama 分支）。要同时改引擎 `Reconstructed/DFYAI.m`
-  （请求体 thinking / reasoning effort、按 token 裁剪历史）。官方键名与保存逻辑见 REVERSE-DOSSIER §6.1。
-- **批次 3 人设与常驻记忆**：人设**全局一份**；「提示词」行从供应商页挪到根面板新节「人设与记忆」
-  （官方语义保留：留空用内置人设 = 系统默认备用）。常驻记忆三格——角色性格与习惯 / 关键记忆
-  （重要偏好与互动习惯）/ 用户资料与长期印象——每请求必带、不参与压缩，经引擎 `memoryPrefix` 注入；
-  存储落我们自己的文件（官方文字页保存一律写官方域，官方「重置」会清整个域）。
-- **批次 4 自动维护**：压缩时让模型顺带整理三格（解析失败保留旧值）；选项格式指令从人设挪进引擎
-  固定段 + 引擎层兜底解析（需精读 PetDFY `src/Sources/PDChatController.{h,m}` 的选项气泡）。
-- 之后另立项：设备操控（借鉴 PetDFY `PDDeviceTools*` / `PDNative_IOSMCPHIDManager` / `PDNative_MCPAX*`，
-  先只读后点击）。「额度」= 模型订阅的账户余额，分组取消后暂不涉及。
+| 批次 | 构建 | 状态 | 内容 |
+|---|---|---|---|
+| 面板 1 | build.67 | ✅ 实机验证 | 去双「保存」（删页内、留页眉右侧）、Prefs 日志限流 |
+| 1.1 | build.68 | ✅ 实机验证 | 「记忆与上下文」独立成节（自动压缩开关 / 压缩触发条数 / 压缩规则补充 / 上下文轮数）+「桌宠皮肤」入口 |
+| 1.2 | build.69 | ✅ 实机验证 | 数字键盘 + 整数校验、压缩规则多行、官方「新对话」= 整会话重置、压缩后清图 |
+| 2 | build.70 | ✅ 实机验证 | reasoning 回传修复（DeepSeek thinking 400 消失）、思维链 / 上下文上限字段、去 Ollama |
+| 2.1 | build.71 | ✅ 实机验证（设备在用） | 回复上限 32768、推理强度自由档位（实机证明手输不可取） |
+| 2.2 | build.72 | **已交付，待实机回执** | 回复上限 65536、档位表自动学习、强度点选弹窗、轮数语义副标题 |
+| 3 | — | **设计待用户批准** | 见下 |
+| 4 | — | 未开始 | 见下 |
+
+各批次的 commit / run id / sha / 验收判据 / 实机回执见 §5 对应块。
+
+**批次 3 人设与常驻记忆（2026-12-20 设计已提交，待用户批准；开工前提醒用户切换模型）**：
+①根面板新节「人设与记忆」：人设提示词（官方 `AISystemPrompt` 键，多行，留空=内置人设；供应商页原行移除）；
+②常驻记忆三格（角色性格与习惯 / 关键记忆：重要偏好与互动习惯 / 用户资料与长期印象），多行编辑，
+存自己的文件 `.dafeiyupetai.resident.json`（官方「重置」清不掉），经 `memoryPrefix` 注入（人设后、
+滚动摘要前），每请求必带不参与压缩，单格 ≤2000 字；三路清空不动三格，另设「清空常驻记忆」确认项；
+③**桌宠自主记忆**（用户 2026-12-20 点名的核心）：记忆工具 `memory_list/read/write/append`，工作区
+限定插件自己的 `<数据目录>/memory-workspace/`（PetDFY 记忆工作区同思路），工具循环 2→4 轮，
+开关「允许桌宠自主记忆」默认开 + 逐笔日志；这套 function-calling 框架就是后续设备操控的载体，
+设备操控（截屏 / 点击）另行开关与排期，不与记忆工具混装；
+④压缩时顺带整理三格（结构化输出、解析失败保留旧值）。
+随手项：清理 `DafeiyuPetAIPrefs.mm` 旧强度校验死文案「如 low / high / max」。
+
+**批次 4 自动维护**：选项格式指令从人设挪进引擎固定段 + 引擎层兜底解析
+（需精读 PetDFY `src/Sources/PDChatController.{h,m}` 的选项气泡）。
+
+**之后另立项**：设备操控（借鉴 PetDFY `PDDeviceTools*` / `PDNative_IOSMCPHIDManager` / `PDNative_MCPAX*`，
+先只读后点击）。「额度」= 模型订阅的账户余额；模型分组已取消（2026-12-19：密钥明文落盘有风险），
+暂不涉及。
 
 以下为 2026-12-17 的原排序（保留作背景）：
 
@@ -517,6 +545,6 @@ presenters、启动链）。**C 阶段挂载点清单见 §5.4。**
 
 ## 8. 发布备忘（均需用户批准）
 
-- 分支 `fix/options-label-position-isolated` 领先 main 多个提交（含 build.41–46 全链）。
+- 分支 `fix/options-label-position-isolated` 领先 main 多个提交（含 build.41–72 全链），未合 main。
 - 上越狱源站：按 `jailbreak-repo-page-standard`（repo-meta.json + make_repo.py，不手改索引）。
-- build.46 属修复+新功能，建议实机验证通过后再谈合 main / 发 Release。
+- 合 main / 发 Release 等用户点头再谈（当前只在 feature 分支出 CI 包做实机验证）。
